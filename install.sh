@@ -1,6 +1,6 @@
 #!/bin/sh
-# 中文：li 一键安装脚本：按当前平台/架构下载 GitHub Release 并仅安装到用户家目录。
-# English: li one-click installer: download a GitHub Release for the current platform/arch and install only into the user's home directory.
+# 中文：li Linux 一键安装脚本：按当前架构下载 GitHub Release 并仅安装到用户家目录。
+# English: li Linux one-click installer: download a GitHub Release for the current architecture and install only into the user's home directory.
 set -eu
 
 # 中文：仓库与默认安装根目录（始终位于用户家目录内，除非用户显式覆盖 LI_INSTALL_DIR）。
@@ -81,18 +81,8 @@ platform_name() {
                     ;;
             esac
             ;;
-        Darwin)
-            case "$machine" in
-                x86_64) echo "macos-x86_64" ;;
-                arm64|aarch64) echo "macos-arm64" ;;
-                *)
-                    echo "error: unsupported macOS architecture: $machine" >&2
-                    exit 1
-                    ;;
-            esac
-            ;;
         *)
-            echo "error: unsupported operating system: $os (use install.ps1 on Windows)" >&2
+            echo "error: unsupported operating system: $os (Linux only; use install.ps1 on Windows)" >&2
             exit 1
             ;;
     esac

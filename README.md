@@ -69,10 +69,10 @@ This configures with Clang, builds `li` plus the unit-test executables, and runs
 
 ### One-click user-local install
 
-Installers download a GitHub Release archive, verify its SHA-256 checksum, and install only under the user's home directory (no sudo, no global installation). A specific version can be selected with `--version` (Linux/macOS) or `-Version` (Windows):
+Installers download a GitHub Release archive, verify its SHA-256 checksum, and install only under the user's home directory (no sudo, no global installation). A specific version can be selected with `--version` (Linux) or `-Version` (Windows):
 
 ```sh
-# Linux / macOS (default: latest)
+# Linux (default: latest)
 curl -fsSL https://raw.githubusercontent.com/liawag/li/main/install.sh | sh
 # Pin a version: semantic version 0.2.0 (tag v0.2.0)
 curl -fsSL https://raw.githubusercontent.com/liawag/li/main/install.sh | sh -s -- --version 0.2.0
@@ -86,13 +86,13 @@ irm https://raw.githubusercontent.com/liawag/li/main/install.ps1 -OutFile instal
 .\install.ps1 -Version 0.2.0
 ```
 
-- Linux/macOS installs under `~/.li/versions/<tag>` with launcher `~/.li/bin/li`, and appends only a PATH line to the user's shell profile in `$HOME`.
+- Linux installs under `~/.li/versions/<tag>` with launcher `~/.li/bin/li`, and appends only a PATH line to the user's shell profile in `$HOME`.
 - Windows installs under `%USERPROFILE%\.li\versions\<tag>` with launcher `%USERPROFILE%\.li\bin\li.exe`, and adds only the user-level PATH entry.
-- Supported binaries: Linux x86_64, aarch64, armv7, i686, riscv64, ppc64le, s390x, loongarch64; macOS x86_64, arm64; Windows x86_64, arm64.
+- Supported binaries (10 host targets): Linux x86_64, aarch64, armv7, i686, riscv64, ppc64le, s390x, loongarch64; Windows x86_64, i686.
 
 ### Build, CI, and release
 
-CI (`.github/workflows/ci.yml`) builds and tests natively with Clang + CMake on Linux x86_64, Linux aarch64, macOS x86_64, macOS arm64, Windows x86_64, and Windows arm64, and cross-compiles additional Linux architectures (armv7, i686, riscv64, ppc64le, s390x, loongarch64) using Clang + CMake toolchain files. Pushing a semantic version tag (such as `v0.2.0`) triggers `.github/workflows/release.yml`, which produces archives for all 12 host platform/architecture targets, adds `SHA256SUMS` and installers, and publishes a GitHub Release with auto-generated notes configured by `.github/release.yml`.
+CI (`.github/workflows/ci.yml`) is a single workflow on one `ubuntu-26.04` runner. It builds and tests Linux x86_64 natively with Clang + CMake, cross-compiles the other 7 Linux targets and both Windows targets with the Clang + CMake toolchain files, uploads all 10 archives as workflow artifacts, and adds `SHA256SUMS` plus the installers. Pushing a semantic version tag (such as `v0.2.0`) also publishes those archives as a GitHub Release with auto-generated notes configured by `.github/release.yml`.
 
 Note: these release binaries are host builds of the `li` compiler itself. The M1 `li build` backend still emits only static AArch64 Linux ELF binaries; full cross-target code generation is a later milestone.
 

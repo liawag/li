@@ -70,10 +70,10 @@ tests/       测试；benchmarks/ 基准；scripts/ 仓库脚本
 
 ### 一键安装（仅用户家目录）
 
-安装脚本会下载 GitHub Release 产物、校验 SHA-256，并且仅安装到用户家目录（无需 `sudo`，不安装到全局）。可用 `--version`（Linux/macOS）或 `-Version`（Windows）指定版本：
+安装脚本会下载 GitHub Release 产物、校验 SHA-256，并且仅安装到用户家目录（无需 `sudo`，不安装到全局）。可用 `--version`（Linux）或 `-Version`（Windows）指定版本：
 
 ```sh
-# Linux / macOS（默认安装最新版）
+# Linux（默认安装最新版）
 curl -fsSL https://raw.githubusercontent.com/liawag/li/main/install.sh | sh
 # 指定版本：语义版本 0.2.0（标签 v0.2.0）
 curl -fsSL https://raw.githubusercontent.com/liawag/li/main/install.sh | sh -s -- --version 0.2.0
@@ -87,13 +87,13 @@ irm https://raw.githubusercontent.com/liawag/li/main/install.ps1 -OutFile instal
 .\install.ps1 -Version 0.2.0
 ```
 
-- Linux/macOS 安装到 `~/.li/versions/<tag>`，启动器为 `~/.li/bin/li`，仅在 `$HOME` 内用户自己的 shell 配置中追加 PATH 行。
+- Linux 安装到 `~/.li/versions/<tag>`，启动器为 `~/.li/bin/li`，仅在 `$HOME` 内用户自己的 shell 配置中追加 PATH 行。
 - Windows 安装到 `%USERPROFILE%\.li\versions\<tag>`，启动器为 `%USERPROFILE%\.li\bin\li.exe`，仅添加用户级 PATH 项。
-- 支持的二进制：Linux x86_64、aarch64、armv7、i686、riscv64、ppc64le、s390x、loongarch64；macOS x86_64、arm64；Windows x86_64、arm64。
+- 支持的二进制（10 个宿主目标）：Linux x86_64、aarch64、armv7、i686、riscv64、ppc64le、s390x、loongarch64；Windows x86_64、i686。
 
 ### 构建、CI 与发布
 
-CI（`.github/workflows/ci.yml`）在 Linux x86_64、Linux aarch64、macOS x86_64、macOS arm64、Windows x86_64、Windows arm64 上使用 Clang + CMake 原生构建并运行测试，同时使用 Clang + CMake 工具链文件交叉编译额外 Linux 架构（armv7、i686、riscv64、ppc64le、s390x、loongarch64）。推送语义版本标签（如 `v0.2.0`）会触发 `.github/workflows/release.yml`，生成全部 12 个宿主平台/架构的归档，附加 `SHA256SUMS` 与安装脚本，并使用 `.github/release.yml` 的分类配置自动生成发行说明、发布 GitHub Release。
+CI（`.github/workflows/ci.yml`）是单一工作流，只使用一个 `ubuntu-26.04` runner：原生构建并测试 Linux x86_64，使用 Clang + CMake 工具链文件交叉编译其余 7 个 Linux 目标与 2 个 Windows 目标，上传全部 10 个归档为工作流产物，并附加 `SHA256SUMS` 与安装脚本。推送语义版本标签（如 `v0.2.0`）时，同一工作流还会将这些归档发布为 GitHub Release，并使用 `.github/release.yml` 的分类配置自动生成发行说明。
 
 注意：这些发行二进制是 `li` 编译器自身的宿主构建。M1 的 `li build` 后端仍只生成静态 AArch64 Linux ELF 二进制；完整交叉目标代码生成属于后续里程碑。
 

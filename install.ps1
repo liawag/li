@@ -30,7 +30,7 @@ function Get-PlatformName {
     } catch { }
     switch -Regex ($arch) {
         '^(AMD64|X64|x86_64)$' { return "windows-x86_64" }
-        '^(ARM64|Arm64|arm64)$' { return "windows-arm64" }
+        '^(X86|I386|i686)$' { return "windows-i686" }
         default { throw "Unsupported Windows architecture: $arch" }
     }
 }
