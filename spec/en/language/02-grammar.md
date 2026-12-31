@@ -1,0 +1,332 @@
+---
+title: Syntax and Grammar
+document_id: LI-SPEC-LANG-020
+status: frozen
+milestone: M0
+spec_version: 0.1.0
+normative: true
+language: en
+---
+
+# 02 Syntax and Grammar
+
+## 1. Notation
+
+EBNF: `[ x ]` optional, `{ x }` zero or more, `( x | y )` grouping, `"x"` terminal (keywords match the same token kind per `01-lexical`, Chinese and English being equivalent). `IDENT` is an identifier; `STRING`/`INTEGER_LITERAL`/`FLOAT_LITERAL` etc. are literal tokens; `<...>` marks attribute-specific input. `path`, `generic_args`, `literal`, and `token_tree` are given in §9.
+
+- Blocks use explicit `{ }` delimiters; indentation never delimits.
+- Every item and every struct field **MUST** carry explicit visibility (`pub`, `pub(pkg)`, `pub(super)`, or `priv` per `01-lexical` §4); enum variants, trait members, and trait-impl members **MUST NOT** carry visibility.
+- Modules, statements, expressions, and patterns have no automatic semicolon insertion.
+
+## 2. Source Files and Items
+
+```
+file            = { item } ;
+item            = { attribute } visibility item_kind ;
+visibility      = "pub" [ "(" ( "pkg" | "super" ) ")" ] | "priv" ;
+item_kind       = fn_item | struct_item | enum_item | union_item | trait_item | impl_item
+                | type_item | const_item | static_item | mod_item | use_item
+                | macro_item | extern_block | exception_item | init_item ;
+```
+
+### 2.1 Functions and Parameters
+
+```
+fn_item         = [ "async" ] [ "unsafe" ] [ "const" ] "fn" IDENT [ generics ]
+                  "(" [ params ] ")" [ throws_clause ] [ "->" type ] [ where_clause ]
+                  ( block | ";" ) ;
+throws_clause   = "throws" type ;
+params          = self_param { "," param } [ "," ]
+                | param { "," param } [ "," ] ;
+self_param      = "self" | "mut" "self" | "&" [ "mut" ] "self" ;
+param           = pattern ":" type ;
+```
+
+- `fn ... ;` is allowed only in trait definitions and `extern` blocks; elsewhere a function needs a body.
+- `async` and `const` **MUST NOT** be combined; an `async const fn` is illegal.
+- Parameter patterns **MUST** be irrefutable (identifiers, `_`, `mut`/`ref` bindings, tuples, structs, references, and other patterns without variant alternatives); `self` is for methods only.
+- The `throws` clause is allowed only in packages that enable the exceptions feature (see 06).
+
+### 2.2 Structs, Enums, Unions
+
+```
+struct_item     = "struct" IDENT [ generics ]
+                  ( "{" [ struct_fields ] "}" | tuple_fields ";" | ";" ) [ where_clause ] ;
+struct_fields   = struct_field { "," struct_field } [ "," ] ;
+struct_field    = { attribute } visibility IDENT ":" type ;
+tuple_fields    = tuple_field { "," tuple_field } [ "," ] ;
+tuple_field     = { attribute } visibility type ;
+
+enum_item       = "enum" IDENT [ generics ] "{" [ enum_variants ] "}" [ where_clause ] ;
+enum_variants   = variant { "," variant } [ "," ] ;
+variant         = { attribute } IDENT ( variant_fields | [ "=" expr ] ) ;
+variant_fields  = "(" [ variant_field { "," variant_field } [ "," ] ] ")"
+                | "{" [ variant_named_field { "," variant_named_field } [ "," ] ] "}" ;
+variant_field       = { attribute } type ;
+variant_named_field = { attribute } IDENT ":" type ;
+
+union_item      = "union" IDENT [ generics ] "{" [ struct_fields ] "}" [ where_clause ] ;
+```
+
+- A variant with payload fields **MUST NOT** carry a discriminant; a payload-free variant **MAY** carry `= expr` (a compile-time integer constant expression).
+- Every struct field (including tuple struct fields) **MUST** carry explicit visibility; enum variant fields carry no visibility and inherit the variant's visibility.
+
+### 2.3 Traits and Impls
+
+```
+trait_item      = "trait" IDENT [ generics ] [ ":" bounds ] [ where_clause ]
+                  "{" { trait_member } "}" ;
+trait_member    = { attribute } ( assoc_type | assoc_const | trait_fn ) ;
+assoc_type      = "type" IDENT [ ":" bounds ] [ "=" type ] [ where_clause ] ";" ;
+assoc_const     = "const" IDENT ":" type [ "=" expr ] ";" ;
+trait_fn        = [ "unsafe" ] "fn" IDENT [ generics ] "(" [ params ] ")"
+                  [ throws_clause ] [ "->" type ] [ where_clause ] ( ";" | block ) ;
+
+impl_item       = [ "unsafe" ] "impl" [ generics ] type [ "for" type ]
+                  [ where_clause ] "{" { impl_member } "}" ;
+impl_member     = { attribute } visibility inherent_member
+                | { attribute } trait_impl_member ;
+inherent_member = assoc_type_def | assoc_const_def | impl_fn ;
+trait_impl_member = assoc_type_def | assoc_const_def | impl_fn ;
+assoc_type_def  = "type" IDENT "=" type ";" ;
+assoc_const_def = "const" IDENT ":" type "=" expr ";" ;
+impl_fn         = [ "async" ] [ "unsafe" ] "fn" IDENT [ generics ] "(" [ params ] ")"
+                  [ throws_clause ] [ "->" type ] [ where_clause ] block ;
+```
+
+- `impl` without `for` is an inherent impl: members **MUST** carry visibility. With `for` it is a trait impl: members **MUST NOT** carry visibility.
+- Associated types, constants, and functions in a trait definition carry no visibility; they are public with the trait.
+- A trait **MUST NOT** inherit another trait's implementation; after `:` comes a bound (supertrait bound). Default method bodies **MAY** be provided.
+
+### 2.4 Type Aliases, Constants, Statics
+
+```
+type_item       = "type" IDENT [ generics ] "=" type [ where_clause ] ";" ;
+const_item      = "const" IDENT ":" type "=" expr ";" ;
+static_item     = "static" [ "mut" ] IDENT ":" type "=" expr ";" ;
+```
+
+### 2.5 Modules, Imports, Macros, Extern Blocks, Exceptions, Initializers
+
+```
+mod_item        = "mod" IDENT ( ";" | "{" { item } "}" ) ;
+use_item        = "use" use_tree ";" ;
+use_tree        = path [ "as" IDENT ]
+                | path "::" "*"
+                | path "::" "{" [ use_tree { "," use_tree } [ "," ] ] "}" ;
+
+macro_item      = "macro" IDENT "{" { macro_rule } "}" ;
+macro_rule      = "(" token_tree ")" "=>" "{" token_tree "}" ";" ;
+
+extern_block    = "extern" STRING "{" { { attribute } extern_item } "}" ;
+extern_item     = [ "unsafe" ] "fn" IDENT "(" [ extern_params ] ")" [ "->" type ] ";"
+                | "static" [ "mut" ] IDENT ":" type ";" ;
+extern_params   = param { "," param } [ "," ] [ "..." ] | "..." ;
+
+exception_item  = "exception" IDENT [ ":" bounds ] [ where_clause ] ";" ;
+init_item       = "init" IDENT "(" ")" [ throws_clause | "->" type ] block ;
+```
+
+- The ABI string of an `extern` block **MUST** be a defined ABI name (see 08).
+- A module has at most one `init` item.
+- `self` in a `use_tree` imports the current module itself: `use a::b::{self, c};`.
+
+## 3. Generics, Bounds, and Types
+
+```
+generics        = "<" generic_param { "," generic_param } [ "," ] ">" ;
+generic_param   = { attribute } ( lifetime_param | type_param | const_param ) ;
+lifetime_param  = "'" IDENT [ ":" lifetime_bounds ] ;
+type_param      = IDENT [ ":" bounds ] ;
+const_param     = "const" IDENT ":" type ;
+where_clause    = "where" where_pred { "," where_pred } [ "," ] ;
+where_pred      = lifetime_ref ":" lifetime_bounds
+                | [ "for" "<" lifetime_params ">" ] type ":" bounds ;
+bounds          = bound { "+" bound } [ "+" ] ;
+bound           = lifetime_ref | [ "?" ] path [ "<" generic_args ">" ] ;
+lifetime_bounds = lifetime_ref { "+" lifetime_ref } [ "+" ] ;
+lifetime_ref    = "'" IDENT | "'static" | "'_" ;
+
+type            = "!" | "_" | "(" [ type_list ] ")" | "[" type ";" const_expr "]" | "[" type "]"
+                | "&" [ lifetime_ref ] [ "mut" ] type
+                | "*" ( "const" | "mut" ) type
+                | [ "for" "<" lifetime_params ">" ] "fn" [ "extern" STRING ] "(" [ type_list ] ")"
+                  [ "->" type ]
+                | "dyn" bounds
+                | "impl" bounds
+                | "<" type "as" path ">" "::" IDENT [ generic_args ]
+                | path [ "<" generic_args ">" ] ;
+type_list       = type { "," type } [ "," ] ;
+generic_args    = generic_arg { "," generic_arg } [ "," ] ;
+generic_arg     = lifetime_ref | type | const_expr | IDENT "=" type ;
+const_expr      = expr ;             -- parsed as expr, then constant-checked per §7
+```
+
+- `impl Trait` is allowed only as a function parameter type or return type; `dyn` is allowed only behind a pointer/reference or as a type argument (and the trait must be object-safe, see 03).
+- Relaxed `?` bounds allow only `?Sized` in 0.1.0.
+- Generic parameter defaults and specialization are not supported in 0.1.0.
+- Constant expressions in generic arguments (array lengths, `const` parameters) are checked per §7; a bare integer in an unconstrained array-length position is inferred as `usize`.
+
+## 4. Statements and Blocks
+
+```
+block           = "{" { statement } [ expr ] "}" ;
+statement       = { attribute } ( item | let_stmt | expr_stmt ) ;
+let_stmt        = "let" [ "mut" ] pattern [ ":" type ] [ "=" expr ] [ "else" block ] ";" ;
+expr_stmt       = expr [ ";" ] ;
+```
+
+- In a block, every expression statement except the final expression **MUST** end with `;`; however block-like expressions (`block`, `if`, `match`, `loop`, `while`, `for`, `unsafe` block, `async` block, `try` expression) used as statements may omit `;` (their value is discarded and their type must be `()` or `!`).
+- The value of a block is its final expression without `;`, or `()` if none.
+- The `else` block of `let ... else` **MUST** diverge (type `!`); the `let` pattern must be irrefutable.
+- An empty statement `;` is illegal (`LI-PARSE-0002`).
+
+## 5. Expressions and Precedence
+
+Precedence from lowest to highest (lower level binds looser):
+
+| Level | Expressions | Associativity |
+|---|---|---|
+| 1 | Closures `[move] \|...\| expr`, `return`, `break`, `continue`, `throw`, `..`/`..=` ranges | see below |
+| 2 | `=` `+=` `-=` `*=` `/=` `%=` `&=` `|=` `^=` `<<=` `>>=` | right |
+| 3 | `\|\|` | left |
+| 4 | `&&` | left |
+| 5 | `==` `!=` `<` `<=` `>` `>=` | non-associative |
+| 6 | `\|` (bitwise OR) | left |
+| 7 | `^` | left |
+| 8 | `&` | left |
+| 9 | `<<` `>>` `<<%` `>>%` | left |
+| 10 | `+` `-` `+?` `-?` `+%` `-%` `+\|` `-\|` | left |
+| 11 | `*` `/` `%` `*?` `*%` `*\|` | left |
+| 12 | `as` | left |
+| 13 | Prefix `-` `!` `*` `&` `&mut` `&raw const` `&raw mut` | prefix |
+| 14 | Postfix `.field` `.0` `.method(...)` `(...)` `[...]` `?` `.await` | left |
+| 15 | Primary expressions | — |
+
+```
+expr            = closure_expr | jump_expr | range_expr | assign_expr ;
+closure_expr    = [ "move" ] "|" [ closure_params ] "|" [ "->" type ] expr
+                | [ "move" ] "||" [ "->" type ] expr ;
+closure_params  = pattern [ ":" type ] { "," pattern [ ":" type ] } [ "," ] ;
+jump_expr       = "return" [ expr ] | "throw" expr
+                | "break" [ lifetime_ref ] [ expr ] | "continue" [ lifetime_ref ] ;
+range_expr      = binary_expr [ ( ".." | "..=" ) binary_expr ] ;
+assign_expr     = binary_expr { assign_op binary_expr } ;
+assign_op       = "=" | "+=" | "-=" | "*=" | "/=" | "%=" | "&=" | "|=" | "^=" | "<<=" | ">>=" ;
+
+binary_expr     = unary_expr { binary_op unary_expr } ;   (parsed per the precedence table above)
+unary_expr      = unary_op unary_expr | cast_expr ;
+unary_op        = "-" | "!" | "*" | "&" | "&" "mut" | "&" "raw" "const" | "&" "raw" "mut" ;
+cast_expr       = postfix_expr { "as" type } ;
+postfix_expr    = primary_expr { postfix_op } ;
+postfix_op      = "." IDENT [ "::" generic_args ] [ "(" [ expr_list ] ")" ]
+                | "." INTEGER_LITERAL
+                | "(" [ expr_list ] ")"
+                | "[" expr "]"
+                | "?" | "." "await" ;
+
+primary_expr    = literal | "null" | "self" | path_expr [ "!" macro_delim ] | struct_literal
+                | "(" [ expr_list ] ")" | "[" [ array_items ] "]"
+                | block | if_expr | match_expr | loop_expr | while_expr | for_expr
+                | "unsafe" block | "async" [ "move" ] block | try_expr
+                | jump_expr | closure_expr | range_expr ;
+path_expr       = path [ "::" generic_args ] ;
+macro_delim     = "(" token_tree ")" | "[" token_tree "]" | "{" token_tree "}" ;
+struct_literal  = path "{" [ struct_expr_fields ] "}" ;
+struct_expr_fields = struct_expr_field { "," struct_expr_field } [ "," ] ;
+struct_expr_field  = IDENT [ ":" expr ] | ".." expr ;
+expr_list       = expr { "," expr } [ "," ] ;
+array_items     = expr { "," expr } [ "," ] | expr ";" expr ;
+
+if_expr         = "if" condition block [ "else" ( if_expr | block ) ] ;
+condition       = expr_no_struct | "let" pattern "=" expr_no_struct ;
+match_expr      = "match" expr_no_struct "{" { match_arm } "}" ;
+match_arm       = { attribute } pattern [ "if" expr ] "=>" expr [ "," ] ;
+loop_expr       = "loop" block ;
+while_expr      = "while" condition block ;
+for_expr        = "for" pattern "in" expr block ;
+try_expr        = "try" block { "catch" pattern [ ":" type ] block } ;
+```
+
+- `expr_no_struct` is the same grammar as `expr` but does not parse a struct literal at the top level: in `if`/`while` conditions and the scrutinee of `match`, `Point { x: 1 }` must be written `(Point { x: 1 })`.
+- Can a single-parameter closure omit its `| |`? **No**; closures always write `|...|` (zero parameters: `||`).
+- Checked operators `a +? b` etc. yield `Option<T>`; wrapping operators `a +% b` etc. and saturating operators `a +| b` etc. yield `T` (see 09).
+- The left side of an assignment must be a place expression (variable, field, index, dereference); the left side of a compound assignment is evaluated once.
+- A `try` expression **MUST** have at least one `catch` clause; clauses are tried in written order; the last clause may be a catch-all without type annotation.
+- Range expressions are allowed only as the iterable of `for`, as slice indices, or in contexts expecting a range type; float ranges are allowed.
+- In `break 'label expr`, `'label` must name an enclosing loop label; `break` with a value is allowed only for `loop`.
+- In struct-literal update syntax `..base`, remaining fields are moved/copied from `base`; fields given explicitly are not taken from `base`.
+
+## 6. Patterns
+
+```
+pattern          = [ "|" ] pattern_no_or { "|" pattern_no_or } ;
+pattern_no_or    = "_" | ".." | literal [ ".." [ "=" ] literal ]
+                 | "(" [ pattern_items ] ")"
+                 | "[" [ pattern_items ] "]"
+                 | "&" [ "mut" ] pattern_no_or
+                 | "ref" [ "mut" ] IDENT [ "@" pattern_no_or ]
+                 | "mut" IDENT [ "@" pattern_no_or ]
+                 | IDENT [ "@" pattern_no_or ]
+                 | path [ "(" [ pattern_items ] ")" | "{" [ field_patterns ] "}" ] [ "@" pattern_no_or ] ;
+pattern_items    = pattern_item { "," pattern_item } [ "," ] ;
+pattern_item     = ".." | pattern_no_or ;
+field_patterns   = field_pattern { "," field_pattern } [ "," ] ;
+field_pattern    = IDENT [ ":" pattern_no_or ] | ".." ;
+literal          = [ "-" ] ( INTEGER_LITERAL | FLOAT_LITERAL ) | CHAR_LITERAL | BYTE_LITERAL
+                 | STRING_LITERAL | BYTE_STRING_LITERAL | "true" | "false" ;
+```
+
+- Pattern matching must be exhaustive (see 03); `_` introduces no name; `..` matches the remaining elements in tuple/slice/struct patterns, at most once.
+- The type of a literal pattern is inferred from the matched value; `a..b` is half-open, `a..=b` is closed.
+- `@` binds a whole subpattern to a name; `ref`/`ref mut` bind by reference.
+
+## 7. Constant Expressions
+
+Constant expressions are used for array lengths, constant generic arguments, enum discriminants, associated constants, and `const` initializers. **Allowed** forms: literals, paths to constants/associated constants, blocks (only `let` bindings, pure operations, calls to `const fn`, constant control flow), operations and casts, tuple/array/struct construction, `if`/`match`, `loop`. **Forbidden**: IO, FFI calls, `unsafe` operations, access to mutable statics, bit-reinterpreting floats, and operations depending on runtime addresses. Exceeding CTFE resource limits is a compile error (`LI-CTFE-*`, see 07).
+
+## 8. Built-in Attributes
+
+Attributes **MUST** appear only in the positions below; a legal attribute in any other position is `LI-ATTR-0003`.
+
+| Attribute | Allowed on | Meaning |
+|---|---|---|
+| `@test`, `@bench`, `@snapshot` | Free functions (no parameters, returns `()`) | Test/benchmark/snapshot entry; not compiled into production binaries by default |
+| `@cfg(pred)` | Items, statements, match arms | Structured conditional compilation (see 11) |
+| `@cfg_attr(pred, attr)` | Items, statements, match arms | Equivalent to writing `attr` when the predicate is true |
+| `@repr(...)` | Structs, enums, unions | Layout: `C`, `li-stable`, `packed`, `packed(N)`, `transparent`, integer discriminant |
+| `@derive(Trait, ...)` | Structs, enums, unions | Compiler built-in derives (not proc macros): `Copy`, `Clone`, `Debug`, `Eq`, `Serialize`, `Deserialize`, etc. |
+| `@bilingual("alias")` | Items, inherent impl members, trait members | Declares an alias spelling in the other language for a public API; the alias resolves to the same item and does not enter ABI/symbol names |
+| `@inline` | Functions | Inlining hint |
+| `@instantiate(T1, T2, ...)` | Generic functions, generic impls | Force generation of the listed concrete instantiations in the defining package (precompilation and code-size control) |
+| `@export(abi="...", name="...")` | Free functions | Export external entry: ABI name and stable ASCII symbol name |
+| `@link_name("...")` | `extern` functions/statics | External ASCII symbol name |
+| `@link(kind="static"\|"dynamic", name="...")` | `extern` blocks | Library link declaration |
+| `@entry(kind)` | Free functions in the root module | Entry: `main`, `bare`, `task`, `script` (see 10; no bytecode/VM target) |
+| `@abort_on_unwind` | `extern` exported functions | Explicitly abort at the boundary instead of unwinding (see 06, 08) |
+| `@fast_math` | Functions | Explicitly relax IEEE 754 (see 09) |
+| `@reflect` | Type definitions | Generate runtime type information on demand (see 09) |
+| `@proc_macro` | Free functions in procedural-macro packages | Marks procedural-macro entry points (see 07) |
+| `@allow(lint)`, `@warn(lint)`, `@deny(lint)` | Items, statements | Adjust lint level |
+| `@deprecated(note="...")` | Items | Emit a deprecation diagnostic at use sites |
+
+- Attribute arguments are parsed per each attribute's grammar; an unknown attribute is `LI-ATTR-0001` and invalid arguments are `LI-ATTR-0002`.
+- Attributes **MUST NOT** change the grammar or introduce new keywords; except for `@cfg` and `@bilingual`, attributes do not affect name resolution. `@bilingual` only registers an alias in the same namespace without changing item identity, layout, or symbol names; rules are in `spec/bilingual/`.
+
+## 9. Shared Nonterminals
+
+```
+path            = [ "::" ] path_segment { "::" path_segment } ;
+path_segment    = IDENT | "super" | "self" | "crate" | "Self" ;
+literal         = INTEGER_LITERAL | FLOAT_LITERAL | CHAR_LITERAL | BYTE_LITERAL
+                | STRING_LITERAL | BYTE_STRING_LITERAL | C_STRING_LITERAL
+                | RAW_STRING_LITERAL | RAW_BYTE_STRING_LITERAL | RAW_C_STRING_LITERAL
+                | "true" | "false" ;
+token_tree      = any balanced token sequence (parentheses/brackets/braces must match), used in
+                  macro rules and invocations; inside it `$` metavariables and repetitions
+                  `$( ... ) sep *`, `$( ... ) sep +`, `$( ... ) sep ?` are allowed.
+```
+
+## 10. Parse Errors
+
+Parse errors use stable error codes (`LI-PARSE-*`, `LI-ATTR-*`). Error recovery **MUST** guarantee: a single error never causes an infinite loop; the reported location **MUST** point at the first token where parsing cannot continue; follow-on errors after recovery **MUST NOT** contradict the first error. The parser **MUST** stop at `--error-limit` (default 100).

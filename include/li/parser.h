@@ -1,0 +1,35 @@
+/* 中文：语法分析器与诊断接口。 */
+/* English: Parser and diagnostic interface. */
+#ifndef LI_PARSER_H
+#define LI_PARSER_H
+
+#include "li/ast.h"
+#include "li/base.h"
+#include "li/lexer.h"
+
+#include <stdbool.h>
+#include <stddef.h>
+
+typedef struct {
+    char code[16];
+    uint32_t line;
+    uint32_t col;
+    char message[160];
+} li_diag;
+
+typedef struct {
+    li_program program;
+    li_diag *diags;
+    size_t diag_count;
+    size_t diag_cap;
+    bool oom;
+} li_parse_result;
+
+/* 中文：解析记号流为程序；语法错误记录诊断并尽力继续。OOM 时返回 false。 */
+/* English: Parse the token stream into a program; syntax errors are recorded while continuing as far as possible. Returns false on OOM. */
+bool li_parse(const char *src, const li_token *tokens, size_t token_count,
+              li_arena *arena, li_parse_result *out);
+
+void li_parse_result_free(li_parse_result *result);
+
+#endif /* LI_PARSER_H */

@@ -1,0 +1,21 @@
+# 构建产物 / Build outputs
+/build/
+/out/
+/target/
+*.o
+*.obj
+*.a
+*.lib
+*.exe
+*.pdb
+*.ilk
+# 编辑器 / Editors
+.vscode/
+.idea/
+*.swp
+# 系统 / OS
+.DS_Store
+Thumbs.db
+# 缓存 / Caches
+/.li-cache/
+*.tmp

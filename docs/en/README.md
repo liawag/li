@@ -1,0 +1,22 @@
+---
+title: Documentation Index
+document_id: LI-DOC-INDEX-001
+status: stable
+milestone: M0
+spec_version: 0.1.0
+normative: false
+language: en
+---
+
+# Documentation Index
+
+This directory holds non-normative documents and milestone records; normative specifications live under [`spec/en/`](../../spec/en/README.md). Chinese edition: [`docs/zh-CN/README.md`](../zh-CN/README.md).
+
+| Document | Description |
+|---|---|
+| [`m0.md`](m0.md) | M0 specification-freeze milestone record and acceptance evidence |
+| [`../../AGENTS.md`](../../AGENTS.md) | Working rules (Chinese and English side by side) |
+| [`../../笔记.md`](../../笔记.md) | Live notes, decision log, and progress |
+| [`../../README.md`](../../README.md) | Repository English entry |
+
+Later milestone records are added as `m1.md`, `m2.md`, … by the same rule (no per-milestone directories). Every document corresponds one-to-one with the same relative path under `docs/zh-CN/`.
