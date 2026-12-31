@@ -1,0 +1,53 @@
+# 中文：li 编译器 CMake 构建（Clang 为主机编译器，目标语言 C11）。
+# English: li compiler CMake build (Clang as host compiler, target language C11).
+cmake_minimum_required(VERSION 3.20)
+project(li VERSION 0.2.0 LANGUAGES C)
+
+set(CMAKE_C_STANDARD 11)
+set(CMAKE_C_STANDARD_REQUIRED ON)
+set(CMAKE_C_EXTENSIONS OFF)
+
+if(MSVC)
+    add_compile_options(/W4 /WX)
+elseif(CMAKE_C_COMPILER_ID MATCHES "Clang|GNU")
+    add_compile_options(-Wall -Wextra -Wpedantic -Werror)
+endif()
+
+add_library(li_core STATIC
+    src/base.c
+    src/lexer.c
+    src/parser.c
+    src/sema.c
+    src/ir.c
+    src/ast_dump.c
+    src/codegen_aarch64.c
+)
+target_include_directories(li_core PUBLIC ${CMAKE_CURRENT_SOURCE_DIR}/include)
+
+add_executable(li src/main.c)
+target_link_libraries(li PRIVATE li_core)
+target_compile_definitions(li PRIVATE LI_VERSION="${PROJECT_VERSION}")
+
+enable_testing()
+
+add_executable(test_base tests/test_base.c)
+target_link_libraries(test_base PRIVATE li_core)
+add_test(NAME test_base COMMAND test_base)
+
+add_executable(test_lexer tests/test_lexer.c)
+target_link_libraries(test_lexer PRIVATE li_core)
+add_test(NAME test_lexer COMMAND test_lexer)
+
+add_executable(test_frontend tests/test_frontend.c)
+target_link_libraries(test_frontend PRIVATE li_core)
+add_test(NAME test_frontend COMMAND test_frontend)
+
+if(UNIX)
+    add_test(NAME e2e
+        COMMAND sh ${CMAKE_CURRENT_SOURCE_DIR}/tests/run_tests.sh
+    )
+    set_tests_properties(e2e PROPERTIES ENVIRONMENT
+        "LI_BIN=$<TARGET_FILE:li>;BUILD_DIR=${CMAKE_CURRENT_BINARY_DIR}")
+endif()
+
+install(TARGETS li RUNTIME DESTINATION bin)

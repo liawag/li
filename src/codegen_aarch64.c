@@ -39,9 +39,20 @@ typedef struct {
     int target_fn;          /* 中文：仅 BL 使用；分支为 -1。 / English: used for BL only; -1 for branches. */
 } fixup;
 
+#define CODEGEN_LOOP_MAX 64
+
+typedef struct {
+    size_t *breaks;
+    size_t break_count;
+    size_t break_cap;
+    size_t continue_target;
+} loop_frame;
+
 typedef struct {
     li_buf *code;
     size_t fn_start[256];
+    loop_frame loops[CODEGEN_LOOP_MAX];
+    int loop_depth;
     bool oom;
 } emitter;
 
@@ -121,6 +132,8 @@ static void emit_pop_x(emitter *e, unsigned reg)
     emit_insn(e, 0xF84107E0u | reg); /* ldr xN, [sp], #16 */
 }
 
+static void patch_branch(li_buf *code, size_t pos, size_t target);
+
 static size_t emit_branch_cond(emitter *e, uint32_t cond)
 {
     size_t pos = e->code->len;
@@ -133,6 +146,53 @@ static size_t emit_branch(emitter *e)
     size_t pos = e->code->len;
     emit_insn(e, 0x14000000u);
     return pos;
+}
+
+static void loop_push(emitter *e, size_t continue_target)
+{
+    if (e->loop_depth >= CODEGEN_LOOP_MAX) {
+        e->oom = true;
+        return;
+    }
+    loop_frame *f = &e->loops[e->loop_depth++];
+    f->breaks = NULL;
+    f->break_count = 0;
+    f->break_cap = 0;
+    f->continue_target = continue_target;
+}
+
+static void loop_add_break(emitter *e, size_t pos)
+{
+    if (e->loop_depth == 0) {
+        return;
+    }
+    loop_frame *f = &e->loops[e->loop_depth - 1];
+    if (f->break_count == f->break_cap) {
+        size_t new_cap = f->break_cap == 0 ? 8 : f->break_cap * 2;
+        size_t *grown = (size_t *)realloc(f->breaks, new_cap * sizeof(size_t));
+        if (grown == NULL) {
+            e->oom = true;
+            return;
+        }
+        f->breaks = grown;
+        f->break_cap = new_cap;
+    }
+    f->breaks[f->break_count++] = pos;
+}
+
+static void loop_pop(emitter *e, size_t end)
+{
+    if (e->loop_depth == 0) {
+        return;
+    }
+    loop_frame *f = &e->loops[--e->loop_depth];
+    for (size_t i = 0; i < f->break_count; i++) {
+        patch_branch(e->code, f->breaks[i], end);
+    }
+    free(f->breaks);
+    f->breaks = NULL;
+    f->break_count = 0;
+    f->break_cap = 0;
 }
 
 typedef struct {
@@ -382,11 +442,38 @@ static void emit_stmt(emitter *e, const li_stmt *stmt, fixup_list *calls,
         size_t start = e->code->len;
         size_t jump_end;
         emit_truthy_branch_false(e, stmt->u.while_stmt.cond, calls, &jump_end);
+        loop_push(e, start);
         emit_block(e, stmt->u.while_stmt.body, calls, rets, ret_count,
                    ret_cap);
         size_t back = emit_branch(e);
         patch_branch(e->code, back, start);
-        patch_branch_cond(e->code, jump_end, e->code->len);
+        size_t end = e->code->len;
+        patch_branch_cond(e->code, jump_end, end);
+        loop_pop(e, end);
+        break;
+    }
+    case LI_STMT_LOOP: {
+        size_t start = e->code->len;
+        loop_push(e, start);
+        emit_block(e, stmt->u.loop_stmt.body, calls, rets, ret_count,
+                   ret_cap);
+        size_t back = emit_branch(e);
+        patch_branch(e->code, back, start);
+        size_t end = e->code->len;
+        loop_pop(e, end);
+        break;
+    }
+    case LI_STMT_BREAK: {
+        size_t pos = emit_branch(e);
+        loop_add_break(e, pos);
+        break;
+    }
+    case LI_STMT_CONTINUE: {
+        size_t pos = emit_branch(e);
+        if (e->loop_depth > 0) {
+            patch_branch(e->code, pos,
+                         e->loops[e->loop_depth - 1].continue_target);
+        }
         break;
     }
     }
@@ -408,6 +495,7 @@ static void emit_function(emitter *e, const li_program *program, size_t index,
 {
     const li_fn *fn = &program->fns[index];
     e->fn_start[index] = e->code->len;
+    e->loop_depth = 0;
 
     /* 中文：序言：保存 x29/x30，建立帧指针，分配局部槽位（16 字节对齐）。 */
     /* English: Prologue: save x29/x30, establish frame pointer, allocate locals (16-byte aligned). */

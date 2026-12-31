@@ -1,22 +1,22 @@
 #!/bin/sh
-# 中文：构建 li 编译器试点（M1）与词法单元测试。
-# English: Build the li compiler pilot (M1) and lexer unit tests.
+# 中文：使用 Clang + CMake 配置、构建并测试 li（M1）。
+# English: Configure, build, and test li (M1) with Clang + CMake.
 set -eu
 
 ROOT=$(CDPATH= cd -- "$(dirname -- "$0")/.." && pwd)
 BUILD_DIR=${BUILD_DIR:-"$ROOT/build"}
-CC=${CC:-cc}
-CFLAGS=${CFLAGS:-"-std=c11 -O2 -g -Wall -Wextra -Wpedantic -Werror"}
+CC=${CC:-clang}
+BUILD_TYPE=${CMAKE_BUILD_TYPE:-RelWithDebInfo}
 
-mkdir -p "$BUILD_DIR"
+if ! command -v "$CC" >/dev/null 2>&1; then
+    echo "error: clang not found: $CC (install Clang or set CC)" >&2
+    exit 1
+fi
 
-"$CC" $CFLAGS -I"$ROOT/include" \
-    "$ROOT/src/base.c" "$ROOT/src/lexer.c" "$ROOT/src/parser.c" \
-    "$ROOT/src/sema.c" "$ROOT/src/codegen_aarch64.c" "$ROOT/src/main.c" \
-    -o "$BUILD_DIR/li"
+cmake -S "$ROOT" -B "$BUILD_DIR" \
+    -DCMAKE_C_COMPILER="$CC" \
+    -DCMAKE_BUILD_TYPE="$BUILD_TYPE"
+cmake --build "$BUILD_DIR" --parallel
+ctest --test-dir "$BUILD_DIR" --output-on-failure
 
-"$CC" $CFLAGS -I"$ROOT/include" \
-    "$ROOT/src/base.c" "$ROOT/src/lexer.c" "$ROOT/tests/test_lexer.c" \
-    -o "$BUILD_DIR/test_lexer"
-
-echo "built $BUILD_DIR/li and $BUILD_DIR/test_lexer"
+echo "built and tested with $CC in $BUILD_DIR"

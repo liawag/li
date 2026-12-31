@@ -13,6 +13,8 @@ typedef struct {
     size_t pos;
     uint32_t line;
     uint32_t col;
+    bool script_mode;
+    bool macro_mode;
     li_lex_result *out;
 } lexer;
 
@@ -333,21 +335,41 @@ static bool is_ascii_ident_continue(unsigned char c)
     return is_ascii_ident_start(c) || is_ascii_digit(c);
 }
 
-/* 中文：非 ASCII 标识符起始的近似判断；完整 XID 表在后续里程碑接入。 */
-/* English: Approximate non-ASCII identifier start; full XID tables arrive in a later milestone. */
-static bool is_nonascii_ident_cp(uint32_t cp)
+#include "unicode_xid.inc"
+
+/* 中文：在升序 Unicode 区间表中查找码点。 */
+/* English: Look up a code point in a sorted Unicode range table. */
+static bool in_range_table(const uint32_t table[][2], size_t count,
+                           uint32_t cp)
 {
-    if (cp == 0xFEFF || cp < 0xA0) {
-        return false;
+    size_t lo = 0;
+    size_t hi = count;
+    while (lo < hi) {
+        size_t mid = lo + (hi - lo) / 2;
+        if (cp < table[mid][0]) {
+            hi = mid;
+        } else if (cp > table[mid][1]) {
+            lo = mid + 1;
+        } else {
+            return true;
+        }
     }
-    if (cp >= 0x2000 && cp <= 0x200A) {
-        return false;
-    }
-    if (cp == 0x2028 || cp == 0x2029 || cp == 0x202F || cp == 0x205F ||
-        cp == 0x3000) {
-        return false;
-    }
-    return true;
+    return false;
+}
+
+static bool is_nonascii_xid_start(uint32_t cp)
+{
+    return in_range_table(XID_START_RANGES,
+                          sizeof(XID_START_RANGES) / sizeof(XID_START_RANGES[0]),
+                          cp);
+}
+
+static bool is_nonascii_xid_continue(uint32_t cp)
+{
+    return in_range_table(XID_CONTINUE_RANGES,
+                          sizeof(XID_CONTINUE_RANGES) /
+                              sizeof(XID_CONTINUE_RANGES[0]),
+                          cp);
 }
 
 static bool is_ident_start_at(const lexer *lx, size_t pos, size_t *width,
@@ -369,7 +391,7 @@ static bool is_ident_start_at(const lexer *lx, size_t pos, size_t *width,
     if (c >= 0x80) {
         uint32_t cp = 0;
         size_t n = decode_utf8(lx->src, lx->len, pos, &cp);
-        if (n != 0 && is_nonascii_ident_cp(cp)) {
+        if (n != 0 && is_nonascii_xid_start(cp)) {
             if (width != NULL) {
                 *width = n;
             }
@@ -397,7 +419,7 @@ static bool is_ident_continue_at(const lexer *lx, size_t pos, size_t *width)
     if (c >= 0x80) {
         uint32_t cp = 0;
         size_t n = decode_utf8(lx->src, lx->len, pos, &cp);
-        if (n != 0 && is_nonascii_ident_cp(cp)) {
+        if (n != 0 && is_nonascii_xid_continue(cp)) {
             if (width != NULL) {
                 *width = n;
             }
@@ -515,7 +537,7 @@ static void skip_trivia(lexer *lx)
         }
         if (c == '#' && lx->pos + 1 < lx->len &&
             lx->src[lx->pos + 1] == '!' && lx->out->token_count == 0 &&
-            lx->line == 1) {
+            lx->line == 1 && lx->script_mode) {
             lx->pos += 2;
             lx->col += 2;
             skip_line_comment(lx);
@@ -612,6 +634,10 @@ static void scan_string(lexer *lx, const str_prefix *pref)
     uint32_t start_col = lx->col;
     lx->pos += pref->prefix_len;
     lx->col += pref->prefix_len;
+    if (pref->raw && pref->hashes > 255) {
+        lex_diag(lx, "LI-LEX-0004", start, start_line, start_col,
+                 "raw string delimiter exceeds 255 '#' characters");
+    }
 
     li_tok_kind kind = pref->kind == STR_KIND_STR ? LI_TT_STRING :
                        (pref->kind == STR_KIND_BYTE ? LI_TT_BYTE_STRING
@@ -1283,6 +1309,15 @@ static bool scan_punct(lexer *lx)
 
 bool li_lex(const char *src, size_t len, li_lex_result *out)
 {
+    li_lex_options options;
+    options.script_mode = false;
+    options.macro_mode = false;
+    return li_lex_ex(src, len, options, out);
+}
+
+bool li_lex_ex(const char *src, size_t len, li_lex_options options,
+               li_lex_result *out)
+{
     if (out == NULL || (src == NULL && len != 0)) {
         return false;
     }
@@ -1294,6 +1329,8 @@ bool li_lex(const char *src, size_t len, li_lex_result *out)
     lx.pos = 0;
     lx.line = 1;
     lx.col = 1;
+    lx.script_mode = options.script_mode;
+    lx.macro_mode = options.macro_mode;
     lx.out = out;
 
     /* 中文：忽略文件开头的 UTF-8 BOM。 / English: Ignore a UTF-8 BOM at the start of the file. */
@@ -1334,10 +1371,35 @@ bool li_lex(const char *src, size_t len, li_lex_result *out)
             scan_ident(&lx);
             continue;
         }
+        if (c == '$') {
+            size_t start = lx.pos;
+            uint32_t line = lx.line;
+            uint32_t col = lx.col;
+            if (!lx.macro_mode) {
+                lex_diag(&lx, "LI-LEX-0008", start, line, col,
+                         "'$' is only allowed inside macro definitions and transcriptions");
+            }
+            lx.pos++;
+            lx.col++;
+            (void)lex_push_token(&lx, LI_TT_DOLLAR, LI_KW_AS, start, 1, line,
+                                 col);
+            continue;
+        }
         if (scan_punct(&lx)) {
             continue;
         }
         if (c == '#') {
+            if (lx.line == 1 && lx.out->token_count == 0 &&
+                lx.pos + 1 < lx.len && lx.src[lx.pos + 1] == '!') {
+                lex_diag(&lx, "LI-LEX-0002", lx.pos, lx.line, lx.col,
+                         "shebang is only allowed in script mode");
+                while (lx.pos < lx.len && lx.src[lx.pos] != '\n' &&
+                       lx.src[lx.pos] != '\r') {
+                    lx.pos++;
+                    lx.col++;
+                }
+                continue;
+            }
             lex_diag(&lx, "LI-LEX-0002", lx.pos, lx.line, lx.col,
                      "illegal character '#'");
             lx.pos++;

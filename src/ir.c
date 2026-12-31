@@ -1,0 +1,517 @@
+/* 中文：统一 IR 降低与文本导出实现（M1 试点）。 */
+/* English: Unified IR lowering and textual dump (M1 pilot). */
+#include "li/ir.h"
+
+#include <stdarg.h>
+#include <stdio.h>
+#include <string.h>
+
+#include "li/lexer.h"
+
+#define IR_LOOP_MAX 64
+
+typedef struct {
+    int break_label;
+    int continue_label;
+} ir_loop_frame;
+
+typedef struct {
+    li_ir_function *fn;
+    li_ir_insn *insns;
+    size_t count;
+    size_t cap;
+    int next_temp;
+    int next_label;
+    ir_loop_frame loops[IR_LOOP_MAX];
+    int loop_depth;
+    li_arena *arena;
+    bool oom;
+} ir_builder;
+
+static li_ir_insn *push_insn(ir_builder *b)
+{
+    if (b->count == b->cap) {
+        size_t new_cap = b->cap == 0 ? 16 : b->cap * 2;
+        li_ir_insn *grown = (li_ir_insn *)li_arena_calloc(
+            b->arena, new_cap, sizeof(li_ir_insn), _Alignof(li_ir_insn));
+        if (grown == NULL) {
+            b->oom = true;
+            return NULL;
+        }
+        if (b->insns != NULL && b->count != 0) {
+            memcpy(grown, b->insns, b->count * sizeof(li_ir_insn));
+        }
+        b->insns = grown;
+        b->cap = new_cap;
+    }
+    li_ir_insn *ins = &b->insns[b->count++];
+    memset(ins, 0, sizeof(*ins));
+    ins->dst = -1;
+    ins->src1 = -1;
+    ins->src2 = -1;
+    return ins;
+}
+
+static int new_temp(ir_builder *b)
+{
+    return b->next_temp++;
+}
+
+static int new_label(ir_builder *b)
+{
+    return b->next_label++;
+}
+
+static int emit_const(ir_builder *b, uint32_t value)
+{
+    int t = new_temp(b);
+    li_ir_insn *ins = push_insn(b);
+    if (ins != NULL) {
+        ins->op = LI_IR_CONST;
+        ins->dst = t;
+        ins->imm = value;
+    }
+    return t;
+}
+
+static int emit_load(ir_builder *b, int slot)
+{
+    int t = new_temp(b);
+    li_ir_insn *ins = push_insn(b);
+    if (ins != NULL) {
+        ins->op = LI_IR_LOAD;
+        ins->dst = t;
+        ins->src1 = slot;
+    }
+    return t;
+}
+
+static void emit_store(ir_builder *b, int slot, int src)
+{
+    li_ir_insn *ins = push_insn(b);
+    if (ins != NULL) {
+        ins->op = LI_IR_STORE;
+        ins->src1 = slot;
+        ins->src2 = src;
+    }
+}
+
+static void emit_move(ir_builder *b, int dst, int src)
+{
+    li_ir_insn *ins = push_insn(b);
+    if (ins != NULL) {
+        ins->op = LI_IR_MOVE;
+        ins->dst = dst;
+        ins->src1 = src;
+    }
+}
+
+static int emit_unary(ir_builder *b, uint32_t op, int src)
+{
+    int t = new_temp(b);
+    li_ir_insn *ins = push_insn(b);
+    if (ins != NULL) {
+        ins->op = LI_IR_UNARY;
+        ins->dst = t;
+        ins->src1 = src;
+        ins->imm = op;
+    }
+    return t;
+}
+
+static int emit_binary(ir_builder *b, uint32_t op, int lhs, int rhs)
+{
+    int t = new_temp(b);
+    li_ir_insn *ins = push_insn(b);
+    if (ins != NULL) {
+        ins->op = LI_IR_BINARY;
+        ins->dst = t;
+        ins->src1 = lhs;
+        ins->src2 = rhs;
+        ins->imm = op;
+    }
+    return t;
+}
+
+static void emit_label(ir_builder *b, int label)
+{
+    li_ir_insn *ins = push_insn(b);
+    if (ins != NULL) {
+        ins->op = LI_IR_LABEL;
+        ins->dst = label;
+    }
+}
+
+static void emit_jump(ir_builder *b, int label)
+{
+    li_ir_insn *ins = push_insn(b);
+    if (ins != NULL) {
+        ins->op = LI_IR_JUMP;
+        ins->dst = label;
+    }
+}
+
+static void emit_branch(ir_builder *b, li_ir_op op, int cond, int label)
+{
+    li_ir_insn *ins = push_insn(b);
+    if (ins != NULL) {
+        ins->op = op;
+        ins->src1 = cond;
+        ins->dst = label;
+    }
+}
+
+static void emit_return(ir_builder *b, int value)
+{
+    li_ir_insn *ins = push_insn(b);
+    if (ins != NULL) {
+        ins->op = LI_IR_RETURN;
+        ins->src1 = value;
+    }
+}
+
+static int lower_expr(ir_builder *b, const li_expr *e);
+
+static int lower_call(ir_builder *b, const li_expr *e)
+{
+    int *args = NULL;
+    if (e->u.call.arg_count != 0) {
+        args = (int *)li_arena_calloc(b->arena, e->u.call.arg_count,
+                                      sizeof(int), _Alignof(int));
+        if (args == NULL) {
+            b->oom = true;
+            return new_temp(b);
+        }
+    }
+    for (size_t i = 0; i < e->u.call.arg_count; i++) {
+        args[i] = lower_expr(b, e->u.call.args[i]);
+    }
+    int t = new_temp(b);
+    li_ir_insn *ins = push_insn(b);
+    if (ins != NULL) {
+        ins->op = LI_IR_CALL;
+        ins->dst = t;
+        ins->callee = e->u.call.name;
+        ins->callee_len = e->u.call.len;
+        ins->arg_count = (int)e->u.call.arg_count;
+        ins->args = args;
+    }
+    return t;
+}
+
+static int lower_expr(ir_builder *b, const li_expr *e)
+{
+    if (e == NULL) {
+        return emit_const(b, 0);
+    }
+    switch (e->kind) {
+    case LI_EXPR_INT:
+        return emit_const(b, (uint32_t)e->u.int_value);
+    case LI_EXPR_BOOL:
+        return emit_const(b, e->u.bool_value ? 1u : 0u);
+    case LI_EXPR_IDENT:
+        return emit_load(b, e->u.ident.slot);
+    case LI_EXPR_UNARY:
+        return emit_unary(b, (uint32_t)e->u.unary.op,
+                          lower_expr(b, e->u.unary.operand));
+    case LI_EXPR_BINARY: {
+        int op = e->u.binary.op;
+        if (op == LI_TT_AMPAMP || op == LI_TT_PIPEPIPE) {
+            int rhs_label = new_label(b);
+            int end_label = new_label(b);
+            int t = new_temp(b);
+            int lhs = lower_expr(b, e->u.binary.lhs);
+            if (op == LI_TT_AMPAMP) {
+                emit_branch(b, LI_IR_JUMP_IF_FALSE, lhs, rhs_label);
+            } else {
+                emit_branch(b, LI_IR_JUMP_IF_TRUE, lhs, rhs_label);
+            }
+            int rhs = lower_expr(b, e->u.binary.rhs);
+            emit_move(b, t, rhs);
+            emit_jump(b, end_label);
+            emit_label(b, rhs_label);
+            int zero = emit_const(b, op == LI_TT_AMPAMP ? 0u : 1u);
+            emit_move(b, t, zero);
+            emit_label(b, end_label);
+            return t;
+        }
+        int lhs = lower_expr(b, e->u.binary.lhs);
+        int rhs = lower_expr(b, e->u.binary.rhs);
+        return emit_binary(b, (uint32_t)op, lhs, rhs);
+    }
+    case LI_EXPR_CALL:
+        return lower_call(b, e);
+    case LI_EXPR_ASSIGN: {
+        int value = lower_expr(b, e->u.assign.value);
+        if (e->u.assign.target->kind == LI_EXPR_IDENT) {
+            emit_store(b, e->u.assign.target->u.ident.slot, value);
+        }
+        return value;
+    }
+    }
+    return emit_const(b, 0);
+}
+
+static void lower_block(ir_builder *b, const li_block *block);
+
+static void lower_stmt(ir_builder *b, const li_stmt *s)
+{
+    switch (s->kind) {
+    case LI_STMT_LET: {
+        int value = lower_expr(b, s->u.let.init);
+        emit_store(b, s->u.let.slot, value);
+        break;
+    }
+    case LI_STMT_RETURN:
+        emit_return(b, s->u.ret.value == NULL ? -1
+                                               : lower_expr(b, s->u.ret.value));
+        break;
+    case LI_STMT_EXPR:
+        (void)lower_expr(b, s->u.expr.value);
+        break;
+    case LI_STMT_IF: {
+        int cond = lower_expr(b, s->u.if_stmt.cond);
+        int else_label = new_label(b);
+        int end_label = new_label(b);
+        emit_branch(b, LI_IR_JUMP_IF_FALSE, cond, else_label);
+        lower_block(b, s->u.if_stmt.then_block);
+        emit_jump(b, end_label);
+        emit_label(b, else_label);
+        if (s->u.if_stmt.else_block != NULL) {
+            lower_block(b, s->u.if_stmt.else_block);
+        }
+        emit_label(b, end_label);
+        break;
+    }
+    case LI_STMT_WHILE: {
+        int start_label = new_label(b);
+        int end_label = new_label(b);
+        emit_label(b, start_label);
+        int cond = lower_expr(b, s->u.while_stmt.cond);
+        emit_branch(b, LI_IR_JUMP_IF_FALSE, cond, end_label);
+        if (b->loop_depth < IR_LOOP_MAX) {
+            b->loops[b->loop_depth].break_label = end_label;
+            b->loops[b->loop_depth].continue_label = start_label;
+        }
+        b->loop_depth++;
+        lower_block(b, s->u.while_stmt.body);
+        if (b->loop_depth > 0) {
+            b->loop_depth--;
+        }
+        emit_jump(b, start_label);
+        emit_label(b, end_label);
+        break;
+    }
+    case LI_STMT_LOOP: {
+        int start_label = new_label(b);
+        int end_label = new_label(b);
+        emit_label(b, start_label);
+        if (b->loop_depth < IR_LOOP_MAX) {
+            b->loops[b->loop_depth].break_label = end_label;
+            b->loops[b->loop_depth].continue_label = start_label;
+        }
+        b->loop_depth++;
+        lower_block(b, s->u.loop_stmt.body);
+        if (b->loop_depth > 0) {
+            b->loop_depth--;
+        }
+        emit_jump(b, start_label);
+        emit_label(b, end_label);
+        break;
+    }
+    case LI_STMT_BREAK:
+        if (b->loop_depth > 0 && b->loop_depth <= IR_LOOP_MAX) {
+            emit_jump(b, b->loops[b->loop_depth - 1].break_label);
+        }
+        break;
+    case LI_STMT_CONTINUE:
+        if (b->loop_depth > 0 && b->loop_depth <= IR_LOOP_MAX) {
+            emit_jump(b, b->loops[b->loop_depth - 1].continue_label);
+        }
+        break;
+    }
+}
+
+static void lower_block(ir_builder *b, const li_block *block)
+{
+    if (block == NULL) {
+        return;
+    }
+    for (size_t i = 0; i < block->stmt_count; i++) {
+        lower_stmt(b, block->stmts[i]);
+    }
+}
+
+bool li_ir_lower(const li_program *program, int entry_fn, li_arena *arena,
+                 li_ir_module *out)
+{
+    if (program == NULL || arena == NULL || out == NULL) {
+        return false;
+    }
+    memset(out, 0, sizeof(*out));
+    out->entry_fn = entry_fn;
+    out->fn_count = program->fn_count;
+    if (program->fn_count != 0) {
+        out->fns = (li_ir_function *)li_arena_calloc(
+            arena, program->fn_count, sizeof(li_ir_function),
+            _Alignof(li_ir_function));
+        if (out->fns == NULL) {
+            out->oom = true;
+            return false;
+        }
+    }
+    for (size_t i = 0; i < program->fn_count; i++) {
+        const li_fn *src = &program->fns[i];
+        ir_builder b;
+        memset(&b, 0, sizeof(b));
+        b.arena = arena;
+        lower_block(&b, &src->body);
+        if (b.oom) {
+            out->oom = true;
+            return false;
+        }
+        li_ir_function *dst = &out->fns[i];
+        dst->name = src->name;
+        dst->name_len = src->len;
+        dst->return_type = src->return_type;
+        dst->insns = b.insns;
+        dst->insn_count = b.count;
+        dst->temp_count = b.next_temp;
+        dst->label_count = b.next_label;
+    }
+    return true;
+}
+
+static const char *type_name(li_type t)
+{
+    switch (t) {
+    case LI_TYPE_UNIT: return "()";
+    case LI_TYPE_I32: return "i32";
+    case LI_TYPE_BOOL: return "bool";
+    default: return "error";
+    }
+}
+
+static const char *unary_name(uint32_t op)
+{
+    switch (op) {
+    case LI_TT_MINUS: return "neg";
+    case LI_TT_BANG: return "not";
+    default: return "?";
+    }
+}
+
+static const char *binary_name(uint32_t op)
+{
+    switch (op) {
+    case LI_TT_PLUS: return "add";
+    case LI_TT_MINUS: return "sub";
+    case LI_TT_STAR: return "mul";
+    case LI_TT_SLASH: return "sdiv";
+    case LI_TT_PERCENT: return "srem";
+    case LI_TT_EQEQ: return "eq";
+    case LI_TT_NE: return "ne";
+    case LI_TT_LT: return "lt";
+    case LI_TT_LE: return "le";
+    case LI_TT_GT: return "gt";
+    case LI_TT_GE: return "ge";
+    default: return "?";
+    }
+}
+
+static bool append_fmt(li_buf *out, const char *fmt, ...)
+{
+    char tmp[256];
+    va_list ap;
+    va_start(ap, fmt);
+    int n = vsnprintf(tmp, sizeof(tmp), fmt, ap);
+    va_end(ap);
+    if (n < 0) {
+        return false;
+    }
+    if ((size_t)n >= sizeof(tmp)) {
+        n = (int)sizeof(tmp) - 1;
+    }
+    return li_buf_append(out, tmp, (size_t)n);
+}
+
+bool li_ir_dump(const li_ir_module *module, li_buf *out)
+{
+    if (module == NULL || out == NULL) {
+        return false;
+    }
+    for (size_t i = 0; i < module->fn_count; i++) {
+        const li_ir_function *fn = &module->fns[i];
+        if (!append_fmt(out, "%sfn %.*s() -> %s {\n",
+                        (int)i == module->entry_fn ? "@entry " : "",
+                        (int)fn->name_len, fn->name,
+                        type_name(fn->return_type))) {
+            return false;
+        }
+        for (size_t j = 0; j < fn->insn_count; j++) {
+            const li_ir_insn *in = &fn->insns[j];
+            bool ok = true;
+            switch (in->op) {
+            case LI_IR_CONST:
+                ok = append_fmt(out, "  t%d = const %u\n", in->dst, in->imm);
+                break;
+            case LI_IR_LOAD:
+                ok = append_fmt(out, "  t%d = load s%d\n", in->dst, in->src1);
+                break;
+            case LI_IR_STORE:
+                ok = append_fmt(out, "  store s%d, t%d\n", in->src1, in->src2);
+                break;
+            case LI_IR_MOVE:
+                ok = append_fmt(out, "  t%d = move t%d\n", in->dst, in->src1);
+                break;
+            case LI_IR_UNARY:
+                ok = append_fmt(out, "  t%d = %s t%d\n", in->dst,
+                                unary_name(in->imm), in->src1);
+                break;
+            case LI_IR_BINARY:
+                ok = append_fmt(out, "  t%d = %s t%d, t%d\n", in->dst,
+                                binary_name(in->imm), in->src1, in->src2);
+                break;
+            case LI_IR_CALL:
+                ok = append_fmt(out, "  t%d = call %.*s(", in->dst,
+                                (int)in->callee_len, in->callee);
+                for (int a = 0; ok && a < in->arg_count; a++) {
+                    ok = append_fmt(out, "%st%d", a == 0 ? "" : ", ",
+                                    in->args[a]);
+                }
+                if (ok) {
+                    ok = li_buf_append(out, ")\n", 2);
+                }
+                break;
+            case LI_IR_LABEL:
+                ok = append_fmt(out, "L%d:\n", in->dst);
+                break;
+            case LI_IR_JUMP:
+                ok = append_fmt(out, "  jump L%d\n", in->dst);
+                break;
+            case LI_IR_JUMP_IF_FALSE:
+                ok = append_fmt(out, "  jump_if_false t%d, L%d\n", in->src1,
+                                in->dst);
+                break;
+            case LI_IR_JUMP_IF_TRUE:
+                ok = append_fmt(out, "  jump_if_true t%d, L%d\n", in->src1,
+                                in->dst);
+                break;
+            case LI_IR_RETURN:
+                if (in->src1 < 0) {
+                    ok = li_buf_append(out, "  ret\n", 6);
+                } else {
+                    ok = append_fmt(out, "  ret t%d\n", in->src1);
+                }
+                break;
+            }
+            if (!ok) {
+                return false;
+            }
+        }
+        if (!append_fmt(out, "}\n")) {
+            return false;
+        }
+    }
+    return true;
+}

@@ -15,6 +15,7 @@ This directory holds non-normative documents and milestone records; normative sp
 | Document | Description |
 |---|---|
 | [`m0.md`](m0.md) | M0 specification-freeze milestone record and acceptance evidence |
+| [`m1.md`](m1.md) | M1 basic-compiler-frontend milestone record, acceptance evidence, and known limits |
 | [`../../AGENTS.md`](../../AGENTS.md) | Working rules (Chinese and English side by side) |
 | [`../../笔记.md`](../../笔记.md) | Live notes, decision log, and progress |
 | [`../../README.md`](../../README.md) | Repository English entry |

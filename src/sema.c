@@ -23,6 +23,7 @@ typedef struct {
     local_var locals[LI_MAX_LOCALS];
     size_t local_count;
     int slot_high;
+    int loop_depth;
     li_fn *fn;
 } sema;
 
@@ -242,6 +243,28 @@ static li_type check_expr(sema *s, li_expr *e)
     return e->type;
 }
 
+static bool block_contains_break(const li_block *b)
+{
+    if (b == NULL) {
+        return false;
+    }
+    for (size_t i = 0; i < b->stmt_count; i++) {
+        const li_stmt *s = b->stmts[i];
+        if (s->kind == LI_STMT_BREAK) {
+            return true;
+        }
+        if (s->kind == LI_STMT_IF) {
+            if (block_contains_break(s->u.if_stmt.then_block) ||
+                block_contains_break(s->u.if_stmt.else_block)) {
+                return true;
+            }
+        }
+        /* 中文：内层循环中的 break 不跳出外层循环。 */
+        /* English: A break inside a nested loop does not exit the outer loop. */
+    }
+    return false;
+}
+
 static bool block_always_returns(const li_block *b)
 {
     if (b == NULL || b->stmt_count == 0) {
@@ -254,6 +277,9 @@ static bool block_always_returns(const li_block *b)
     if (last->kind == LI_STMT_IF && last->u.if_stmt.else_block != NULL) {
         return block_always_returns(last->u.if_stmt.then_block) &&
                block_always_returns(last->u.if_stmt.else_block);
+    }
+    if (last->kind == LI_STMT_LOOP) {
+        return !block_contains_break(last->u.loop_stmt.body);
     }
     return false;
 }
@@ -338,9 +364,23 @@ static void check_stmt(sema *s, const li_stmt *stmt, li_type expected_ret)
                        stmt->u.while_stmt.cond->col, "LI-TYPE-0001",
                        "while condition must be bool");
         }
+        s->loop_depth++;
         check_block(s, stmt->u.while_stmt.body, expected_ret);
+        s->loop_depth--;
         break;
     }
+    case LI_STMT_LOOP:
+        s->loop_depth++;
+        check_block(s, stmt->u.loop_stmt.body, expected_ret);
+        s->loop_depth--;
+        break;
+    case LI_STMT_BREAK:
+    case LI_STMT_CONTINUE:
+        if (s->loop_depth == 0) {
+            sema_error(s, stmt->line, stmt->col, "LI-TYPE-0006",
+                       "break/continue outside a loop");
+        }
+        break;
     }
 }
 
@@ -414,6 +454,7 @@ bool li_sema(li_program *program, li_sema_result *out)
         s.fn = f;
         s.local_count = 0;
         s.slot_high = 0;
+        s.loop_depth = 0;
         for (size_t j = 0; j < f->param_count; j++) {
             if (s.local_count >= LI_MAX_LOCALS) {
                 sema_error(&s, f->line, f->col, "LI-TYPE-0005",

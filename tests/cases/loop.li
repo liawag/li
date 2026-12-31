@@ -1,0 +1,30 @@
+@entry(main)
+pub fn main() -> i32 {
+    let mut sum: i32 = 0;
+    let mut i: i32 = 0;
+    loop {
+        i = i + 1;
+        if i == 5 {
+            break;
+        }
+        if i == 2 {
+            continue;
+        }
+        sum = sum + i;
+    }
+    let mut j: i32 = 0;
+    while j < 10 {
+        j = j + 1;
+        if j < 8 {
+            continue;
+        }
+        sum = sum + j;
+    }
+    if sum == 35 {
+        return 77;
+    } else if sum == 0 {
+        return 1;
+    } else {
+        return 2;
+    }
+}

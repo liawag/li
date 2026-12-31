@@ -2,6 +2,7 @@
 /* English: li command-line entry: lexing, frontend checks, and native ELF build (M1 pilot). */
 #include "li/base.h"
 #include "li/codegen.h"
+#include "li/ir.h"
 #include "li/lexer.h"
 #include "li/parser.h"
 #include "li/sema.h"
@@ -9,7 +10,16 @@
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
+#ifndef LI_VERSION
+#define LI_VERSION "0.2.0"
+#endif
+#ifdef _WIN32
+#include <io.h>
+#define li_chmod _chmod
+#else
 #include <sys/stat.h>
+#define li_chmod chmod
+#endif
 
 static void usage(FILE *out)
 {
@@ -20,6 +30,8 @@ static void usage(FILE *out)
             "  li --version\n"
             "  li lex [--tokens] [--lang zh-CN|en] <file.li>\n"
             "  li check [--lang zh-CN|en] <file.li>\n"
+            "  li ast <file.li>\n"
+            "  li ir <file.li>\n"
             "  li build [--lang zh-CN|en] <file.li> -o <output>\n");
 }
 
@@ -72,7 +84,7 @@ static bool write_file(const char *path, const uint8_t *data, size_t size,
         ok = false;
     }
     if (ok && executable) {
-        chmod(path, 0755);
+        (void)li_chmod(path, 0755);
     }
     return ok;
 }
@@ -248,6 +260,57 @@ static int cmd_check(int argc, char **argv)
     return exit_code;
 }
 
+static int cmd_ast(int argc, char **argv)
+{
+    if (argc != 1 || argv[0][0] == '-') {
+        usage(stderr);
+        return 2;
+    }
+    frontend fe;
+    size_t diags = run_frontend(&fe, argv[0], false);
+    if (diags != 0) {
+        frontend_free(&fe);
+        return diags == (size_t)-1 ? 2 : 1;
+    }
+    li_buf out;
+    li_buf_init(&out);
+    bool ok = li_ast_dump(&fe.parse.program, &out);
+    if (ok && out.len != 0) {
+        ok = fwrite(out.data, 1, out.len, stdout) == out.len;
+    }
+    li_buf_free(&out);
+    frontend_free(&fe);
+    return ok ? 0 : 2;
+}
+
+static int cmd_ir(int argc, char **argv)
+{
+    if (argc != 1 || argv[0][0] == '-') {
+        usage(stderr);
+        return 2;
+    }
+    frontend fe;
+    size_t diags = run_frontend(&fe, argv[0], false);
+    if (diags != 0) {
+        frontend_free(&fe);
+        return diags == (size_t)-1 ? 2 : 1;
+    }
+    li_ir_module module;
+    bool ok = li_ir_lower(&fe.parse.program, fe.sema.entry_fn, &fe.arena,
+                          &module);
+    li_buf out;
+    li_buf_init(&out);
+    if (ok) {
+        ok = li_ir_dump(&module, &out);
+    }
+    if (ok && out.len != 0) {
+        ok = fwrite(out.data, 1, out.len, stdout) == out.len;
+    }
+    li_buf_free(&out);
+    frontend_free(&fe);
+    return ok ? 0 : 2;
+}
+
 static int cmd_build(int argc, char **argv)
 {
     const char *lang = "en";
@@ -301,7 +364,7 @@ int main(int argc, char **argv)
         return 2;
     }
     if (strcmp(argv[1], "--version") == 0) {
-        printf("li 0.2.0-dev (M1)\n");
+        printf("li %s (M1)\n", LI_VERSION);
         return 0;
     }
     if (strcmp(argv[1], "--help") == 0 || strcmp(argv[1], "-h") == 0) {
@@ -313,6 +376,12 @@ int main(int argc, char **argv)
     }
     if (strcmp(argv[1], "check") == 0) {
         return cmd_check(argc - 2, argv + 2);
+    }
+    if (strcmp(argv[1], "ast") == 0) {
+        return cmd_ast(argc - 2, argv + 2);
+    }
+    if (strcmp(argv[1], "ir") == 0) {
+        return cmd_ir(argc - 2, argv + 2);
     }
     if (strcmp(argv[1], "build") == 0) {
         return cmd_build(argc - 2, argv + 2);

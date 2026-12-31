@@ -14,13 +14,8 @@ typedef struct {
     size_t pos;
     li_arena *arena;
     li_parse_result *out;
+    size_t fn_cap;
 } parser;
-
-static void *p_arena_array(parser *p, size_t count, size_t elem_size)
-{
-    return li_arena_calloc(p->arena, count == 0 ? 1 : count, elem_size,
-                           _Alignof(void *));
-}
 
 /* 中文：在区域内把数组容量翻倍并复制旧元素。 */
 /* English: Double an array capacity in the arena and copy old elements. */
@@ -32,7 +27,7 @@ static void *p_grow(parser *p, void *old, size_t *cap, size_t elem_size)
     if (fresh == NULL) {
         p->out->oom = true;
         *cap = 0;
-        return old;
+        return NULL;
     }
     if (old != NULL && *cap != 0) {
         memcpy(fresh, old, *cap * elem_size);
@@ -288,6 +283,9 @@ static li_expr *parse_primary(parser *p)
                     if (!accept_tt(p, LI_TT_COMMA)) {
                         break;
                     }
+                    if (is_tt(cur(p), LI_TT_RPAREN)) {
+                        break;
+                    }
                 }
             }
             (void)expect_tt(p, LI_TT_RPAREN, "')'");
@@ -511,17 +509,28 @@ static li_stmt *parse_stmt(parser *p)
         }
         *s->u.if_stmt.then_block = parse_block(p);
         if (accept_kw(p, LI_KW_ELSE)) {
-            if (is_kw(cur(p), LI_KW_IF)) {
-                p_error(p, cur(p)->line, cur(p)->col, "LI-PARSE-0011",
-                        "'else if' is not supported in M1 subset; use 'else { if ... }'");
-            }
             li_block *eb = (li_block *)li_arena_calloc(
                 p->arena, 1, sizeof(li_block), _Alignof(li_block));
             if (eb == NULL) {
                 p->out->oom = true;
                 return s;
             }
-            *eb = parse_block(p);
+            if (is_kw(cur(p), LI_KW_IF)) {
+                /* 中文：else if 脱糖为只含一个 if 语句的 else 块。 */
+                /* English: Desugar else-if into an else block holding one if statement. */
+                li_stmt *nested = parse_stmt(p);
+                li_stmt **stmts = (li_stmt **)li_arena_calloc(
+                    p->arena, 1, sizeof(li_stmt *), _Alignof(li_stmt *));
+                if (stmts == NULL) {
+                    p->out->oom = true;
+                    return s;
+                }
+                stmts[0] = nested;
+                eb->stmts = stmts;
+                eb->stmt_count = nested == NULL ? 0 : 1;
+            } else {
+                *eb = parse_block(p);
+            }
             s->u.if_stmt.else_block = eb;
         }
         return s;
@@ -540,6 +549,47 @@ static li_stmt *parse_stmt(parser *p)
         }
         *body = parse_block(p);
         s->u.while_stmt.body = body;
+        return s;
+    }
+    if (accept_kw(p, LI_KW_LOOP)) {
+        li_stmt *s = new_stmt(p, LI_STMT_LOOP, t);
+        if (s == NULL) {
+            return NULL;
+        }
+        li_block *body = (li_block *)li_arena_calloc(
+            p->arena, 1, sizeof(li_block), _Alignof(li_block));
+        if (body == NULL) {
+            p->out->oom = true;
+            return s;
+        }
+        *body = parse_block(p);
+        s->u.loop_stmt.body = body;
+        return s;
+    }
+    if (accept_kw(p, LI_KW_BREAK)) {
+        li_stmt *s = new_stmt(p, LI_STMT_BREAK, t);
+        if (s == NULL) {
+            return NULL;
+        }
+        if (!accept_tt(p, LI_TT_SEMI)) {
+            const li_token *c = cur(p);
+            p_error(p, c->line, c->col, "LI-PARSE-0004",
+                    "expected ';' after break");
+            sync_stmt(p);
+        }
+        return s;
+    }
+    if (accept_kw(p, LI_KW_CONTINUE)) {
+        li_stmt *s = new_stmt(p, LI_STMT_CONTINUE, t);
+        if (s == NULL) {
+            return NULL;
+        }
+        if (!accept_tt(p, LI_TT_SEMI)) {
+            const li_token *c = cur(p);
+            p_error(p, c->line, c->col, "LI-PARSE-0004",
+                    "expected ';' after continue");
+            sync_stmt(p);
+        }
         return s;
     }
     li_stmt *s = new_stmt(p, LI_STMT_EXPR, t);
@@ -697,9 +747,9 @@ static void parse_item(parser *p)
         sync_item(p);
         return;
     }
-    if (is_async || is_unsafe || is_const) {
+    if (is_async) {
         p_error(p, cur(p)->line, cur(p)->col, "LI-PARSE-0013",
-                "async/unsafe/const functions are not supported in M1 subset");
+                "async functions are not supported in M1 subset");
     }
     const li_token *name = cur(p);
     if (!is_tt(name, LI_TT_IDENT)) {
@@ -797,34 +847,16 @@ static void parse_item(parser *p)
         return;
     }
 
-    size_t cap = 0;
-    if (p->out->program.fn_count == 0) {
-        p->out->program.fns = (li_fn *)p_arena_array(
-            p, 4, sizeof(li_fn));
-        if (p->out->program.fns != NULL) {
-            cap = 4;
+    if (p->out->program.fn_count == p->fn_cap) {
+        li_fn *grown = (li_fn *)p_grow(p, p->out->program.fns, &p->fn_cap,
+                                       sizeof(li_fn));
+        if (grown == NULL) {
+            return;
         }
-    } else {
-        size_t cur_count = p->out->program.fn_count;
-        /* 中文：容量按 2 的幂增长，重新分配并复制已有函数。 */
-        /* English: Capacity grows by powers of two; reallocate and copy existing functions. */
-        size_t old_cap = 1;
-        while (old_cap < cur_count) {
-            old_cap *= 2;
-        }
-        if (cur_count == old_cap) {
-            li_fn *grown = (li_fn *)p_arena_array(p, old_cap * 2, sizeof(li_fn));
-            if (grown != NULL) {
-                memcpy(grown, p->out->program.fns, cur_count * sizeof(li_fn));
-                p->out->program.fns = grown;
-            }
-        }
-        cap = 1;
+        p->out->program.fns = grown;
     }
-    (void)cap;
-    if (p->out->program.fns != NULL && !p->out->oom) {
-        p->out->program.fn_count++;
-        p->out->program.fns[p->out->program.fn_count - 1] = fn;
+    if (!p->out->oom) {
+        p->out->program.fns[p->out->program.fn_count++] = fn;
     }
 }
 
@@ -852,6 +884,7 @@ bool li_parse(const char *src, const li_token *tokens, size_t token_count,
     p.pos = 0;
     p.arena = arena;
     p.out = out;
+    p.fn_cap = 0;
 
     while (!is_tt(cur(&p), LI_TT_EOF) && !out->oom) {
         size_t before = p.pos;

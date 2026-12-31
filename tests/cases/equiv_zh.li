@@ -1,0 +1,21 @@
+@entry(main)
+公开 函 main() -> i32 {
+    令 可变 total: i32 = 0;
+    令 可变 n: i32 = 0;
+    当 n < 4 {
+        n = n + 1;
+        若 n == 2 {
+            继续;
+        }
+        total = total + n;
+    }
+    若 total == 8 {
+        返回 double(total);
+    } 否则 {
+        返回 1;
+    }
+}
+
+私有 函 double(x: i32) -> i32 {
+    返回 x + x;
+}

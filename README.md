@@ -4,7 +4,7 @@
 
 **li** (Chinese name "李", rarely used in practice) is a general-purpose language for systems, remote, CLI, servers, Web, embedded, real-time, scientific computing, AI, scripting, DSLs, automation, and every other computing domain. Its compiler, backend, object format, linker, startup code, and minimal runtime are all built from scratch, emitting native binaries directly; the official libraries are written in li.
 
-> Current status: **M0 (specification freeze) in progress**, version 0.1.0. No usable compiler yet.
+> Current status: **M0 (specification freeze, 0.1.0, tag `m0`) complete**; **M1 (basic compiler frontend, 0.2.0, tag `m1`) complete**; **M2 (type system and ownership, 0.3.0) next**. Not yet a complete usable compiler.
 
 ## Core Properties
 
@@ -41,7 +41,7 @@ Exit gates for each milestone are in [`spec/en/gates/README.md`](spec/en/gates/R
 |---|---|
 | [`AGENTS.md`](AGENTS.md) | Working rules (binding) |
 | [`笔记.md`](笔记.md) | Live notes, decision log, progress |
-| [`docs/en/README.md`](docs/en/README.md) | M0 milestone record and freeze checklist |
+| [`docs/en/README.md`](docs/en/README.md) | Documentation index and milestone records (M0, M1, …) |
 | [`spec/en/README.md`](spec/en/README.md) | Master index of specifications (all M0 specs) |
 
 Chinese editions live under `spec/zh-CN/` and `docs/zh-CN/` with the same relative paths as the English trees.
@@ -57,9 +57,44 @@ tools/       li-lsp, li-dap, li-fmt, li-lint, li-doc (from M8)
 tests/       Tests; benchmarks/ benchmarks; scripts/ repository scripts
 ```
 
-## Building
+## Building and Releases
 
-M0 has no executable artifacts. From M1 on, the compiler body is built as C11/C17. The current M1 pilot builds `li` and unit tests with `./scripts/build.sh` and runs end-to-end tests with `./tests/run_tests.sh`; the pilot covers only AArch64 Linux and an `i32`/`bool`/`()` subset.
+The compiler body is C11/C17. The host build uses **Clang + CMake** (ClangCL on Windows):
+
+```sh
+./scripts/build.sh
+```
+
+This configures with Clang, builds `li` plus the unit-test executables, and runs CTest. End-to-end tests can also be run directly with `./tests/run_tests.sh`. M1 supports only an `i32`/`bool`/`()` frontend subset and emits static AArch64 Linux ELF executables; the repository is not yet a complete compiler.
+
+### One-click user-local install
+
+Installers download a GitHub Release archive, verify its SHA-256 checksum, and install only under the user's home directory (no sudo, no global installation). A specific version can be selected with `--version` (Linux/macOS) or `-Version` (Windows):
+
+```sh
+# Linux / macOS (default: latest)
+curl -fsSL https://raw.githubusercontent.com/liawag/li/main/install.sh | sh
+# Pin a version: tag m1 or semantic version 0.2.0
+curl -fsSL https://raw.githubusercontent.com/liawag/li/main/install.sh | sh -s -- --version 0.2.0
+```
+
+```powershell
+# Windows PowerShell (default: latest)
+irm https://raw.githubusercontent.com/liawag/li/main/install.ps1 -OutFile install.ps1
+.\install.ps1
+# Pin a version
+.\install.ps1 -Version 0.2.0
+```
+
+- Linux/macOS installs under `~/.li/versions/<tag>` with launcher `~/.li/bin/li`, and appends only a PATH line to the user's shell profile in `$HOME`.
+- Windows installs under `%USERPROFILE%\.li\versions\<tag>` with launcher `%USERPROFILE%\.li\bin\li.exe`, and adds only the user-level PATH entry.
+- Supported binaries: Linux x86_64, aarch64, armv7, i686, riscv64, ppc64le, s390x, loongarch64; macOS x86_64, arm64; Windows x86_64, arm64.
+
+### Build, CI, and release
+
+CI (`.github/workflows/ci.yml`) builds and tests natively with Clang + CMake on Linux x86_64, Linux aarch64, macOS x86_64, macOS arm64, Windows x86_64, and Windows arm64, and cross-compiles additional Linux architectures (armv7, i686, riscv64, ppc64le, s390x, loongarch64) using Clang + CMake toolchain files. Pushing a milestone or version tag (such as `m1` or `v*`) triggers `.github/workflows/release.yml`, which produces archives for all 12 host platform/architecture targets, adds `SHA256SUMS` and installers, and publishes a GitHub Release with auto-generated notes configured by `.github/release.yml`.
+
+Note: these release binaries are host builds of the `li` compiler itself. The M1 `li build` backend still emits only static AArch64 Linux ELF binaries; full cross-target code generation is a later milestone.
 
 ## License
 

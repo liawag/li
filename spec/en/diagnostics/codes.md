@@ -117,6 +117,7 @@ language: en
 | `LI-TYPE-0003` | Function may fall off the end without returning a value |
 | `LI-TYPE-0004` | Assignment target is not a variable |
 | `LI-TYPE-0005` | Too many local variables for the pilot limit |
+| `LI-TYPE-0006` | `break`/`continue` outside a loop |
 | `LI-TYPE-0010` | Literal out of range for the target type |
 | `LI-TYPE-0011` | Integer/boolean misuse or missing type annotation |
 | `LI-TYPE-0020` | Type cannot be uniquely determined |

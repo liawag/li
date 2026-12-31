@@ -4,8 +4,8 @@
 
 **li**（中文名“李”，日常几乎不使用）是一门面向系统、远程、CLI、服务器、Web、嵌入式、实时、科学计算、AI、脚本、DSL、自动化等全部计算领域的通用语言。编译器、后端、目标文件格式、链接器、启动代码与最小运行时全部自研，直接生成原生二进制；官方库源码以 li 编写。
 
-> 当前状态：**M0（规范冻结，0.1.0，标签 `m0`）已完成**；**M1（基础编译前端，0.2.0）试点进行中**，尚无完整可用编译器。
-> Current status: **M0 (specification freeze, 0.1.0, tag `m0`) complete**; **M1 (basic compiler frontend, 0.2.0) pilot in progress**; not yet a complete usable compiler.
+> 当前状态：**M0（规范冻结，0.1.0，标签 `m0`）已完成**；**M1（基础编译前端，0.2.0，标签 `m1`）已完成**；下一步为 **M2（类型系统与所有权，0.3.0）**。尚无完整可用编译器。
+> Current status: **M0 (specification freeze, 0.1.0, tag `m0`) complete**; **M1 (basic compiler frontend, 0.2.0, tag `m1`) complete**; **M2 (type system and ownership, 0.3.0) next**. Not yet a complete usable compiler.
 
 ## 核心特征
 
@@ -42,7 +42,7 @@
 |---|---|
 | [`AGENTS.md`](AGENTS.md) | 工作规程（强制） |
 | [`笔记.md`](笔记.md) | 实时笔记、决策日志、进度 |
-| [`docs/zh-CN/README.md`](docs/zh-CN/README.md) | M0 里程碑记录与冻结清单 |
+| [`docs/zh-CN/README.md`](docs/zh-CN/README.md) | 文档索引与里程碑记录（M0、M1……） |
 | [`spec/zh-CN/README.md`](spec/zh-CN/README.md) | 规范总索引（全部 M0 规范） |
 
 除根目录英文入口 `README.md` 外，英文文档位于 `spec/en/`、`docs/en/` 下与中文树相同的相对路径。
@@ -58,9 +58,44 @@ tools/       li-lsp、li-dap、li-fmt、li-lint、li-doc（自 M8 起）
 tests/       测试；benchmarks/ 基准；scripts/ 仓库脚本
 ```
 
-## 构建
+## 构建与发布
 
-M0 阶段没有可执行产物。自 M1 起，编译器本体用 C11/C17 构建。当前 M1 试点可用 `./scripts/build.sh` 构建 `li` 与单元测试，用 `./tests/run_tests.sh` 运行端到端测试；试点仅覆盖 AArch64 Linux 与 `i32`/`bool`/`()` 子集。
+编译器本体用 C11/C17 编写。宿主构建使用 **Clang + CMake**（Windows 使用 ClangCL）：
+
+```sh
+./scripts/build.sh
+```
+
+该脚本以 Clang 配置并构建 `li` 与单元测试可执行文件，然后运行 CTest；也可直接用 `./tests/run_tests.sh` 运行端到端测试。M1 仅支持 `i32`/`bool`/`()` 前端子集，并生成 AArch64 Linux 静态 ELF 可执行文件；本仓库尚不是完整可用编译器。
+
+### 一键安装（仅用户家目录）
+
+安装脚本会下载 GitHub Release 产物、校验 SHA-256，并且仅安装到用户家目录（无需 `sudo`，不安装到全局）。可用 `--version`（Linux/macOS）或 `-Version`（Windows）指定版本：
+
+```sh
+# Linux / macOS（默认安装最新版）
+curl -fsSL https://raw.githubusercontent.com/liawag/li/main/install.sh | sh
+# 指定版本：标签 m1 或语义版本 0.2.0
+curl -fsSL https://raw.githubusercontent.com/liawag/li/main/install.sh | sh -s -- --version 0.2.0
+```
+
+```powershell
+# Windows PowerShell（默认安装最新版）
+irm https://raw.githubusercontent.com/liawag/li/main/install.ps1 -OutFile install.ps1
+.\install.ps1
+# 指定版本
+.\install.ps1 -Version 0.2.0
+```
+
+- Linux/macOS 安装到 `~/.li/versions/<tag>`，启动器为 `~/.li/bin/li`，仅在 `$HOME` 内用户自己的 shell 配置中追加 PATH 行。
+- Windows 安装到 `%USERPROFILE%\.li\versions\<tag>`，启动器为 `%USERPROFILE%\.li\bin\li.exe`，仅添加用户级 PATH 项。
+- 支持的二进制：Linux x86_64、aarch64、armv7、i686、riscv64、ppc64le、s390x、loongarch64；macOS x86_64、arm64；Windows x86_64、arm64。
+
+### 构建、CI 与发布
+
+CI（`.github/workflows/ci.yml`）在 Linux x86_64、Linux aarch64、macOS x86_64、macOS arm64、Windows x86_64、Windows arm64 上使用 Clang + CMake 原生构建并运行测试，同时使用 Clang + CMake 工具链文件交叉编译额外 Linux 架构（armv7、i686、riscv64、ppc64le、s390x、loongarch64）。推送里程碑或版本标签（如 `m1`、`v*`）会触发 `.github/workflows/release.yml`，生成全部 12 个宿主平台/架构的归档，附加 `SHA256SUMS` 与安装脚本，并使用 `.github/release.yml` 的分类配置自动生成发行说明、发布 GitHub Release。
+
+注意：这些发行二进制是 `li` 编译器自身的宿主构建。M1 的 `li build` 后端仍只生成静态 AArch64 Linux ELF 二进制；完整交叉目标代码生成属于后续里程碑。
 
 ## 许可证
 

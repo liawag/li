@@ -167,9 +167,21 @@ typedef struct {
     bool oom;
 } li_lex_result;
 
-/* 中文：分析源码；无论是否有词法错误都会尽量补齐记号与诊断。OOM 时返回 false。 */
-/* English: Lex the source; fills tokens and diagnostics as far as possible even with lexical errors. Returns false on OOM. */
+/* 中文：词法分析选项；默认非脚本模式、非宏转写，首行 shebang 与宏外 `$` 按规范报错。 */
+/* English: Lexing options; defaults are non-script, non-macro-transcription mode, where a leading shebang and `$` outside macros are diagnosed per spec. */
+typedef struct {
+    bool script_mode;      /* 中文：允许首行 shebang。 / English: allow a leading shebang line. */
+    bool macro_mode;       /* 中文：允许 `$`（声明式宏定义/转写内部）。 / English: allow `$` (inside declarative macro definitions/transcriptions). */
+} li_lex_options;
+
+/* 中文：以默认选项分析源码；无论是否有词法错误都会尽量补齐记号与诊断。OOM 时返回 false。 */
+/* English: Lex with default options; fills tokens and diagnostics as far as possible even with lexical errors. Returns false on OOM. */
 bool li_lex(const char *src, size_t len, li_lex_result *out);
+
+/* 中文：以显式选项分析源码。 */
+/* English: Lex with explicit options. */
+bool li_lex_ex(const char *src, size_t len, li_lex_options options,
+               li_lex_result *out);
 
 void li_lex_result_free(li_lex_result *result);
 

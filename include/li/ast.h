@@ -7,6 +7,8 @@
 #include <stddef.h>
 #include <stdint.h>
 
+#include "li/base.h"
+
 typedef enum {
     LI_TYPE_UNIT = 0,
     LI_TYPE_I32,
@@ -29,7 +31,10 @@ typedef enum {
     LI_STMT_RETURN,
     LI_STMT_EXPR,
     LI_STMT_IF,
-    LI_STMT_WHILE
+    LI_STMT_WHILE,
+    LI_STMT_LOOP,
+    LI_STMT_BREAK,
+    LI_STMT_CONTINUE
 } li_stmt_kind;
 
 typedef struct li_expr li_expr;
@@ -101,6 +106,9 @@ struct li_stmt {
             li_expr *cond;
             li_block *body;
         } while_stmt;
+        struct {
+            li_block *body;
+        } loop_stmt;
     } u;
 };
 
@@ -138,5 +146,9 @@ typedef struct {
     li_fn *fns;
     size_t fn_count;
 } li_program;
+
+/* 中文：导出与位置无关、结构稳定的 AST 文本，用于中英文等价性检查。 */
+/* English: Dump a position-independent, structurally stable AST text for Chinese/English equivalence checks. */
+bool li_ast_dump(const li_program *program, li_buf *out);
 
 #endif /* LI_AST_H */
