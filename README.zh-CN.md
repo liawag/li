@@ -4,8 +4,8 @@
 
 **li**（中文名“李”，日常几乎不使用）是一门面向系统、远程、CLI、服务器、Web、嵌入式、实时、科学计算、AI、脚本、DSL、自动化等全部计算领域的通用语言。编译器、后端、目标文件格式、链接器、启动代码与最小运行时全部自研，直接生成原生二进制；官方库源码以 li 编写。
 
-> 当前状态：**M0（规范冻结，0.1.0，标签 `m0`）已完成**；**M1（基础编译前端，0.2.0，标签 `m1`）已完成**；下一步为 **M2（类型系统与所有权，0.3.0）**。尚无完整可用编译器。
-> Current status: **M0 (specification freeze, 0.1.0, tag `m0`) complete**; **M1 (basic compiler frontend, 0.2.0, tag `m1`) complete**; **M2 (type system and ownership, 0.3.0) next**. Not yet a complete usable compiler.
+> 当前状态：**M0（规范冻结，0.1.0，标签 `v0.1.0`）已完成**；**M1（基础编译前端，0.2.0，标签 `v0.2.0`）已完成**；下一步为 **M2（类型系统与所有权，0.3.0）**。尚无完整可用编译器。
+> Current status: **M0 (specification freeze, 0.1.0, tag `v0.1.0`) complete**; **M1 (basic compiler frontend, 0.2.0, tag `v0.2.0`) complete**; **M2 (type system and ownership, 0.3.0) next**. Not yet a complete usable compiler.
 
 ## 核心特征
 
@@ -75,7 +75,7 @@ tests/       测试；benchmarks/ 基准；scripts/ 仓库脚本
 ```sh
 # Linux / macOS（默认安装最新版）
 curl -fsSL https://raw.githubusercontent.com/liawag/li/main/install.sh | sh
-# 指定版本：标签 m1 或语义版本 0.2.0
+# 指定版本：语义版本 0.2.0（标签 v0.2.0）
 curl -fsSL https://raw.githubusercontent.com/liawag/li/main/install.sh | sh -s -- --version 0.2.0
 ```
 
@@ -93,7 +93,7 @@ irm https://raw.githubusercontent.com/liawag/li/main/install.ps1 -OutFile instal
 
 ### 构建、CI 与发布
 
-CI（`.github/workflows/ci.yml`）在 Linux x86_64、Linux aarch64、macOS x86_64、macOS arm64、Windows x86_64、Windows arm64 上使用 Clang + CMake 原生构建并运行测试，同时使用 Clang + CMake 工具链文件交叉编译额外 Linux 架构（armv7、i686、riscv64、ppc64le、s390x、loongarch64）。推送里程碑或版本标签（如 `m1`、`v*`）会触发 `.github/workflows/release.yml`，生成全部 12 个宿主平台/架构的归档，附加 `SHA256SUMS` 与安装脚本，并使用 `.github/release.yml` 的分类配置自动生成发行说明、发布 GitHub Release。
+CI（`.github/workflows/ci.yml`）在 Linux x86_64、Linux aarch64、macOS x86_64、macOS arm64、Windows x86_64、Windows arm64 上使用 Clang + CMake 原生构建并运行测试，同时使用 Clang + CMake 工具链文件交叉编译额外 Linux 架构（armv7、i686、riscv64、ppc64le、s390x、loongarch64）。推送语义版本标签（如 `v0.2.0`）会触发 `.github/workflows/release.yml`，生成全部 12 个宿主平台/架构的归档，附加 `SHA256SUMS` 与安装脚本，并使用 `.github/release.yml` 的分类配置自动生成发行说明、发布 GitHub Release。
 
 注意：这些发行二进制是 `li` 编译器自身的宿主构建。M1 的 `li build` 后端仍只生成静态 AArch64 Linux ELF 二进制；完整交叉目标代码生成属于后续里程碑。
 

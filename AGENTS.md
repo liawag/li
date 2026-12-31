@@ -82,7 +82,7 @@ language: zh-CN | en
 
 ### R11 提交与分支 / Commits and Branches
 - 提交信息以里程碑开头，双语一行：`M0: 新增 X 规范 / add X spec`。 / Commit messages start with the milestone and are bilingual on one line: `M0: 新增 X 规范 / add X spec`.
-- 每个 M 完成时打标签 `m0` … `m10`；M10 打 `v1.0.0`。 / Tag each completed milestone `m0` … `m10`; tag M10 `v1.0.0`.
+- 每个 M 完成时打语义版本标签 `v<版本>`（M0=`v0.1.0`、M1=`v0.2.0`、…、M9=`v0.10.0`、M10=`v1.0.0`）。 / Tag each completed milestone with a semantic version `v<version>` (M0=`v0.1.0`, M1=`v0.2.0`, …, M9=`v0.10.0`, M10=`v1.0.0`).
 - 不提交构建产物、密钥、个人路径；不重写已推送的历史。 / Never commit build artifacts, keys, or personal paths; never rewrite pushed history.
 
 ### R12 安全与权限 / Safety and Capability

@@ -4,7 +4,7 @@
 
 **li** (Chinese name "李", rarely used in practice) is a general-purpose language for systems, remote, CLI, servers, Web, embedded, real-time, scientific computing, AI, scripting, DSLs, automation, and every other computing domain. Its compiler, backend, object format, linker, startup code, and minimal runtime are all built from scratch, emitting native binaries directly; the official libraries are written in li.
 
-> Current status: **M0 (specification freeze, 0.1.0, tag `m0`) complete**; **M1 (basic compiler frontend, 0.2.0, tag `m1`) complete**; **M2 (type system and ownership, 0.3.0) next**. Not yet a complete usable compiler.
+> Current status: **M0 (specification freeze, 0.1.0, tag `v0.1.0`) complete**; **M1 (basic compiler frontend, 0.2.0, tag `v0.2.0`) complete**; **M2 (type system and ownership, 0.3.0) next**. Not yet a complete usable compiler.
 
 ## Core Properties
 
@@ -74,7 +74,7 @@ Installers download a GitHub Release archive, verify its SHA-256 checksum, and i
 ```sh
 # Linux / macOS (default: latest)
 curl -fsSL https://raw.githubusercontent.com/liawag/li/main/install.sh | sh
-# Pin a version: tag m1 or semantic version 0.2.0
+# Pin a version: semantic version 0.2.0 (tag v0.2.0)
 curl -fsSL https://raw.githubusercontent.com/liawag/li/main/install.sh | sh -s -- --version 0.2.0
 ```
 
@@ -92,7 +92,7 @@ irm https://raw.githubusercontent.com/liawag/li/main/install.ps1 -OutFile instal
 
 ### Build, CI, and release
 
-CI (`.github/workflows/ci.yml`) builds and tests natively with Clang + CMake on Linux x86_64, Linux aarch64, macOS x86_64, macOS arm64, Windows x86_64, and Windows arm64, and cross-compiles additional Linux architectures (armv7, i686, riscv64, ppc64le, s390x, loongarch64) using Clang + CMake toolchain files. Pushing a milestone or version tag (such as `m1` or `v*`) triggers `.github/workflows/release.yml`, which produces archives for all 12 host platform/architecture targets, adds `SHA256SUMS` and installers, and publishes a GitHub Release with auto-generated notes configured by `.github/release.yml`.
+CI (`.github/workflows/ci.yml`) builds and tests natively with Clang + CMake on Linux x86_64, Linux aarch64, macOS x86_64, macOS arm64, Windows x86_64, and Windows arm64, and cross-compiles additional Linux architectures (armv7, i686, riscv64, ppc64le, s390x, loongarch64) using Clang + CMake toolchain files. Pushing a semantic version tag (such as `v0.2.0`) triggers `.github/workflows/release.yml`, which produces archives for all 12 host platform/architecture targets, adds `SHA256SUMS` and installers, and publishes a GitHub Release with auto-generated notes configured by `.github/release.yml`.
 
 Note: these release binaries are host builds of the `li` compiler itself. The M1 `li build` backend still emits only static AArch64 Linux ELF binaries; full cross-target code generation is a later milestone.
 

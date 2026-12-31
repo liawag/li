@@ -5,7 +5,6 @@ name: Release
 on:
   push:
     tags:
-      - "m[0-9]*"
       - "v*"
 
 permissions:

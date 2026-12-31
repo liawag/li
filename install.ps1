@@ -12,14 +12,11 @@ if ([string]::IsNullOrWhiteSpace($InstallDir)) {
     $InstallDir = Join-Path $env:USERPROFILE ".li"
 }
 
-# 中文：将 0.x.0 语义版本映射到里程碑标签 mN（0.10.0 对应 v1.0.0）。
-# English: Map 0.x.0 semantic versions to milestone tags mN (0.10.0 maps to v1.0.0).
+# 中文：将语义版本（如 0.2.0）映射为语义版本标签形式（v0.2.0）。
+# English: Map a semantic version (such as 0.2.0) to its tag form (v0.2.0).
 function Convert-ToTag([string]$InputVersion) {
-    if ($InputVersion -match '^0\.(\d+)\.0$') {
-        $minor = [int]$Matches[1]
-        if ($minor -eq 10) { return "v1.0.0" }
-        if ($minor -ge 1 -and $minor -le 9) { return "m$($minor - 1)" }
-    }
+    if ($InputVersion -match '^v') { return $InputVersion }
+    if ($InputVersion -match '^\d+\.\d+\.\d+') { return "v$InputVersion" }
     return $InputVersion
 }
 

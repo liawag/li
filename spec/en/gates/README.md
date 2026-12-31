@@ -13,7 +13,7 @@ language: en
 ## 1. General
 
 - Milestones advance strictly in order M0 → M1 → … → M10; before entering the next M, every required gate of the current M **MUST** pass with evidence retained (command, output summary, date, machine configuration). Items not run are marked "unverified" and **MUST NOT** be claimed as passed.
-- Version mapping is fixed: M0=0.1.0, M1=0.2.0, M2=0.3.0, M3=0.4.0, M4=0.5.0, M5=0.6.0, M6=0.7.0, M7=0.8.0, M8=0.9.0, M9=0.10.0, M10=1.0.0. Tag each completed M as `m0`…`m10`; M10 also gets `v1.0.0`.
+- Version mapping is fixed: M0=0.1.0, M1=0.2.0, M2=0.3.0, M3=0.4.0, M4=0.5.0, M5=0.6.0, M6=0.7.0, M7=0.8.0, M8=0.9.0, M9=0.10.0, M10=1.0.0. Tag each completed M with a semantic version `v<version>` (`v0.1.0`…`v0.10.0`, `v1.0.0`).
 - Machine roles (`AGENTS.md` R6): local 4-core/8GB for M0–M4 functional development and acceptance; GitHub Actions standard runner (4 vCPU/16GB) for PR CI, differential/fuzz/diagnostic/crash tests, Tier shards, and perf regression records; high-spec benchmark host (≥16 cores/32GB/NVMe) directly executes M5 performance, M10 final acceptance, and the 1M-line cold compile ≤1s and incremental <100ms targets; minimum device line (1 core/512MB) verifies no OOM and recoverable allocation failure.
 - Prohibitions are hard gates: no VM/bytecode virtual machine as runtime, sandbox, or acceptance environment; no reliance on a system C compiler/assembler/linker to generate deliverables; no deleting or relaxing existing gates under a promise to "fix it later".
 - Each M **MUST** end with an update to `笔记.md` (append only) recording gate evidence; affected paired Chinese/English documents must be updated together.
@@ -26,7 +26,7 @@ All must hold:
 2. `docs/{zh-CN,en}/` contains the documentation index and M0 milestone record; root entry `README.md` and `README.zh-CN.md` link to each other.
 3. Relative paths correspond one-to-one between the Chinese and English trees, with clause-for-clause equivalent semantics; all internal Markdown links resolve.
 4. Self-checks pass: every stable error code cited in the documents appears in `spec/{zh-CN,en}/diagnostics/codes.md`; no forbidden marketing label appears in the body; no VM-isolation spec directory or VM-mandate wording remains; no bytecode/VM entry promise remains.
-5. Working rules and `笔记.md` are updated; the repository is committed and tagged `m0`.
+5. Working rules and `笔记.md` are updated; the repository is committed and tagged `v0.1.0`.
 6. No executable artifacts are required for this milestone; if code already exists, its build and test results **MUST** be recorded as evidence and must not be presented as acceptance of capabilities beyond the M0 specifications.
 
 ## 3. M1 Basic Compiler Frontend (0.2.0)
@@ -97,7 +97,7 @@ All must hold:
 2. The high-spec host directly executes performance, 1M-line cold compile ≤1s, and incremental <100ms formal gates; all pass.
 3. Complete standard library + C stdlib/POSIX compatibility layer, cross-Tier targets, toolchain, and package management pass their regressions; minimum device line (1 core/512MB) verifies no OOM and recoverable allocation failure.
 4. Security audit: `unsafe` statistics, FFI boundaries, permission sandbox escape tests, and supply-chain signature verification all pass; evidence that safe code has no UB is complete.
-5. All affected bilingual specs are synchronized, links resolve, no forbidden wording; tag `m10` and `v1.0.0`.
+5. All affected bilingual specs are synchronized, links resolve, no forbidden wording; tag `v1.0.0`.
 
 ## 13. Handling Gate Failures
 

@@ -15,7 +15,7 @@ RELEASE_BASE=${LI_RELEASE_BASE:-"https://github.com/${REPO}/releases/download"}
 usage() {
     cat <<'EOF'
 Usage: install.sh [--version <tag|semver>] [--help]
-  --version  Release tag (for example m1, v1.0.0) or version (0.2.0); default: latest.
+  --version  Semantic version (0.2.0, 1.0.0) or tag (v0.2.0, v1.0.0); default: latest.
   --help     Show this help.
 Environment:
   LI_VERSION        Same as --version.
@@ -48,28 +48,14 @@ while [ $# -gt 0 ]; do
     esac
 done
 
-# 中文：将 0.x.0 语义版本映射到里程碑标签 mN（0.10.0 对应 v1.0.0）。
-# English: Map 0.x.0 semantic versions to milestone tags mN (0.10.0 maps to v1.0.0).
+# 中文：将语义版本（如 0.2.0）映射为语义版本标签形式（v0.2.0）。
+# English: Map a semantic version (such as 0.2.0) to its tag form (v0.2.0).
 normalize_tag() {
     input=$1
     case "$input" in
-        0.*.0)
-            minor=${input#0.}
-            minor=${minor%.0}
-            case "$minor" in
-                ''|*[!0-9]*) echo "$input"; return ;;
-            esac
-            if [ "$minor" -eq 10 ]; then
-                echo "v1.0.0"
-            elif [ "$minor" -ge 1 ] && [ "$minor" -le 9 ]; then
-                echo "m$((minor - 1))"
-            else
-                echo "$input"
-            fi
-            ;;
-        *)
-            echo "$input"
-            ;;
+        v*) echo "$input" ;;
+        [0-9]*.[0-9]*.[0-9]*) echo "v$input" ;;
+        *) echo "$input" ;;
     esac
 }
 
