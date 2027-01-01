@@ -1,5 +1,5 @@
-# 中文：单一工作流：在一个 ubuntu-26.04 runner 上用 Clang + CMake 构建、测试并打包全部 Linux/Windows 目标；推送 v* 标签时发布 Release。
-# English: Single workflow: build, test, and package all Linux/Windows targets with Clang + CMake on one ubuntu-26.04 runner; publish a Release when a v* tag is pushed.
+# 中文：单一工作流：在 ubuntu-26.04 runner 上用 Clang + CMake 构建、测试并打包 18 个 Linux/Windows/Android 目标；macOS 两个架构在 macOS runner 上构建；推送 v* 标签时发布 Release（归档只含二进制与打包依赖，安装脚本保留在仓库内）。
+# English: Single workflow: build, test, and package 18 Linux/Windows/Android targets with Clang + CMake on an ubuntu-26.04 runner; the 2 macOS architectures build on macOS runners; publish a Release on v* tags (archives contain only binaries plus bundled dependencies; installer scripts stay in the repository).
 name: CI
 
 on:
@@ -17,29 +17,40 @@ concurrency:
   group: ci-${{ github.ref }}
   cancel-in-progress: ${{ !startsWith(github.ref, 'refs/tags/') }}
 
+env:
+  PACKAGE_VERSION: ${{ startsWith(github.ref, 'refs/tags/v') && github.ref_name || github.sha }}
+
 jobs:
   build:
-    name: build-test-package (all targets on one runner)
+    name: build-test-package (Linux, Windows, Android)
     runs-on: ubuntu-26.04
-    env:
-      PACKAGE_VERSION: ${{ startsWith(github.ref, 'refs/tags/v') && github.ref_name || github.sha }}
     steps:
       - uses: actions/checkout@v4
 
-      - name: Install Clang, CMake, Ninja and cross sysroots
-        run: |
-          set -eu
-          sudo apt-get update
-          sudo apt-get install -y clang lld cmake ninja-build \
-            gcc-aarch64-linux-gnu \
-            gcc-arm-linux-gnueabihf \
-            gcc-i686-linux-gnu \
-            gcc-riscv64-linux-gnu \
-            gcc-powerpc64le-linux-gnu \
-            gcc-s390x-linux-gnu \
-            gcc-loongarch64-linux-gnu \
-            gcc-mingw-w64-x86-64 \
-            gcc-mingw-w64-i686
+      - name: Install cross toolchains (with APT cache)
+        uses: awalsh128/cache-apt-pkgs-action@v1
+        with:
+          packages: >-
+            clang lld cmake ninja-build file
+            libc6-dev-amd64-cross
+            gcc-aarch64-linux-gnu libc6-dev-arm64-cross
+            gcc-arm-linux-gnueabihf libc6-dev-armhf-cross
+            gcc-arm-linux-gnueabi libc6-dev-armel-cross
+            gcc-i686-linux-gnu libc6-dev-i386-cross
+            gcc-riscv64-linux-gnu libc6-dev-riscv64-cross
+            gcc-powerpc64le-linux-gnu libc6-dev-ppc64el-cross
+            gcc-powerpc-linux-gnu libc6-dev-powerpc-cross
+            gcc-s390x-linux-gnu libc6-dev-s390x-cross
+            gcc-loongarch64-linux-gnu libc6-dev-loong64-cross
+            gcc-mips-linux-gnu libc6-dev-mips-cross
+            gcc-mipsel-linux-gnu libc6-dev-mipsel-cross
+            gcc-mips64-linux-gnuabi64 libc6-dev-mips64-cross
+            gcc-mips64el-linux-gnuabi64 libc6-dev-mips64el-cross
+            gcc-mipsisa32r6-linux-gnu libc6-dev-mipsr6-cross
+            gcc-mipsisa32r6el-linux-gnu libc6-dev-mipsr6el-cross
+            gcc-sparc64-linux-gnu libc6-dev-sparc64-cross
+            gcc-mingw-w64-x86-64 gcc-mingw-w64-i686
+          version: 1
 
       - name: Installer checks
         run: |
@@ -55,72 +66,189 @@ jobs:
             -DCMAKE_C_COMPILER=clang -DCMAKE_BUILD_TYPE=Release
           cmake --build build/linux-x86_64 --parallel
           ctest --test-dir build/linux-x86_64 --output-on-failure
-          rm -rf stage dist
-          mkdir -p stage dist
-          cmake --install build/linux-x86_64 --config Release --prefix stage/linux-x86_64
-          cp README.md README.zh-CN.md LICENSE stage/linux-x86_64/
-          (cd stage/linux-x86_64 && cmake -E tar cfz "../../dist/li-${PACKAGE_VERSION}-linux-x86_64.tar.gz" --format=gnutar .)
-          file stage/linux-x86_64/bin/li
+          mkdir -p dist-tmp
+          stage="stage/linux-x86_64"
+          rm -rf "$stage"; mkdir -p "$stage/bin" "$stage/lib"
+          cp build/linux-x86_64/li "$stage/bin/li"
+          for libc in /usr/x86_64-linux-gnu/lib/libc.so.6 /lib/x86_64-linux-gnu/libc.so.6; do
+            [ -f "$libc" ] && cp "$libc" "$stage/lib/" && break
+          done
+          [ -f "$stage/lib/libc.so.6" ] || { echo "error: libc.so.6 not found for bundling" >&2; exit 1; }
+          file "$stage/bin/li"
+          (cd "$stage" && tar cfz "../../dist-tmp/li-${PACKAGE_VERSION}-linux-x86_64.tar.gz" .)
 
       - name: Cross-compile and package Linux targets
         run: |
           set -eu
+          mkdir -p dist-tmp
+          # 中文：格式为 平台名:三元组:链接器；MIPS 与 sparc64 用 bfd（lld 不支持其重定位），其余用 lld。
+          # English: Format is platform:triple:linker; MIPS and sparc64 use bfd (lld cannot handle their relocations), the rest use lld.
           for spec in \
-            "linux-aarch64 aarch64-linux-gnu" \
-            "linux-armv7 arm-linux-gnueabihf" \
-            "linux-i686 i686-linux-gnu" \
-            "linux-riscv64 riscv64-linux-gnu" \
-            "linux-ppc64le powerpc64le-linux-gnu" \
-            "linux-s390x s390x-linux-gnu" \
-            "linux-loongarch64 loongarch64-linux-gnu"; do
+            "linux-aarch64 aarch64-linux-gnu lld" \
+            "linux-armv7 arm-linux-gnueabihf lld" \
+            "linux-armel arm-linux-gnueabi lld" \
+            "linux-i686 i686-linux-gnu lld" \
+            "linux-riscv64 riscv64-linux-gnu lld" \
+            "linux-ppc64le powerpc64le-linux-gnu lld" \
+            "linux-ppc powerpc-linux-gnu lld" \
+            "linux-s390x s390x-linux-gnu lld" \
+            "linux-loongarch64 loongarch64-linux-gnu lld" \
+            "linux-mips mips-linux-gnu bfd" \
+            "linux-mipsel mipsel-linux-gnu bfd" \
+            "linux-mips64 mips64-linux-gnuabi64 bfd" \
+            "linux-mips64el mips64el-linux-gnuabi64 bfd" \
+            "linux-mipsr6 mipsisa32r6-linux-gnu bfd" \
+            "linux-mipsr6el mipsisa32r6el-linux-gnu bfd" \
+            "linux-sparc64 sparc64-linux-gnu bfd"; do
             set -- $spec
-            platform=$1
-            triple=$2
+            platform=$1; triple=$2; linker=$3
             cmake -S . -B "build/$platform" -G Ninja \
               -DCMAKE_TOOLCHAIN_FILE=cmake/toolchains/linux-clang.cmake \
-              -DLI_CROSS_TRIPLE="$triple" -DCMAKE_BUILD_TYPE=Release
+              -DLI_CROSS_TRIPLE="$triple" -DLI_LINKER="$linker" -DCMAKE_BUILD_TYPE=Release
             cmake --build "build/$platform" --target li --parallel
-            cmake --install "build/$platform" --config Release --prefix "stage/$platform"
-            cp README.md README.zh-CN.md LICENSE "stage/$platform/"
-            (cd "stage/$platform" && cmake -E tar cfz "../../dist/li-${PACKAGE_VERSION}-${platform}.tar.gz" --format=gnutar .)
-            file "stage/$platform/bin/li"
+            stage="stage/$platform"
+            rm -rf "$stage"; mkdir -p "$stage/bin" "$stage/lib"
+            cp "build/$platform/li" "$stage/bin/li"
+            # 中文：不同发行版 sysroot 位置不同（/usr/<triple> 或 /usr/lib/<triple> 或多arch路径），逐个探测。
+            # English: Sysroot locations vary across distributions (/usr/<triple> or /usr/lib/<triple> or multiarch paths), probe each.
+            libc=""
+            for d in /usr/"$triple"/lib /usr/lib/"$triple"/lib /lib/"$triple"/lib /usr/lib/"$triple"-linux-gnu /usr/"$triple"-linux-gnu/lib /lib/"$triple"-linux-gnu; do
+              [ -f "$d/libc.so.6" ] && { libc="$d/libc.so.6"; break; }
+            done
+            if [ -z "$libc" ]; then
+              libc=$(find /usr/lib /usr/"$triple"* /lib/"$triple"* -name libc.so.6 -print 2>/dev/null | head -1)
+            fi
+            [ -n "$libc" ] || { echo "error: libc.so.6 not found for $triple" >&2; exit 1; }
+            cp "$libc" "$stage/lib/"
+            file "$stage/bin/li"
+            (cd "$stage" && tar cfz "../../dist-tmp/li-${PACKAGE_VERSION}-${platform}.tar.gz" .)
           done
 
       - name: Cross-compile and package Windows targets
         run: |
           set -eu
+          mkdir -p dist-tmp
           for spec in \
             "windows-x86_64 x86_64-w64-mingw32" \
             "windows-i686 i686-w64-mingw32"; do
             set -- $spec
-            platform=$1
-            triple=$2
+            platform=$1; triple=$2
             cmake -S . -B "build/$platform" -G Ninja \
               -DCMAKE_TOOLCHAIN_FILE=cmake/toolchains/windows-clang.cmake \
               -DLI_CROSS_MINGW_TRIPLE="$triple" -DCMAKE_BUILD_TYPE=Release
             cmake --build "build/$platform" --target li --parallel
-            cmake --install "build/$platform" --config Release --prefix "stage/$platform"
-            cp README.md README.zh-CN.md LICENSE "stage/$platform/"
-            (cd "stage/$platform" && cmake -E tar cfz "../../dist/li-${PACKAGE_VERSION}-${platform}.tar.gz" --format=gnutar .)
-            file "stage/$platform/bin/li.exe"
+            stage="stage/$platform"
+            rm -rf "$stage"; mkdir -p "$stage/bin"
+            cp "build/$platform/li.exe" "$stage/bin/li.exe"
+            file "$stage/bin/li.exe"
+            (cd "$stage" && tar cfz "../../dist-tmp/li-${PACKAGE_VERSION}-${platform}.tar.gz" .)
           done
 
-      - name: Add installers and checksums
+      - name: Cross-compile and package Android targets
         run: |
           set -eu
-          cp install.sh install.ps1 dist/
-          chmod +x dist/install.sh
-          (cd dist && sha256sum *.tar.gz > SHA256SUMS)
+          mkdir -p dist-tmp
+          ndk="${ANDROID_NDK_HOME:-}"
+          if [ -z "$ndk" ]; then
+            ndk=$(ls -d /usr/local/lib/android/sdk/ndk/* 2>/dev/null | sort | tail -1)
+          fi
+          [ -n "$ndk" ] && [ -d "$ndk" ] || { echo "error: Android NDK not found" >&2; exit 1; }
+          sysroot="$ndk/toolchains/llvm/prebuilt/linux-x86_64/sysroot"
+          for abi in arm64-v8a armeabi-v7a x86_64 x86; do
+            platform="android-$abi"
+            cmake -S . -B "build/$platform" -G Ninja \
+              -DCMAKE_TOOLCHAIN_FILE=cmake/toolchains/android-clang.cmake \
+              -DLI_ANDROID_ABI="$abi" -DLI_ANDROID_API=21 -DCMAKE_BUILD_TYPE=Release
+            cmake --build "build/$platform" --target li --parallel
+            stage="stage/$platform"
+            rm -rf "$stage"; mkdir -p "$stage/bin" "$stage/lib"
+            cp "build/$platform/li" "$stage/bin/li"
+            cpp_shim=$(find "$sysroot/usr/lib" -name 'libc++_shared.so' 2>/dev/null | head -1)
+            [ -n "$cpp_shim" ] && cp "$cpp_shim" "$stage/lib/"
+            file "$stage/bin/li"
+            (cd "$stage" && tar cfz "../../dist-tmp/li-${PACKAGE_VERSION}-${platform}.tar.gz" .)
+          done
+
+      - name: Collect archives
+        run: |
+          set -eu
+          mkdir -p dist
+          mv dist-tmp/*.tar.gz dist/
           ls -l dist
 
       - name: Upload built archives
         uses: actions/upload-artifact@v4
         with:
-          name: li-${{ env.PACKAGE_VERSION }}
+          name: li-archives-${{ github.run_id }}
           path: dist/*
 
+  build-macos:
+    name: build-test-package (macOS ${{ matrix.arch }})
+    runs-on: ${{ matrix.runner }}
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - arch: x86_64
+            runner: macos-15-intel
+          - arch: arm64
+            runner: macos-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Build, test, and package macOS
+        run: |
+          set -eu
+          cmake -S . -B build/macos-${{ matrix.arch }} -G Ninja \
+            -DCMAKE_C_COMPILER=clang -DCMAKE_BUILD_TYPE=Release
+          cmake --build build/macos-${{ matrix.arch }} --parallel
+          ctest --test-dir build/macos-${{ matrix.arch }} --output-on-failure
+          stage="stage/macos-${{ matrix.arch }}"
+          rm -rf "$stage"; mkdir -p "$stage/bin"
+          cp "build/macos-${{ matrix.arch }}/li" "$stage/bin/li"
+          file "$stage/bin/li"
+          mkdir -p dist-tmp
+          (cd "$stage" && tar cfz "../../dist-tmp/li-${PACKAGE_VERSION}-macos-${{ matrix.arch }}.tar.gz" .)
+
+      - name: Collect archives
+        run: |
+          set -eu
+          mkdir -p dist
+          mv dist-tmp/*.tar.gz dist/
+          ls -l dist
+
+      - name: Upload built archives
+        uses: actions/upload-artifact@v4
+        with:
+          name: li-archives-macos-${{ matrix.arch }}-${{ github.run_id }}
+          path: dist/*
+
+  release:
+    name: publish release
+    needs: [build, build-macos]
+    if: startsWith(github.ref, 'refs/tags/v')
+    runs-on: ubuntu-26.04
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Download archives
+        uses: actions/download-artifact@v4
+        with:
+          pattern: li-archives-*
+          merge-multiple: true
+          path: dist
+
+      - name: Generate checksums
+        run: |
+          set -eu
+          count=$(ls dist/*.tar.gz | wc -l)
+          echo "archives: $count (expected 24: 16 Linux + 2 Windows + 4 Android + 2 macOS)"
+          [ "$count" -eq 24 ] || { echo "error: expected 24 archives, got $count" >&2; exit 1; }
+          ls -l dist
+          (cd dist && sha256sum *.tar.gz > SHA256SUMS)
+          cat dist/SHA256SUMS
+
       - name: Create or update GitHub Release with generated notes
-        if: startsWith(github.ref, 'refs/tags/v')
         env:
           GH_TOKEN: ${{ github.token }}
         run: |

@@ -69,20 +69,40 @@ platform_name() {
             case "$machine" in
                 x86_64|amd64) echo "linux-x86_64" ;;
                 aarch64|arm64) echo "linux-aarch64" ;;
-                armv7l|armv7|armv8l|arm) echo "linux-armv7" ;;
+                armv7l|armv7|armv8l) echo "linux-armv7" ;;
+                armv6l|armv6|armel) echo "linux-armel" ;;
+                arm) echo "linux-armv7" ;;
+                mipsisa32r6) echo "linux-mipsr6" ;;
+                mipsisa32r6el) echo "linux-mipsr6el" ;;
                 i386|i486|i586|i686) echo "linux-i686" ;;
                 riscv64) echo "linux-riscv64" ;;
-                ppc64le) echo "linux-ppc64le" ;;
+                ppc64le|powerpc64le) echo "linux-ppc64le" ;;
+                ppc64|powerpc64|powerpc|ppc) echo "linux-ppc" ;;
                 s390x) echo "linux-s390x" ;;
                 loongarch64) echo "linux-loongarch64" ;;
+                mips) echo "linux-mips" ;;
+                mipsel) echo "linux-mipsel" ;;
+                mips64) echo "linux-mips64" ;;
+                mips64el) echo "linux-mips64el" ;;
+                sparc64) echo "linux-sparc64" ;;
                 *)
                     echo "error: unsupported Linux architecture: $machine" >&2
                     exit 1
                     ;;
             esac
             ;;
+        Darwin)
+            case "$machine" in
+                x86_64) echo "macos-x86_64" ;;
+                arm64) echo "macos-arm64" ;;
+                *)
+                    echo "error: unsupported macOS architecture: $machine" >&2
+                    exit 1
+                    ;;
+            esac
+            ;;
         *)
-            echo "error: unsupported operating system: $os (Linux only; use install.ps1 on Windows)" >&2
+            echo "error: unsupported operating system: $os (Linux/macOS only; use install.ps1 on Windows)" >&2
             exit 1
             ;;
     esac
@@ -132,6 +152,8 @@ fi
 
 # 中文：解压并安装到用户家目录下的版本目录，再更新 current 与 bin 链接。
 # English: Extract into a versioned directory under the user's home and update current/bin links.
+# 中文：归档内含 bin/li 与打包依赖 lib/（如 libc.so.6）；二进制 RUNPATH 为 $ORIGIN/../lib，因此通过 current 符号链接运行即可自动找到包内依赖，安装脚本无需额外处理。
+# English: The archive contains bin/li plus bundled lib/ dependencies (such as libc.so.6); the binary's RUNPATH is $ORIGIN/../lib, so running through the current symlink resolves the bundled libraries automatically and the installer needs no extra handling.
 EXTRACT_DIR="${TMP_DIR}/extract"
 mkdir -p "$EXTRACT_DIR"
 tar -xzf "${TMP_DIR}/${ASSET}" -C "$EXTRACT_DIR"

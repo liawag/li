@@ -86,13 +86,14 @@ irm https://raw.githubusercontent.com/liawag/li/main/install.ps1 -OutFile instal
 .\install.ps1 -Version 0.2.0
 ```
 
-- Linux installs under `~/.li/versions/<tag>` with launcher `~/.li/bin/li`, and appends only a PATH line to the user's shell profile in `$HOME`.
+- Linux/macOS install under `~/.li/versions/<tag>` with launcher `~/.li/bin/li`, and append only a PATH line to the user's shell profile in `$HOME`.
 - Windows installs under `%USERPROFILE%\.li\versions\<tag>` with launcher `%USERPROFILE%\.li\bin\li.exe`, and adds only the user-level PATH entry.
-- Supported binaries (10 host targets): Linux x86_64, aarch64, armv7, i686, riscv64, ppc64le, s390x, loongarch64; Windows x86_64, i686.
+- Supported binaries (24 host targets): Linux x86_64, aarch64, armv7, armel, i686, riscv64, ppc64le, ppc, s390x, loongarch64, mips, mipsel, mips64, mips64el, mipsr6, mipsr6el, sparc64; Windows x86_64, i686; Android arm64-v8a, armeabi-v7a, x86_64, x86; macOS x86_64, arm64.
+- Release archives are fully dynamic and contain only the binary plus bundled shared libraries (`bin/li` + `lib/libc.so.6` on Linux, `bin/li.exe` on Windows); the binary's `RUNPATH` (`$ORIGIN/../lib`) resolves the bundled libraries automatically. Installer scripts live in the repository and are not attached as Release assets.
 
 ### Build, CI, and release
 
-CI (`.github/workflows/ci.yml`) is a single workflow on one `ubuntu-26.04` runner. It builds and tests Linux x86_64 natively with Clang + CMake, cross-compiles the other 7 Linux targets and both Windows targets with the Clang + CMake toolchain files, uploads all 10 archives as workflow artifacts, and adds `SHA256SUMS` plus the installers. Pushing a semantic version tag (such as `v0.2.0`) also publishes those archives as a GitHub Release with auto-generated notes configured by `.github/release.yml`.
+CI (`.github/workflows/ci.yml`) is a single workflow: one `ubuntu-26.04` runner builds and tests Linux x86_64 natively with Clang + CMake, cross-compiles 15 more Linux targets, both Windows targets, and the 4 Android targets (NDK) with the Clang + CMake toolchain files; the 2 macOS targets build on `macos-15-intel`/`macos-latest` runners. Cross-toolchain packages are cached between runs. Every run uploads all 24 archives as workflow artifacts; pushing a semantic version tag (such as `v0.2.0`) additionally generates `SHA256SUMS` and publishes those archives as a GitHub Release with auto-generated notes configured by `.github/release.yml`.
 
 Note: these release binaries are host builds of the `li` compiler itself. The M1 `li build` backend still emits only static AArch64 Linux ELF binaries; full cross-target code generation is a later milestone.
 

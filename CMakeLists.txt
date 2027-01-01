@@ -26,6 +26,11 @@ target_include_directories(li_core PUBLIC ${CMAKE_CURRENT_SOURCE_DIR}/include)
 
 add_executable(li src/main.c)
 target_link_libraries(li PRIVATE li_core)
+# 中文：原生 Linux 构建同样全动态链接，RUNPATH 指向包内 lib/（$ORIGIN/../lib），打包时放入 libc.so.6。
+# English: Native Linux builds are also fully dynamic, with RUNPATH pointing at the bundled lib/ ($ORIGIN/../lib), into which packaging puts libc.so.6.
+if(UNIX AND NOT APPLE)
+    target_link_options(li PRIVATE "-Wl,-rpath,\$ORIGIN/../lib" "-Wl,--enable-new-dtags")
+endif()
 target_compile_definitions(li PRIVATE LI_VERSION="${PROJECT_VERSION}")
 
 enable_testing()
