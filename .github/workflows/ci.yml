@@ -41,6 +41,8 @@ jobs:
           sudo apt-get update
           # 中文：交叉 GCC 与目标 libc 开发包；MIPS 与 sparc64 的交叉包名在 Ubuntu 上为 gcc-<triple>-linux-gnu / libc6-dev-<triple>-cross。
           # English: Cross-GCC and target libc dev packages; the MIPS/sparc64 cross package names on Ubuntu are gcc-<triple>-linux-gnu / libc6-dev-<triple>-cross.
+          # 中文：Ubuntu 26.04 无 MIPS 交叉 GCC 包，MIPS 目标不在发行矩阵内；其余包名按 main/universe 实际提供。
+          # English: Ubuntu 26.04 has no MIPS cross-GCC packages, so MIPS targets are not in the release matrix; the rest match what main/universe actually provide.
           sudo apt-get install -y --no-install-recommends \
             clang lld cmake ninja-build file \
             libc6-dev-amd64-cross \
@@ -50,15 +52,10 @@ jobs:
             gcc-i686-linux-gnu libc6-dev-i386-cross \
             gcc-riscv64-linux-gnu libc6-dev-riscv64-cross \
             gcc-powerpc64le-linux-gnu libc6-dev-ppc64el-cross \
+            gcc-powerpc64-linux-gnu libc6-dev-powerpc-ppc64-cross \
             gcc-powerpc-linux-gnu libc6-dev-powerpc-cross \
             gcc-s390x-linux-gnu libc6-dev-s390x-cross \
             gcc-loongarch64-linux-gnu libc6-dev-loong64-cross \
-            gcc-mips-linux-gnu libc6-dev-mips-cross \
-            gcc-mipsel-linux-gnu libc6-dev-mipsel-cross \
-            gcc-mips64-linux-gnuabi64 libc6-dev-mips64-cross \
-            gcc-mips64el-linux-gnuabi64 libc6-dev-mips64el-cross \
-            gcc-mipsisa32r6-linux-gnu libc6-dev-mipsr6-cross \
-            gcc-mipsisa32r6el-linux-gnu libc6-dev-mipsr6el-cross \
             gcc-sparc64-linux-gnu libc6-dev-sparc64-cross \
             gcc-mingw-w64-x86-64 gcc-mingw-w64-i686
 
@@ -91,8 +88,8 @@ jobs:
         run: |
           set -eu
           mkdir -p dist-tmp
-          # 中文：格式为 平台名:三元组:链接器；MIPS 与 sparc64 用 bfd（lld 不支持其重定位），其余用 lld。
-          # English: Format is platform:triple:linker; MIPS and sparc64 use bfd (lld cannot handle their relocations), the rest use lld.
+          # 中文：格式为 平台名:三元组:链接器；sparc64 用 bfd（lld 不支持其重定位），其余用 lld。
+          # English: Format is platform:triple:linker; sparc64 uses bfd (lld cannot handle its relocations), the rest use lld.
           for spec in \
             "linux-aarch64 aarch64-linux-gnu lld" \
             "linux-armv7 arm-linux-gnueabihf lld" \
@@ -100,15 +97,10 @@ jobs:
             "linux-i686 i686-linux-gnu lld" \
             "linux-riscv64 riscv64-linux-gnu lld" \
             "linux-ppc64le powerpc64le-linux-gnu lld" \
+            "linux-ppc64 powerpc64-linux-gnu lld" \
             "linux-ppc powerpc-linux-gnu lld" \
             "linux-s390x s390x-linux-gnu lld" \
             "linux-loongarch64 loongarch64-linux-gnu lld" \
-            "linux-mips mips-linux-gnu bfd" \
-            "linux-mipsel mipsel-linux-gnu bfd" \
-            "linux-mips64 mips64-linux-gnuabi64 bfd" \
-            "linux-mips64el mips64el-linux-gnuabi64 bfd" \
-            "linux-mipsr6 mipsisa32r6-linux-gnu bfd" \
-            "linux-mipsr6el mipsisa32r6el-linux-gnu bfd" \
             "linux-sparc64 sparc64-linux-gnu bfd"; do
             set -- $spec
             platform=$1; triple=$2; linker=$3
@@ -252,8 +244,8 @@ jobs:
         run: |
           set -eu
           count=$(ls dist/*.tar.gz | wc -l)
-          echo "archives: $count (expected 24: 16 Linux + 2 Windows + 4 Android + 2 macOS)"
-          [ "$count" -eq 24 ] || { echo "error: expected 24 archives, got $count" >&2; exit 1; }
+          echo "archives: $count (expected 19: 12 Linux + 2 Windows + 4 Android + 2 macOS)"
+          [ "$count" -eq 19 ] || { echo "error: expected 19 archives, got $count" >&2; exit 1; }
           ls -l dist
           (cd dist && sha256sum *.tar.gz > SHA256SUMS)
           cat dist/SHA256SUMS

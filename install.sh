@@ -72,18 +72,13 @@ platform_name() {
                 armv7l|armv7|armv8l) echo "linux-armv7" ;;
                 armv6l|armv6|armel) echo "linux-armel" ;;
                 arm) echo "linux-armv7" ;;
-                mipsisa32r6) echo "linux-mipsr6" ;;
-                mipsisa32r6el) echo "linux-mipsr6el" ;;
                 i386|i486|i586|i686) echo "linux-i686" ;;
                 riscv64) echo "linux-riscv64" ;;
                 ppc64le|powerpc64le) echo "linux-ppc64le" ;;
-                ppc64|powerpc64|powerpc|ppc) echo "linux-ppc" ;;
+                ppc64|powerpc64) echo "linux-ppc64" ;;
+                powerpc|ppc) echo "linux-ppc" ;;
                 s390x) echo "linux-s390x" ;;
                 loongarch64) echo "linux-loongarch64" ;;
-                mips) echo "linux-mips" ;;
-                mipsel) echo "linux-mipsel" ;;
-                mips64) echo "linux-mips64" ;;
-                mips64el) echo "linux-mips64el" ;;
                 sparc64) echo "linux-sparc64" ;;
                 *)
                     echo "error: unsupported Linux architecture: $machine" >&2
