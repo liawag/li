@@ -1,5 +1,5 @@
-/* 中文：AST 定义（M1 试点子集：函数、局部变量、表达式、控制流）。 */
-/* English: AST definitions (M1 pilot subset: functions, locals, expressions, control flow). */
+/* 中文：AST 定义（M2：类型系统与所有权子集——整数/浮点/char、引用、裸指针、元组、数组、内存模式句柄）。 */
+/* English: AST definitions (M2: type-system and ownership subset — integers/floats/char, references, raw pointers, tuples, arrays, memory-mode handles). */
 #ifndef LI_AST_H
 #define LI_AST_H
 
@@ -9,21 +9,92 @@
 
 #include "li/base.h"
 
+/* 中文：类型种类；参数化类型（引用、元组、数组、句柄）通过 elem/elems/array_len 携带。 */
+/* English: Type kinds; parameterized types (references, tuples, arrays, handles) carry their parameters via elem/elems/array_len. */
 typedef enum {
-    LI_TYPE_UNIT = 0,
-    LI_TYPE_I32,
-    LI_TYPE_BOOL,
-    LI_TYPE_ERROR
+    LI_TK_UNIT = 0,
+    LI_TK_NEVER,
+    LI_TK_BOOL,
+    LI_TK_I8,
+    LI_TK_I16,
+    LI_TK_I32,
+    LI_TK_I64,
+    LI_TK_ISIZE,
+    LI_TK_U8,
+    LI_TK_U16,
+    LI_TK_U32,
+    LI_TK_U64,
+    LI_TK_USIZE,
+    LI_TK_F32,
+    LI_TK_F64,
+    LI_TK_CHAR,
+    LI_TK_STR,
+    LI_TK_REF,       /* 中文：共享引用 &T。 / English: shared reference &T. */
+    LI_TK_MUT_REF,   /* 中文：可变引用 &mut T。 / English: mutable reference &mut T. */
+    LI_TK_RAW_CONST, /* 中文：裸指针 *const T。 / English: raw pointer *const T. */
+    LI_TK_RAW_MUT,   /* 中文：裸指针 *mut T。 / English: raw pointer *mut T. */
+    LI_TK_TUPLE,     /* 中文：元组 (T, U, ...)；elems 存放元素类型。 / English: tuple (T, U, ...); elems holds the element types. */
+    LI_TK_ARRAY,     /* 中文：数组 [T; N]；elem 为元素类型，array_len 为长度。 / English: array [T; N]; elem is the element type, array_len the length. */
+    LI_TK_GC,        /* 中文：gc 模式句柄 Gc<T>。 / English: gc-mode handle Gc<T>. */
+    LI_TK_RC,        /* 中文：rc 模式句柄 Rc<T>。 / English: rc-mode handle Rc<T>. */
+    LI_TK_ARC,       /* 中文：rc 模式原子句柄 Arc<T>。 / English: atomic rc-mode handle Arc<T>. */
+    LI_TK_ERROR
+} li_type_kind;
+
+typedef struct li_type {
+    li_type_kind kind;
+    const struct li_type *elem;    /* 中文：引用/指针/句柄/数组的元素类型。 / English: element type of references/pointers/handles/arrays. */
+    const struct li_type **elems;  /* 中文：元组元素类型数组。 / English: tuple element type array. */
+    size_t count;            /* 中文：元组元素个数。 / English: number of tuple elements. */
+    uint64_t array_len;      /* 中文：数组长度。 / English: array length. */
 } li_type;
+
+/* 中文：原始类型单例访问器。 / English: Primitive type singleton accessors. */
+const li_type *li_ty_unit(void);
+const li_type *li_ty_never(void);
+const li_type *li_ty_bool(void);
+const li_type *li_ty_i8(void);
+const li_type *li_ty_i16(void);
+const li_type *li_ty_i32(void);
+const li_type *li_ty_i64(void);
+const li_type *li_ty_isize(void);
+const li_type *li_ty_u8(void);
+const li_type *li_ty_u16(void);
+const li_type *li_ty_u32(void);
+const li_type *li_ty_u64(void);
+const li_type *li_ty_usize(void);
+const li_type *li_ty_f32(void);
+const li_type *li_ty_f64(void);
+const li_type *li_ty_char(void);
+const li_type *li_ty_str(void);
+const li_type *li_ty_error(void);
+
+/* 中文：类型相等（结构相等，含参数递归比较）。 / English: Structural type equality (recursive over parameters). */
+bool li_type_equal(const li_type *a, const li_type *b);
+/* 中文：是否 Copy 类型（按 03 §1.1 / 04 §1.1：整数、浮点、bool、char、()、共享引用、裸指针、全 Copy 元组/数组）。 */
+/* English: Whether the type is Copy (per 03 §1.1 / 04 §1.1: integers, floats, bool, char, (), shared references, raw pointers, all-Copy tuples/arrays). */
+bool li_type_is_copy(const li_type *t);
+/* 中文：是否整数类型（含 isize/usize）。 / English: Whether the type is an integer (including isize/usize). */
+bool li_type_is_int(const li_type *t);
+/* 中文：是否浮点类型。 / English: Whether the type is a float type. */
+bool li_type_is_float(const li_type *t);
 
 typedef enum {
     LI_EXPR_INT = 0,
+    LI_EXPR_FLOAT,
+    LI_EXPR_CHAR,
     LI_EXPR_BOOL,
     LI_EXPR_IDENT,
     LI_EXPR_UNARY,
     LI_EXPR_BINARY,
     LI_EXPR_CALL,
-    LI_EXPR_ASSIGN
+    LI_EXPR_ASSIGN,
+    LI_EXPR_BORROW, /* 中文：&x / &mut x。 / English: &x / &mut x. */
+    LI_EXPR_DEREF,  /* 中文：*x。 / English: *x. */
+    LI_EXPR_TUPLE,  /* 中文：(a, b, ...) 元组字面量。 / English: (a, b, ...) tuple literal. */
+    LI_EXPR_ARRAY,  /* 中文：[a, b, ...] 数组字面量。 / English: [a, b, ...] array literal. */
+    LI_EXPR_INDEX,  /* 中文：base[index]。 / English: base[index]. */
+    LI_EXPR_FIELD   /* 中文：base.0 元组字段访问。 / English: base.0 tuple field access. */
 } li_expr_kind;
 
 typedef enum {
@@ -34,7 +105,8 @@ typedef enum {
     LI_STMT_WHILE,
     LI_STMT_LOOP,
     LI_STMT_BREAK,
-    LI_STMT_CONTINUE
+    LI_STMT_CONTINUE,
+    LI_STMT_UNSAFE /* 中文：unsafe { ... } 块。 / English: unsafe { ... } block. */
 } li_stmt_kind;
 
 typedef struct li_expr li_expr;
@@ -45,9 +117,11 @@ struct li_expr {
     li_expr_kind kind;
     uint32_t line;
     uint32_t col;
-    li_type type;
+    const li_type *type;
     union {
         uint64_t int_value;
+        double float_value;
+        uint32_t char_value;
         bool bool_value;
         struct {
             const char *name;
@@ -74,6 +148,29 @@ struct li_expr {
             li_expr *target;
             li_expr *value;
         } assign;
+        struct {
+            bool is_mut;        /* 中文：true 为 &mut，false 为 &。 / English: true for &mut, false for &. */
+            li_expr *target;
+        } borrow;
+        struct {
+            li_expr *operand;
+        } deref;
+        struct {
+            li_expr **items;
+            size_t count;
+        } tuple;
+        struct {
+            li_expr **items;
+            size_t count;
+        } array;
+        struct {
+            li_expr *base;
+            li_expr *index;
+        } index;
+        struct {
+            li_expr *base;
+            uint64_t field_index;
+        } field;
     } u;
 };
 
@@ -87,7 +184,7 @@ struct li_stmt {
             size_t len;
             bool is_mut;
             bool has_type;
-            li_type declared_type;
+            const li_type *declared_type;
             li_expr *init;
             int slot;
         } let;
@@ -109,6 +206,9 @@ struct li_stmt {
         struct {
             li_block *body;
         } loop_stmt;
+        struct {
+            li_block *body;
+        } unsafe_stmt;
     } u;
 };
 
@@ -120,7 +220,7 @@ struct li_block {
 typedef struct {
     const char *name;
     size_t len;
-    li_type type;
+    const li_type *type;
     int slot;
 } li_param;
 
@@ -134,7 +234,7 @@ typedef struct {
     char entry_kind[16];    /* 中文：空串表示非入口；"main"/"script"/"bare"/"task"。 / English: empty if not an entry. */
     li_param *params;
     size_t param_count;
-    li_type return_type;
+    const li_type *return_type;
     li_block body;
     int local_count;
     int fn_index;

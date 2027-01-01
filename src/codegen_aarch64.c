@@ -511,7 +511,7 @@ static void emit_function(emitter *e, const li_program *program, size_t index,
     for (size_t i = 0; i < fn->param_count; i++) {
         emit_store_reg_slot(e, (unsigned)i, fn->params[i].slot);
     }
-    if (fn->return_type == LI_TYPE_UNIT) {
+    if (fn->return_type == li_ty_unit()) {
         emit_insn(e, 0x52800000u); /* 缺省返回值 0。 / Default return value 0. */
     }
 

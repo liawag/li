@@ -7,13 +7,96 @@
 #include <stdio.h>
 #include <string.h>
 
-static const char *type_name(li_type t)
+/* 中文：类型文本导出（递归支持参数化类型；仅用于 AST/IR 文本导出）。 */
+/* English: Type text dump (recursive over parameterized types; used only for AST/IR textual dumps). */
+static bool dump_type(const li_type *t, li_buf *out)
 {
-    switch (t) {
-    case LI_TYPE_UNIT: return "()";
-    case LI_TYPE_I32: return "i32";
-    case LI_TYPE_BOOL: return "bool";
-    default: return "error";
+    if (t == NULL) {
+        return li_buf_append(out, "error", 5);
+    }
+    switch (t->kind) {
+    case LI_TK_UNIT: return li_buf_append(out, "()", 2);
+    case LI_TK_NEVER: return li_buf_append(out, "!", 1);
+    case LI_TK_BOOL: return li_buf_append(out, "bool", 4);
+    case LI_TK_I8: return li_buf_append(out, "i8", 2);
+    case LI_TK_I16: return li_buf_append(out, "i16", 3);
+    case LI_TK_I32: return li_buf_append(out, "i32", 3);
+    case LI_TK_I64: return li_buf_append(out, "i64", 3);
+    case LI_TK_ISIZE: return li_buf_append(out, "isize", 5);
+    case LI_TK_U8: return li_buf_append(out, "u8", 2);
+    case LI_TK_U16: return li_buf_append(out, "u16", 3);
+    case LI_TK_U32: return li_buf_append(out, "u32", 3);
+    case LI_TK_U64: return li_buf_append(out, "u64", 3);
+    case LI_TK_USIZE: return li_buf_append(out, "usize", 5);
+    case LI_TK_F32: return li_buf_append(out, "f32", 3);
+    case LI_TK_F64: return li_buf_append(out, "f64", 3);
+    case LI_TK_CHAR: return li_buf_append(out, "char", 4);
+    case LI_TK_STR: return li_buf_append(out, "str", 3);
+    case LI_TK_REF:
+        if (!li_buf_append(out, "&", 1)) {
+            return false;
+        }
+        return dump_type(t->elem, out);
+    case LI_TK_MUT_REF:
+        if (!li_buf_append(out, "&mut ", 5)) {
+            return false;
+        }
+        return dump_type(t->elem, out);
+    case LI_TK_RAW_CONST:
+        if (!li_buf_append(out, "*const ", 7)) {
+            return false;
+        }
+        return dump_type(t->elem, out);
+    case LI_TK_RAW_MUT:
+        if (!li_buf_append(out, "*mut ", 5)) {
+            return false;
+        }
+        return dump_type(t->elem, out);
+    case LI_TK_TUPLE:
+        if (!li_buf_append(out, "(", 1)) {
+            return false;
+        }
+        for (size_t i = 0; i < t->count; i++) {
+            if (i > 0 && !li_buf_append(out, ", ", 2)) {
+                return false;
+            }
+            if (!dump_type(t->elems[i], out)) {
+                return false;
+            }
+        }
+        return li_buf_append(out, t->count == 1 ? ",)" : ")", t->count == 1 ? 2 : 1);
+    case LI_TK_ARRAY:
+        if (!li_buf_append(out, "[", 1)) {
+            return false;
+        }
+        if (!dump_type(t->elem, out)) {
+            return false;
+        }
+        if (!li_buf_append(out, "; ", 2)) {
+            return false;
+        }
+        if (!append_fmt(out, "%llu", (unsigned long long)t->array_len)) {
+            return false;
+        }
+        return li_buf_append(out, "]", 1);
+    case LI_TK_GC:
+    case LI_TK_RC:
+    case LI_TK_ARC: {
+        const char *name = t->kind == LI_TK_GC ? "Gc"
+                          : t->kind == LI_TK_RC ? "Rc" : "Arc";
+        if (!li_buf_append(out, name, 2)) {
+            return false;
+        }
+        if (!li_buf_append(out, "<", 1)) {
+            return false;
+        }
+        if (!dump_type(t->elem, out)) {
+            return false;
+        }
+        return li_buf_append(out, ">", 1);
+    }
+    default:
+        return li_buf_append(out, "error", 5);
     }
 }
 
@@ -71,6 +154,12 @@ static const char *binary_op(int op)
     }
 }
 
+/* 中文：向缓冲区追加类型文本的辅助函数。 / English: Helper appending a type's text to the buffer. */
+static bool append_type(li_buf *out, const li_type *t)
+{
+    return dump_type(t, out);
+}
+
 static bool dump_expr(const li_expr *e, li_buf *out)
 {
     if (e == NULL) {
@@ -80,6 +169,10 @@ static bool dump_expr(const li_expr *e, li_buf *out)
     switch (e->kind) {
     case LI_EXPR_INT:
         return append_fmt(out, "int(%llu)", (unsigned long long)e->u.int_value);
+    case LI_EXPR_FLOAT:
+        return append_fmt(out, "float(%g)", e->u.float_value);
+    case LI_EXPR_CHAR:
+        return append_fmt(out, "char(%u)", (unsigned)e->u.char_value);
     case LI_EXPR_BOOL:
         return append_fmt(out, "bool(%s)", e->u.bool_value ? "true" : "false");
     case LI_EXPR_IDENT:
@@ -94,6 +187,41 @@ static bool dump_expr(const li_expr *e, li_buf *out)
         ok = ok && dump_expr(e->u.binary.lhs, out);
         ok = ok && li_buf_append(out, ", ", 2);
         ok = ok && dump_expr(e->u.binary.rhs, out);
+        return ok && li_buf_append(out, ")", 1);
+    case LI_EXPR_BORROW:
+        ok = append_fmt(out, "borrow(%s, ", e->u.borrow.is_mut ? "mut" : "shared");
+        ok = ok && dump_expr(e->u.borrow.target, out);
+        return ok && li_buf_append(out, ")", 1);
+    case LI_EXPR_DEREF:
+        ok = li_buf_append(out, "deref(", 6);
+        ok = ok && dump_expr(e->u.deref.operand, out);
+        return ok && li_buf_append(out, ")", 1);
+    case LI_EXPR_TUPLE:
+        ok = li_buf_append(out, "tuple([", 7);
+        for (size_t i = 0; ok && i < e->u.tuple.count; i++) {
+            ok = append_fmt(out, "%s", i == 0 ? "" : ", ");
+            ok = ok && dump_expr(e->u.tuple.items[i], out);
+        }
+        return ok && li_buf_append(out, "])", 2);
+    case LI_EXPR_ARRAY:
+        ok = li_buf_append(out, "array([", 7);
+        for (size_t i = 0; ok && i < e->u.array.count; i++) {
+            ok = append_fmt(out, "%s", i == 0 ? "" : ", ");
+            ok = ok && dump_expr(e->u.array.items[i], out);
+        }
+        return ok && li_buf_append(out, "])", 2);
+    case LI_EXPR_INDEX:
+        ok = li_buf_append(out, "index(", 6);
+        ok = ok && dump_expr(e->u.index.base, out);
+        ok = ok && li_buf_append(out, ", ", 2);
+        ok = ok && dump_expr(e->u.index.index, out);
+        return ok && li_buf_append(out, ")", 1);
+    case LI_EXPR_FIELD:
+        ok = append_fmt(out, "field(");
+        ok = ok && dump_expr(e->u.field.base, out);
+        ok = ok && li_buf_append(out, ", ", 2);
+        ok = ok && append_fmt(out, "%llu",
+                              (unsigned long long)e->u.field.field_index);
         return ok && li_buf_append(out, ")", 1);
     case LI_EXPR_CALL:
         ok = append_fmt(out, "call(%.*s, [", (int)e->u.call.len,
@@ -121,11 +249,14 @@ static bool dump_stmt(const li_stmt *s, li_buf *out, int indent)
     bool ok = true;
     switch (s->kind) {
     case LI_STMT_LET:
-        ok = append_fmt(out, "let %s %.*s%s%s = ",
+        ok = append_fmt(out, "let %s %.*s%s",
                         s->u.let.is_mut ? "mut" : "immut",
                         (int)s->u.let.len, s->u.let.name,
-                        s->u.let.has_type ? ": " : "",
-                        s->u.let.has_type ? type_name(s->u.let.declared_type) : "");
+                        s->u.let.has_type ? ": " : "");
+        if (ok && s->u.let.has_type) {
+            ok = append_type(out, s->u.let.declared_type);
+        }
+        ok = ok && li_buf_append(out, " = ", 3);
         ok = ok && dump_expr(s->u.let.init, out);
         return ok && li_buf_append(out, ";\n", 2);
     case LI_STMT_RETURN:
@@ -138,6 +269,11 @@ static bool dump_stmt(const li_stmt *s, li_buf *out, int indent)
     case LI_STMT_EXPR:
         ok = dump_expr(s->u.expr.value, out);
         return ok && li_buf_append(out, ";\n", 2);
+    case LI_STMT_UNSAFE:
+        ok = li_buf_append(out, "unsafe {\n", 9);
+        ok = ok && dump_block(s->u.unsafe_stmt.body, out, indent + 1);
+        ok = ok && dump_indent(out, indent);
+        return ok && li_buf_append(out, "}\n", 2);
     case LI_STMT_IF:
         ok = li_buf_append(out, "if ", 3);
         ok = ok && dump_expr(s->u.if_stmt.cond, out);
@@ -197,11 +333,13 @@ bool li_ast_dump(const li_program *program, li_buf *out)
                              fn->is_public ? "pub" : "priv",
                              (int)fn->len, fn->name);
         for (size_t j = 0; ok && j < fn->param_count; j++) {
-            ok = append_fmt(out, "%s%.*s: %s", j == 0 ? "" : ", ",
-                            (int)fn->params[j].len, fn->params[j].name,
-                            type_name(fn->params[j].type));
+            ok = append_fmt(out, "%s%.*s: ", j == 0 ? "" : ", ",
+                            (int)fn->params[j].len, fn->params[j].name);
+            ok = ok && append_type(out, fn->params[j].type);
         }
-        ok = ok && append_fmt(out, ") -> %s {\n", type_name(fn->return_type));
+        ok = ok && li_buf_append(out, ") -> ", 4);
+        ok = ok && append_type(out, fn->return_type);
+        ok = ok && li_buf_append(out, " {\n", 3);
         ok = ok && dump_block(&fn->body, out, 1);
         ok = ok && li_buf_append(out, "}\n", 2);
         if (!ok) {

@@ -39,7 +39,7 @@ typedef struct {
 typedef struct {
     const char *name;
     size_t name_len;
-    li_type return_type;
+    const li_type *return_type;
     li_ir_insn *insns;
     size_t insn_count;
     int temp_count;

@@ -382,12 +382,17 @@ bool li_ir_lower(const li_program *program, int entry_fn, li_arena *arena,
     return true;
 }
 
-static const char *type_name(li_type t)
+/* 中文：类型文本（M1 子集：i32/bool/()）。 */
+/* English: Type text (M1 subset: i32/bool/()). */
+static const char *type_name(const li_type *t)
 {
-    switch (t) {
-    case LI_TYPE_UNIT: return "()";
-    case LI_TYPE_I32: return "i32";
-    case LI_TYPE_BOOL: return "bool";
+    if (t == NULL) {
+        return "error";
+    }
+    switch (t->kind) {
+    case LI_TK_UNIT: return "()";
+    case LI_TK_I32: return "i32";
+    case LI_TK_BOOL: return "bool";
     default: return "error";
     }
 }

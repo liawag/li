@@ -15,6 +15,7 @@ endif()
 
 add_library(li_core STATIC
     src/base.c
+    src/type.c
     src/lexer.c
     src/parser.c
     src/sema.c
