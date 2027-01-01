@@ -88,8 +88,8 @@ jobs:
         run: |
           set -eu
           mkdir -p dist-tmp
-          # 中文：格式为 平台名:三元组:链接器；sparc64 用 bfd（lld 不支持其重定位），其余用 lld。
-          # English: Format is platform:triple:linker; sparc64 uses bfd (lld cannot handle its relocations), the rest use lld.
+          # 中文：格式为 平台名:三元组:链接器；sparc64 与大端 PowerPC 用 bfd（lld 不支持其重定位/ABI），其余用 lld。
+          # English: Format is platform:triple:linker; sparc64 and big-endian PowerPC use bfd (lld cannot handle their relocations/ABI), the rest use lld.
           for spec in \
             "linux-aarch64 aarch64-linux-gnu lld" \
             "linux-armv7 arm-linux-gnueabihf lld" \
@@ -97,8 +97,8 @@ jobs:
             "linux-i686 i686-linux-gnu lld" \
             "linux-riscv64 riscv64-linux-gnu lld" \
             "linux-ppc64le powerpc64le-linux-gnu lld" \
-            "linux-ppc64 powerpc64-linux-gnu lld" \
-            "linux-ppc powerpc-linux-gnu lld" \
+            "linux-ppc64 powerpc64-linux-gnu bfd" \
+            "linux-ppc powerpc-linux-gnu bfd" \
             "linux-s390x s390x-linux-gnu lld" \
             "linux-loongarch64 loongarch64-linux-gnu lld" \
             "linux-sparc64 sparc64-linux-gnu bfd"; do
