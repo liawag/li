@@ -248,8 +248,8 @@ jobs:
         run: |
           set -eu
           count=$(ls dist/*.tar.gz | wc -l)
-          echo "archives: $count (expected 19: 12 Linux + 2 Windows + 4 Android + 2 macOS)"
-          [ "$count" -eq 19 ] || { echo "error: expected 19 archives, got $count" >&2; exit 1; }
+          echo "archives: $count (expected 20: 12 Linux + 2 Windows + 4 Android + 2 macOS)"
+          [ "$count" -eq 20 ] || { echo "error: expected 20 archives, got $count" >&2; exit 1; }
           ls -l dist
           (cd dist && sha256sum *.tar.gz > SHA256SUMS)
           cat dist/SHA256SUMS

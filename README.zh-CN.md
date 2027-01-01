@@ -89,12 +89,12 @@ irm https://raw.githubusercontent.com/liawag/li/main/install.ps1 -OutFile instal
 
 - Linux/macOS 安装到 `~/.li/versions/<tag>`，启动器为 `~/.li/bin/li`，仅在 `$HOME` 内用户自己的 shell 配置中追加 PATH 行。
 - Windows 安装到 `%USERPROFILE%\.li\versions\<tag>`，启动器为 `%USERPROFILE%\.li\bin\li.exe`，仅添加用户级 PATH 项。
-- 支持的二进制（19 个宿主目标）：Linux x86_64、aarch64、armv7、armel、i686、riscv64、ppc64le、ppc64、ppc、s390x、loongarch64、sparc64；Windows x86_64、i686；Android arm64-v8a、armeabi-v7a、x86_64、x86；macOS x86_64、arm64。
+- 支持的二进制（20 个宿主目标）：Linux x86_64、aarch64、armv7、armel、i686、riscv64、ppc64le、ppc64、ppc、s390x、loongarch64、sparc64；Windows x86_64、i686；Android arm64-v8a、armeabi-v7a、x86_64、x86；macOS x86_64、arm64。
 - 发行归档为全动态链接，只含二进制与打包的共享库（Linux 为 `bin/li` + `lib/libc.so.6`，Windows 为 `bin/li.exe`）；二进制的 `RUNPATH`（`$ORIGIN/../lib`）自动解析包内依赖。安装脚本保留在仓库内，不作为 Release 附件发布。
 
 ### 构建、CI 与发布
 
-CI（`.github/workflows/ci.yml`）是单一工作流：一个 `ubuntu-26.04` runner 原生构建并测试 Linux x86_64，使用 Clang + CMake 工具链文件交叉编译其余 11 个 Linux 目标、2 个 Windows 目标与 4 个 Android 目标（NDK）；2 个 macOS 目标在 `macos-15-intel`/`macos-latest` runner 上构建。交叉工具链包带缓存以加速后续构建。每次运行将全部 19 个归档上传为工作流产物；推送语义版本标签（如 `v0.2.0`）时，同一工作流还会生成 `SHA256SUMS` 并将这些归档发布为 GitHub Release，使用 `.github/release.yml` 的分类配置自动生成发行说明。
+CI（`.github/workflows/ci.yml`）是单一工作流：一个 `ubuntu-26.04` runner 原生构建并测试 Linux x86_64，使用 Clang + CMake 工具链文件交叉编译其余 11 个 Linux 目标、2 个 Windows 目标与 4 个 Android 目标（NDK）；2 个 macOS 目标在 `macos-15-intel`/`macos-latest` runner 上构建。交叉工具链包带缓存以加速后续构建。每次运行将全部 20 个归档上传为工作流产物；推送语义版本标签（如 `v0.2.0`）时，同一工作流还会生成 `SHA256SUMS` 并将这些归档发布为 GitHub Release，使用 `.github/release.yml` 的分类配置自动生成发行说明。
 
 注意：这些发行二进制是 `li` 编译器自身的宿主构建。M1 的 `li build` 后端仍只生成静态 AArch64 Linux ELF 二进制；完整交叉目标代码生成属于后续里程碑。
 
