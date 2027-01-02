@@ -42,35 +42,75 @@ static uint32_t get_u32(const uint8_t *p)
            ((uint32_t)p[2] << 16) | ((uint32_t)p[3] << 24);
 }
 
-static bool symbol_name_eq(const li_obj_symbol *sym, const char *name,
-                           size_t len)
+/* 中文：全局符号哈希表条目；used 标记槽位占用，name/len 指向对象内已有名字。 */
+/* English: global-symbol hash table entry; used marks an occupied slot and name/len point into existing object storage. */
+typedef struct {
+    const char *name;
+    size_t len;
+    size_t obj;
+    uint32_t sym;
+    int used;
+} link_global_sym;
+
+/* 中文：FNV-1a 哈希，用于链接器全局符号表。 */
+/* English: FNV-1a hash for the linker's global-symbol table. */
+static uint32_t link_hash(const char *s, size_t len)
 {
-    return sym->name_len == len &&
-           (len == 0 || memcmp(sym->name, name, len) == 0);
+    uint32_t h = 2166136261u;
+    for (size_t i = 0; i < len; i++) {
+        h ^= (uint32_t)(unsigned char)s[i];
+        h *= 16777619u;
+    }
+    return h;
 }
 
-static int find_global_symbol(const li_object *const *objects, size_t count,
-                              const char *name, size_t len, size_t *obj_out,
-                              uint32_t *sym_out)
+/* 中文：在全局符号表中查找名字；未找到返回 NULL。 */
+/* English: Look up a name in the global-symbol table; returns NULL when absent. */
+static const link_global_sym *link_sym_find(const link_global_sym *tab,
+                                            size_t cap, const char *name,
+                                            size_t len)
 {
-    for (size_t i = 0; i < count; i++) {
-        const li_object *obj = objects[i];
-        for (size_t j = 0; j < obj->symbol_count; j++) {
-            const li_obj_symbol *sym = &obj->symbols[j];
-            if (sym->binding == LI_OBJ_BIND_GLOBAL &&
-                sym->section == LI_OBJ_SEC_TEXT &&
-                symbol_name_eq(sym, name, len)) {
-                if (obj_out != NULL) {
-                    *obj_out = i;
-                }
-                if (sym_out != NULL) {
-                    *sym_out = (uint32_t)j;
-                }
-                return 1;
-            }
-        }
+    if (tab == NULL || cap == 0) {
+        return NULL;
     }
-    return 0;
+    size_t mask = cap - 1;
+    size_t i = (size_t)link_hash(name, len) & mask;
+    for (;;) {
+        const link_global_sym *e = &tab[i];
+        if (!e->used) {
+            return NULL;
+        }
+        if (e->len == len &&
+            (len == 0 || memcmp(e->name, name, len) == 0)) {
+            return e;
+        }
+        i = (i + 1) & mask;
+    }
+}
+
+/* 中文：插入全局符号；同名符号已存在时返回 false（重复定义）。 */
+/* English: Insert a global symbol; returns false when the name already exists (duplicate definition). */
+static bool link_sym_insert(link_global_sym *tab, size_t cap,
+                            const char *name, size_t len, size_t obj,
+                            uint32_t sym)
+{
+    size_t mask = cap - 1;
+    size_t i = (size_t)link_hash(name, len) & mask;
+    for (;;) {
+        link_global_sym *e = &tab[i];
+        if (!e->used) {
+            e->used = 1;
+            e->name = name;
+            e->len = len;
+            e->obj = obj;
+            e->sym = sym;
+            return true;
+        }
+        if (e->len == len && (len == 0 || memcmp(e->name, name, len) == 0)) {
+            return false;
+        }
+        i = (i + 1) & mask;
+    }
 }
 
 static size_t align_up(size_t value, size_t align)
@@ -117,6 +157,37 @@ bool li_link_objects(const li_object *const *objects, size_t count,
         out->oom = true;
         return false;
     }
+    /* 中文：统计全局已定义符号并建立开放寻址哈希表，避免 O(S^2) 查重。 */
+    /* English: Count defined global symbols and build an open-addressing hash table to avoid O(S^2) duplicate checks. */
+    size_t global_total = 0;
+    for (size_t i = 0; i < count; i++) {
+        const li_object *obj = objects[i];
+        for (size_t j = 0; j < obj->symbol_count; j++) {
+            const li_obj_symbol *sym = &obj->symbols[j];
+            if (sym->binding == LI_OBJ_BIND_GLOBAL &&
+                sym->section == LI_OBJ_SEC_TEXT) {
+                global_total++;
+            }
+        }
+    }
+    link_global_sym *sym_tab = NULL;
+    size_t sym_tab_cap = 0;
+    if (global_total != 0) {
+        sym_tab_cap = 16;
+        while (sym_tab_cap < global_total * 2) {
+            if (sym_tab_cap > ((size_t)-1) / 2) {
+                free(places);
+                return false;
+            }
+            sym_tab_cap *= 2;
+        }
+        sym_tab = (link_global_sym *)calloc(sym_tab_cap, sizeof(*sym_tab));
+        if (sym_tab == NULL) {
+            out->oom = true;
+            free(places);
+            return false;
+        }
+    }
     size_t merged_size = 0;
     for (size_t i = 0; i < count; i++) {
         size_t pos = align_up(merged_size, LINK_SECTION_ALIGN);
@@ -154,63 +225,45 @@ bool li_link_objects(const li_object *const *objects, size_t count,
         for (size_t j = 0; j < obj->symbol_count; j++) {
             const li_obj_symbol *sym = &obj->symbols[j];
             if (sym->name_len != 0 && sym->name == NULL) {
-                free(linked);
-                free(places);
-                return false;
+                goto fail;
             }
             if (sym->binding != LI_OBJ_BIND_LOCAL &&
                 sym->binding != LI_OBJ_BIND_GLOBAL) {
-                free(linked);
-                free(places);
-                return false;
+                goto fail;
             }
             if (sym->section == LI_OBJ_SEC_TEXT) {
                 if (obj->text.len == 0 ||
                     (size_t)sym->offset >= obj->text.len) {
-                    free(linked);
-                    free(places);
-                    return false;
+                    goto fail;
                 }
             } else if (sym->section != LI_OBJ_SEC_UNDEFINED) {
-                free(linked);
-                free(places);
-                return false;
+                goto fail;
             }
             if (sym->binding != LI_OBJ_BIND_GLOBAL ||
                 sym->section != LI_OBJ_SEC_TEXT) {
                 continue;
             }
-            for (size_t k = 0; k < count; k++) {
-                const li_object *other = objects[k];
-                for (size_t m = 0; m < other->symbol_count; m++) {
-                    const li_obj_symbol *osym = &other->symbols[m];
-                    if (osym->binding != LI_OBJ_BIND_GLOBAL ||
-                        osym->section != LI_OBJ_SEC_TEXT) {
-                        continue;
-                    }
-                    if ((k > i || (k == i && m > j)) &&
-                        symbol_name_eq(sym, osym->name, osym->name_len)) {
-                        free(linked);
-                        free(places);
-                        return false;
-                    }
-                }
+            if (!link_sym_insert(sym_tab, sym_tab_cap, sym->name,
+                                 sym->name_len, i, (uint32_t)j)) {
+                free(linked);
+                free(places);
+                free(sym_tab);
+                return false;
             }
         }
     }
 
-    size_t entry_obj = 0;
-    uint32_t entry_sym = 0;
-    if (find_global_symbol(objects, count, entry_symbol,
-                           strlen(entry_symbol), &entry_obj,
-                           &entry_sym) == 0) {
+    const link_global_sym *entry = link_sym_find(
+        sym_tab, sym_tab_cap, entry_symbol, strlen(entry_symbol));
+    if (entry == NULL) {
         free(linked);
         free(places);
+        free(sym_tab);
         return false;
     }
     uint64_t entry_vaddr =
-        (uint64_t)LINK_BASE + LINK_CODE_OFFSET + places[entry_obj].pos +
-        objects[entry_obj]->symbols[entry_sym].offset;
+        (uint64_t)LINK_BASE + LINK_CODE_OFFSET + places[entry->obj].pos +
+        objects[entry->obj]->symbols[entry->sym].offset;
 
     /* 中文：解析每个对象的重定位；未定义符号必须解析到某个对象中的全局定义。 */
     /* English: Resolve each object's relocations; undefined symbols must resolve to a global definition in some object. */
@@ -221,38 +274,31 @@ bool li_link_objects(const li_object *const *objects, size_t count,
             if (rel->symbol >= obj->symbol_count ||
                 rel->offset > obj->text.len ||
                 obj->text.len - rel->offset < 4) {
-                free(linked);
-                free(places);
-                return false;
+                goto fail;
             }
             if ((arch == LI_OBJ_ARCH_X86_64 &&
                  rel->kind != LI_RELOC_X86_64_PC32) ||
                 (arch == LI_OBJ_ARCH_AARCH64 &&
                  rel->kind != LI_RELOC_AARCH64_CALL26)) {
-                free(linked);
-                free(places);
-                return false;
+                goto fail;
             }
             const li_obj_symbol *sym = &obj->symbols[rel->symbol];
             uint32_t target_offset = 0;
             if (sym->section == LI_OBJ_SEC_TEXT) {
                 target_offset = (uint32_t)places[i].pos + sym->offset;
             } else if (sym->binding == LI_OBJ_BIND_GLOBAL) {
-                size_t def_obj = 0;
-                uint32_t def_sym = 0;
-                if (find_global_symbol(objects, count, sym->name,
-                                       sym->name_len, &def_obj,
-                                       &def_sym) == 0) {
+                const link_global_sym *def = link_sym_find(
+                    sym_tab, sym_tab_cap, sym->name, sym->name_len);
+                if (def == NULL) {
                     free(linked);
                     free(places);
+                    free(sym_tab);
                     return false;
                 }
-                target_offset = (uint32_t)places[def_obj].pos +
-                                objects[def_obj]->symbols[def_sym].offset;
+                target_offset = (uint32_t)places[def->obj].pos +
+                                objects[def->obj]->symbols[def->sym].offset;
             } else {
-                free(linked);
-                free(places);
-                return false;
+                goto fail;
             }
             size_t field_off = places[i].pos + rel->offset;
             uint64_t p_vaddr = (uint64_t)LINK_BASE + LINK_CODE_OFFSET +
@@ -263,9 +309,7 @@ bool li_link_objects(const li_object *const *objects, size_t count,
                 int64_t value = (int64_t)s_vaddr + rel->addend -
                                 (int64_t)p_vaddr;
                 if (value < INT32_MIN || value > INT32_MAX) {
-                    free(linked);
-                    free(places);
-                    return false;
+                    goto fail;
                 }
                 put_u32(linked + field_off, (uint32_t)(int32_t)value);
             } else {
@@ -273,9 +317,7 @@ bool li_link_objects(const li_object *const *objects, size_t count,
                                 (int64_t)p_vaddr;
                 if ((delta & 3) != 0 ||
                     delta < -(1LL << 27) || delta > (1LL << 27) - 4) {
-                    free(linked);
-                    free(places);
-                    return false;
+                    goto fail;
                 }
                 uint32_t insn = get_u32(linked + field_off);
                 uint32_t imm26 = (uint32_t)((delta >> 2) & 0x03FFFFFF);
@@ -289,9 +331,7 @@ bool li_link_objects(const li_object *const *objects, size_t count,
     uint8_t *image = (uint8_t *)calloc(total == 0 ? 1 : total, 1);
     if (image == NULL) {
         out->oom = true;
-        free(linked);
-        free(places);
-        return false;
+        goto fail;
     }
     memcpy(image + LINK_CODE_OFFSET, linked, merged_size);
     free(linked);
@@ -330,5 +370,12 @@ bool li_link_objects(const li_object *const *objects, size_t count,
     put_u64(ph + 48, 0x1000);
     out->data = image;
     out->size = total;
+    free(sym_tab);
     return true;
+
+fail:
+    free(sym_tab);
+    free(linked);
+    free(places);
+    return false;
 }

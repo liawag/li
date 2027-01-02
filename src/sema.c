@@ -31,6 +31,10 @@ typedef struct {
     int loop_depth;
     int unsafe_depth; /* 中文：>0 表示处于 unsafe { } 块或 unsafe fn 内。 / English: >0 inside an unsafe { } block or unsafe fn. */
     li_fn *fn;
+    /* 中文：函数名哈希表（开放寻址；槽位存 fn_index + 1，0 表示空），消除按函数数量线性扫描的二次复杂度。 */
+    /* English: function-name hash table (open addressing; slot holds fn_index + 1, 0 means empty) to remove quadratic linear scans over functions. */
+    int *fn_slots;
+    size_t fn_slot_cap;
     /* 中文：调用点类型参数推断表：键为类型参数（名字），值为具体类型。 / English: call-site type parameter inference table: keys are type parameters (names), values are concrete types. */
 } sema;
 
@@ -63,6 +67,85 @@ static void sema_error(sema *s, uint32_t line, uint32_t col, const char *code,
 static bool name_eq(const char *a, size_t alen, const char *b, size_t blen)
 {
     return alen == blen && memcmp(a, b, alen) == 0;
+}
+
+/* 中文：FNV-1a 32 位哈希，用于函数名哈希表。 */
+/* English: FNV-1a 32-bit hash for the function-name hash table. */
+static uint32_t hash_name(const char *s, size_t len)
+{
+    uint32_t h = 2166136261u;
+    for (size_t i = 0; i < len; i++) {
+        h ^= (uint32_t)(unsigned char)s[i];
+        h *= 16777619u;
+    }
+    return h;
+}
+
+/* 中文：按名字查找函数下标（未找到返回 -1）；表未建立时返回 -1。 */
+/* English: Look up a function index by name (returns -1 when absent); returns -1 if the table is not built. */
+static int fn_lookup(const sema *s, const char *name, size_t len)
+{
+    if (s->fn_slot_cap == 0 || s->fn_slots == NULL) {
+        return -1;
+    }
+    size_t mask = s->fn_slot_cap - 1;
+    size_t i = (size_t)hash_name(name, len) & mask;
+    for (;;) {
+        int v = s->fn_slots[i];
+        if (v == 0) {
+            return -1;
+        }
+        const li_fn *f = &s->program->fns[v - 1];
+        if (name_eq(f->name, f->len, name, len)) {
+            return v - 1;
+        }
+        i = (i + 1) & mask;
+    }
+}
+
+/* 中文：把函数下标写入哈希表；若同名函数已存在则返回 false（重复定义）。 */
+/* English: Insert a function index into the hash table; returns false when a same-named function already exists (duplicate definition). */
+static bool fn_insert(sema *s, size_t index)
+{
+    const li_fn *f = &s->program->fns[index];
+    size_t mask = s->fn_slot_cap - 1;
+    size_t i = (size_t)hash_name(f->name, f->len) & mask;
+    for (;;) {
+        int v = s->fn_slots[i];
+        if (v == 0) {
+            s->fn_slots[i] = (int)index + 1;
+            return true;
+        }
+        const li_fn *g = &s->program->fns[v - 1];
+        if (name_eq(g->name, g->len, f->name, f->len)) {
+            return false;
+        }
+        i = (i + 1) & mask;
+    }
+}
+
+/* 中文：为 fn_count 个函数分配 2 的幂容量哈希表；分配失败返回 false。 */
+/* English: Allocate a power-of-two hash table for fn_count functions; returns false on allocation failure. */
+static bool fn_table_init(sema *s, size_t fn_count)
+{
+    if (fn_count == 0) {
+        s->fn_slots = NULL;
+        s->fn_slot_cap = 0;
+        return true;
+    }
+    size_t cap = 16;
+    while (cap < fn_count * 2) {
+        if (cap > ((size_t)-1) / 2) {
+            return false;
+        }
+        cap *= 2;
+    }
+    s->fn_slots = (int *)calloc(cap, sizeof(int));
+    if (s->fn_slots == NULL) {
+        return false;
+    }
+    s->fn_slot_cap = cap;
+    return true;
 }
 
 static int find_local(sema *s, const char *name, size_t len)
@@ -581,14 +664,7 @@ static const li_type *check_expr_inner(sema *s, li_expr *e,
         return li_ty_error();
     }
     case LI_EXPR_CALL: {
-        int fn_index = -1;
-        for (size_t i = 0; i < s->program->fn_count; i++) {
-            li_fn *f = &s->program->fns[i];
-            if (name_eq(f->name, f->len, e->u.call.name, e->u.call.len)) {
-                fn_index = (int)i;
-                break;
-            }
-        }
+        int fn_index = fn_lookup(s, e->u.call.name, e->u.call.len);
         if (fn_index < 0) {
             sema_error(s, e->line, e->col, "LI-NAME-0001",
                        "undeclared function '%.*s'",
@@ -1130,17 +1206,20 @@ bool li_sema(li_program *program, li_sema_result *out)
     s.program = program;
     s.out = out;
 
+    /* 中文：建立函数名哈希表后再做重名检查与调用解析，避免 O(n^2) 扫描。 */
+    /* English: Build the function-name hash table before duplicate checks and call resolution to avoid O(n^2) scans. */
+    if (!fn_table_init(&s, program->fn_count)) {
+        out->oom = true;
+        return false;
+    }
+
     for (size_t i = 0; i < program->fn_count; i++) {
         li_fn *f = &program->fns[i];
         f->fn_index = (int)i;
-        for (size_t j = 0; j < i; j++) {
-            li_fn *g = &program->fns[j];
-            if (name_eq(f->name, f->len, g->name, g->len)) {
-                sema_error(&s, f->line, f->col, "LI-NAME-0004",
-                           "duplicate function '%.*s'",
-                           (int)f->len, f->name);
-                break;
-            }
+        if (!fn_insert(&s, i)) {
+            sema_error(&s, f->line, f->col, "LI-NAME-0004",
+                       "duplicate function '%.*s'",
+                       (int)f->len, f->name);
         }
         if (f->entry_kind[0] != '\0') {
             if (strcmp(f->entry_kind, "main") != 0) {
@@ -1204,6 +1283,7 @@ bool li_sema(li_program *program, li_sema_result *out)
         }
         f->local_count = s.slot_high;
     }
+    free(s.fn_slots);
     return !out->oom;
 }
 
