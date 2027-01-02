@@ -8,7 +8,7 @@ Documentation: [docs/README.md](docs/README.md) · Website source: [website/](we
 
 ## Status
 
-Current release: **1.0.2**.
+Current release: **1.0.3**.
 
 > **Implementation boundary.** The compiler implements a subset of the language specification. The current front end supports `i32`/`bool`/`()`, functions, `let`/`if`/`while`/`return`, modules, and FFI declarations; structs, floating-point execution, full arrays/strings, and generics are specified but not implemented. See the [implementation boundary](docs/architecture/README.md#6-current-implementation-boundary) for the exact scope.
 

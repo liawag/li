@@ -4,6 +4,16 @@ All notable changes to li are documented in this file. Versions follow semantic 
 
 ## [Unreleased]
 
+## [1.0.3] - 2027-01-02
+
+### Added
+
+- Device migration handover document `HANDOVER.md` covering environment setup, SSH signing configuration, common build and gate commands, release steps, and known limitations.
+
+### Removed
+
+- Removed the `.githooks/pre-push` local signature verification hook; commit and tag signing requirements remain and are verified manually before pushing.
+
 ## [1.0.2] - 2027-01-02
 
 ### Added
