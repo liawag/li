@@ -8,6 +8,7 @@ This tree contains the specification, architecture notes, development guide, ben
 
 | Directory | Content | Entry point |
 |---|---|---|
+| `guide/` | Practical syntax guide for the currently implemented language subset | [guide/README.md](guide/README.md) |
 | `specification/` | Normative language, library, linker, diagnostics, permissions, manifest, target, domain, and bilingual specifications | [specification/README.md](specification/README.md) |
 | `architecture/` | Compiler pipeline, module boundaries, data flow, ABI and memory model references, implementation boundaries | [architecture/README.md](architecture/README.md) |
 | `development/` | Build, test, debug, release, versioning, CI, and release gates | [development/README.md](development/README.md) |

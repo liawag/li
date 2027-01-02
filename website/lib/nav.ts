@@ -34,7 +34,7 @@ export const SITE = {
   codeberg: "https://codeberg.org/liawag/li",
   releases: "https://github.com/liawag/li/releases",
   issues: "https://github.com/liawag/li/issues",
-  version: "1.4.0",
+  version: "1.4.1",
   installCommand:
     "curl -fsSL https://raw.githubusercontent.com/liawag/li/main/install.sh | sh",
 };
@@ -54,6 +54,12 @@ export const PAGES: PageDef[] = [
     group: "guide",
     label: { en: "Overview", zh: "文档总览" },
     files: { en: "docs/README.md", zh: "docs/README.zh-CN.md" },
+  },
+  {
+    slug: "guide",
+    group: "guide",
+    label: { en: "Language guide", zh: "语言指南" },
+    files: { en: "docs/guide/README.md", zh: "docs/guide/README.zh-CN.md" },
   },
   {
     slug: "architecture",

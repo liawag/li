@@ -4,6 +4,12 @@ All notable changes to li are documented in this file. Versions follow semantic 
 
 ## [Unreleased]
 
+## [1.4.1] - 2027-01-02
+
+### Added
+
+- Bilingual practical language guide (`docs/guide/README.md`, `docs/guide/README.zh-CN.md`) covering build/run commands, source items and keywords, types and literals, variables and control flow, functions, structs, fixed-size arrays, FFI declarations, diagnostics, and current limits. The guide is indexed in `docs/README.md` and published on the documentation website.
+
 ## [1.4.0] - 2027-01-02
 
 ### Added

@@ -8,6 +8,7 @@
 
 | 目录 | 内容 | 入口 |
 |---|---|---|
+| `guide/` | 当前已实现语言子集的实用语法指南 | [guide/README.zh-CN.md](guide/README.zh-CN.md) |
 | `specification/` | 语言、标准库、链接器、诊断、权限、清单、目标、领域与双语的规范性规范 | [specification/README.zh-CN.md](specification/README.zh-CN.md) |
 | `architecture/` | 编译管线、模块边界、数据流、ABI 与内存模型引用、实现边界 | [architecture/README.zh-CN.md](architecture/README.zh-CN.md) |
 | `development/` | 构建、测试、调试、发布、版本、CI 与发布门禁 | [development/README.zh-CN.md](development/README.zh-CN.md) |

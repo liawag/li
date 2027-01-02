@@ -29,7 +29,7 @@
 #include <stdlib.h>
 #include <string.h>
 #ifndef LI_VERSION
-#define LI_VERSION "1.4.0"
+#define LI_VERSION "1.4.1"
 #endif
 /* 中文：编译器实现修订号；任何影响生成代码或缓存格式的实现变更都必须递增，
  * 使既有 .liinc 缓存整体失效，避免命中旧实现产物（M6 教训：addend 修正后旧缓存仍命中）。
