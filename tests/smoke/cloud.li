@@ -1,0 +1,45 @@
+// 中文：云领域 L0 冒烟：固定事件流 1123231 的幂等投递状态机，期望唯一应用 3 次、重复 4 次并返回 42。
+// English: cloud domain L0 smoke: idempotent delivery state machine on fixed event stream 1123231; expects 3 unique applies, 4 duplicates, returns 42.
+@entry(main)
+pub fn main() -> i32 {
+    return deliver(1123231);
+}
+
+priv fn pow2(n: i32) -> i32 {
+    let mut r: i32 = 1;
+    let mut i: i32 = 0;
+    while i < n {
+        r = r * 2;
+        i = i + 1;
+    }
+    return r;
+}
+
+priv fn has_seen(seen: i32, id: i32) -> i32 {
+    let bit: i32 = pow2(id - 1);
+    return (seen / bit) % 2;
+}
+
+priv fn mark_seen(seen: i32, id: i32) -> i32 {
+    if has_seen(seen, id) == 1 { return seen; }
+    return seen + pow2(id - 1);
+}
+
+priv fn deliver(events: i32) -> i32 {
+    let mut n: i32 = events;
+    let mut seen: i32 = 0;
+    let mut applied: i32 = 0;
+    let mut duplicates: i32 = 0;
+    while n > 0 {
+        let id: i32 = n % 10;
+        n = n / 10;
+        if has_seen(seen, id) == 1 {
+            duplicates = duplicates + 1;
+        } else {
+            seen = mark_seen(seen, id);
+            applied = applied + 1;
+        }
+    }
+    if applied == 3 && duplicates == 4 { return 42; }
+    return 1;
+}

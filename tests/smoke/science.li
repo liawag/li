@@ -1,0 +1,29 @@
+// 中文：科学领域 L0 冒烟：固定量纲关系 force*length=energy 与动能 (2,3)->9、36 km->36000 m 的精确校验，期望返回 42。
+// English: science domain L0 smoke: fixed dimensional relation force*length=energy, kinetic energy (2,3)->9, and 36 km->36000 m exact checks; expects 42.
+@entry(main)
+pub fn main() -> i32 {
+    if energy_consistent() == 1 && kinetic(2, 3) == 9 &&
+       km_to_m(36) == 36000 {
+        return 42;
+    }
+    return 1;
+}
+
+priv fn energy_consistent() -> i32 {
+    let fl: i32 = 1;
+    let ft: i32 = -2;
+    let fm: i32 = 1;
+    let el: i32 = fl + 1;
+    let et: i32 = ft;
+    let em: i32 = fm;
+    if el == 2 && et == -2 && em == 1 { return 1; }
+    return 0;
+}
+
+priv fn kinetic(m: i32, v: i32) -> i32 {
+    return (m * v * v) / 2;
+}
+
+priv fn km_to_m(km: i32) -> i32 {
+    return km * 1000;
+}

@@ -1,0 +1,17 @@
+// 中文：Web 领域 L0 冒烟：固定方法与路径编号的路由匹配，非法路由返回 404，期望返回 42。
+// English: web domain L0 smoke: route matching on fixed method/path ids with 404 fallback; expects 42.
+@entry(main)
+pub fn main() -> i32 {
+    if route(0, 0) == 1 && route(0, 1) == 2 &&
+       route(1, 1) == 3 && route(2, 0) == 404 {
+        return 42;
+    }
+    return 1;
+}
+
+priv fn route(method: i32, path: i32) -> i32 {
+    if method == 0 && path == 0 { return 1; }
+    if method == 0 && path == 1 { return 2; }
+    if method == 1 && path == 1 { return 3; }
+    return 404;
+}

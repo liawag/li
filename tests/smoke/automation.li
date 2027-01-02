@@ -1,0 +1,25 @@
+// 中文：自动化领域 L0 冒烟：固定四步工作流在失败步骤 2/3 与重试开关下的退出码矩阵，期望返回 42。
+// English: automation domain L0 smoke: fixed four-step workflow exit-code matrix for failure at steps 2/3 with retry flags; expects 42.
+@entry(main)
+pub fn main() -> i32 {
+    if pipeline(2, 1) == 0 && pipeline(3, 0) == 3 && pipeline(0, 0) == 0 {
+        return 42;
+    }
+    return 1;
+}
+
+priv fn pipeline(fail_at: i32, retryable: i32) -> i32 {
+    let mut step: i32 = 1;
+    let mut can_retry: i32 = retryable;
+    while step <= 4 {
+        if step == fail_at {
+            if can_retry == 1 {
+                can_retry = 0;
+            } else {
+                return step;
+            }
+        }
+        step = step + 1;
+    }
+    return 0;
+}

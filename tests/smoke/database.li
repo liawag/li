@@ -1,0 +1,22 @@
+// 中文：数据库领域 L0 冒烟：对固定年龄行 17253016（17,25,30,16）执行过滤与聚合，期望成年数 2、总和 55 并返回 42。
+// English: database domain L0 smoke: filter and aggregate fixed age rows 17253016 (17,25,30,16); expected count 2, sum 55, returns 42.
+@entry(main)
+pub fn main() -> i32 {
+    return scan_adults(17253016);
+}
+
+priv fn scan_adults(packed: i32) -> i32 {
+    let mut n: i32 = packed;
+    let mut count: i32 = 0;
+    let mut sum: i32 = 0;
+    while n > 0 {
+        let age: i32 = n % 100;
+        n = n / 100;
+        if age >= 18 {
+            count = count + 1;
+            sum = sum + age;
+        }
+    }
+    if count == 2 && sum == 55 { return 42; }
+    return 1;
+}

@@ -1,7 +1,7 @@
 # 中文：li 编译器 CMake 构建（Clang 为主机编译器，目标语言 C11）。
 # English: li compiler CMake build (Clang as host compiler, target language C11).
 cmake_minimum_required(VERSION 3.20)
-project(li VERSION 0.2.0 LANGUAGES C)
+project(li VERSION 0.4.0 LANGUAGES C)
 
 set(CMAKE_C_STANDARD 11)
 set(CMAKE_C_STANDARD_REQUIRED ON)
@@ -27,6 +27,13 @@ target_include_directories(li_core PUBLIC ${CMAKE_CURRENT_SOURCE_DIR}/include)
 
 add_executable(li src/main.c)
 target_link_libraries(li PRIVATE li_core)
+
+# 中文：开发期 IR 解释器只用于内部语义冒烟与测试，不链接进交付的 li 二进制，也不安装。
+# English: The development-time IR interpreter is used only for internal semantic smoke tests; it is not linked into the delivered li binary and is not installed.
+add_library(li_interp_lib STATIC src/ir_interp.c)
+target_link_libraries(li_interp_lib PUBLIC li_core)
+add_executable(li_interp src/interp_main.c)
+target_link_libraries(li_interp PRIVATE li_interp_lib)
 # 中文：原生 Linux 构建同样全动态链接，RUNPATH 指向包内 lib/（$ORIGIN/../lib），打包时放入 libc.so.6。
 # English: Native Linux builds are also fully dynamic, with RUNPATH pointing at the bundled lib/ ($ORIGIN/../lib), into which packaging puts libc.so.6.
 if(UNIX AND NOT APPLE)
@@ -48,12 +55,26 @@ add_executable(test_frontend tests/test_frontend.c)
 target_link_libraries(test_frontend PRIVATE li_core)
 add_test(NAME test_frontend COMMAND test_frontend)
 
+add_executable(test_interp tests/test_interp.c)
+target_link_libraries(test_interp PRIVATE li_interp_lib)
+add_test(NAME test_interp COMMAND test_interp)
+
 if(UNIX)
     add_test(NAME e2e
         COMMAND sh ${CMAKE_CURRENT_SOURCE_DIR}/tests/run_tests.sh
     )
     set_tests_properties(e2e PROPERTIES ENVIRONMENT
         "LI_BIN=$<TARGET_FILE:li>;BUILD_DIR=${CMAKE_CURRENT_BINARY_DIR}")
+    add_test(NAME smoke
+        COMMAND sh ${CMAKE_CURRENT_SOURCE_DIR}/tests/run_smoke.sh
+    )
+    set_tests_properties(smoke PROPERTIES ENVIRONMENT
+        "LI_INTERP=$<TARGET_FILE:li_interp>;BUILD_DIR=${CMAKE_CURRENT_BINARY_DIR}")
+    add_test(NAME diagnostics
+        COMMAND sh ${CMAKE_CURRENT_SOURCE_DIR}/tests/run_diagnostics.sh
+    )
+    set_tests_properties(diagnostics PROPERTIES ENVIRONMENT
+        "LI_INTERP=$<TARGET_FILE:li_interp>;BUILD_DIR=${CMAKE_CURRENT_BINARY_DIR}")
 endif()
 
 install(TARGETS li RUNTIME DESTINATION bin)

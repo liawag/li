@@ -1,0 +1,25 @@
+// 中文：工具链领域 L0 冒烟：固定记号流 308152（解码为 1,2,+,3,*,4，按 1-9 数字、10 加、11 乘分类），期望 4 数字 2 运算符且校验和 31，返回 42。
+// English: tooling domain L0 smoke: fixed token stream 308152 (decodes to 1,2,+,3,*,4; digits 1-9, 10 plus, 11 star), expects 4 digits, 2 operators, checksum 31, returns 42.
+@entry(main)
+pub fn main() -> i32 {
+    return lex_smoke(308152);
+}
+
+priv fn lex_smoke(packed: i32) -> i32 {
+    let mut n: i32 = packed;
+    let mut digits: i32 = 0;
+    let mut ops: i32 = 0;
+    let mut sum: i32 = 0;
+    while n > 0 {
+        let tok: i32 = n % 12;
+        n = n / 12;
+        sum = sum + tok;
+        if tok >= 1 && tok <= 9 {
+            digits = digits + 1;
+        } else if tok == 10 || tok == 11 {
+            ops = ops + 1;
+        }
+    }
+    if digits == 4 && ops == 2 && sum == 31 { return 42; }
+    return 1;
+}

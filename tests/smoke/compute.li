@@ -1,0 +1,31 @@
+// 中文：计算领域 L0 冒烟：固定整数参考向量 gcd(1071,462)=21 与 isqrt(144)=isqrt(145)=12，精确整数校验后返回 42。
+// English: compute domain L0 smoke: fixed integer reference vectors gcd(1071,462)=21 and isqrt(144)=isqrt(145)=12, exact check returns 42.
+@entry(main)
+pub fn main() -> i32 {
+    if gcd(1071, 462) == 21 && gcd(48, 18) == 6 &&
+       isqrt(144) == 12 && isqrt(145) == 12 {
+        return 42;
+    }
+    return 1;
+}
+
+priv fn gcd(a0: i32, b0: i32) -> i32 {
+    let mut a: i32 = a0;
+    let mut b: i32 = b0;
+    while b != 0 {
+        let t: i32 = a % b;
+        a = b;
+        b = t;
+    }
+    return a;
+}
+
+priv fn isqrt(n: i32) -> i32 {
+    let mut x: i32 = n;
+    let mut y: i32 = (x + 1) / 2;
+    while y < x {
+        x = y;
+        y = (x + n / x) / 2;
+    }
+    return x;
+}

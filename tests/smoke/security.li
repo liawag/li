@@ -1,0 +1,32 @@
+// 中文：安全领域 L0 冒烟：固定模幂 2^10 mod 1000=24、3^5 mod 17=5 与常量时间风格比较接口，期望返回 42。
+// English: security domain L0 smoke: fixed modular exponentiation 2^10 mod 1000=24 and 3^5 mod 17=5 plus constant-time-style compare; expects 42.
+@entry(main)
+pub fn main() -> i32 {
+    let a: i32 = modpow(2, 10, 1000);
+    let b: i32 = modpow(3, 5, 17);
+    if a == 24 && b == 5 && ct_eq(a, b) == 0 && ct_eq(a, 24) == 1 {
+        return 42;
+    }
+    return 1;
+}
+
+priv fn modpow(base: i32, exp: i32, m: i32) -> i32 {
+    let mut result: i32 = 1;
+    let mut b: i32 = base % m;
+    let mut e: i32 = exp;
+    while e > 0 {
+        if e % 2 == 1 {
+            result = (result * b) % m;
+        }
+        b = (b * b) % m;
+        e = e / 2;
+    }
+    return result;
+}
+
+priv fn ct_eq(a: i32, b: i32) -> i32 {
+    let d: i32 = a - b;
+    let diff: i32 = d * d;
+    if diff == 0 { return 1; }
+    return 0;
+}

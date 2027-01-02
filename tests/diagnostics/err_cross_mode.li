@@ -1,0 +1,12 @@
+// 中文：类型负向用例：Gc 到 Rc 的跨内存模式隐式转换，期望 LI-TYPE-0072。
+// English: Type negative case: implicit Gc to Rc cross-memory-mode conversion, expects LI-TYPE-0072.
+@entry(main)
+pub fn main() -> i32 {
+    let g: Gc<i32> = make();
+    let r: Rc<i32> = g;
+    return 0;
+}
+
+priv fn make() -> Gc<i32> {
+    return 0;
+}

@@ -1,0 +1,7 @@
+// 中文：类型负向用例：字面量超出 i32 范围，期望 LI-TYPE-0010。
+// English: Type negative case: literal out of i32 range, expects LI-TYPE-0010.
+@entry(main)
+pub fn main() -> i32 {
+    let x: i32 = 2147483648;
+    return x;
+}

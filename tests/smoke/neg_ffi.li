@@ -1,0 +1,7 @@
+// 中文：跨语言边界领域 unsafe 契约负向用例：unsafe 块外解引用裸指针必须报 LI-UNSAFE-0001。
+// English: FFI domain unsafe-contract negative case: raw pointer dereference outside unsafe must report LI-UNSAFE-0001.
+@entry(main)
+pub fn main() -> i32 {
+    let p: *mut i32 = 0;
+    return *p;
+}

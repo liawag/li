@@ -1,0 +1,37 @@
+// 中文：数据领域 L0 冒烟：固定 CSV 风格数字流 1207035（字段 12,7,35）与畸形输入 1207，期望返回 42。
+// English: data domain L0 smoke: fixed CSV-like digit stream 1207035 (fields 12,7,35) and malformed 1207; expects 42.
+@entry(main)
+pub fn main() -> i32 {
+    let good: i32 = csv_scan(1207035);
+    let bad: i32 = csv_scan(1207);
+    if good == 42 && bad == 1 {
+        return 42;
+    }
+    return 1;
+}
+
+priv fn csv_scan(packed: i32) -> i32 {
+    let mut n: i32 = packed;
+    let mut cur: i32 = 0;
+    let mut place: i32 = 1;
+    let mut count: i32 = 0;
+    let mut sum: i32 = 0;
+    while n > 0 {
+        let d: i32 = n % 10;
+        n = n / 10;
+        if d == 0 {
+            count = count + 1;
+            sum = sum + cur;
+            cur = 0;
+            place = 1;
+        } else {
+            cur = cur + d * place;
+            place = place * 10;
+        }
+    }
+    count = count + 1;
+    sum = sum + cur;
+    if count == 3 && sum == 54 { return 42; }
+    if count != 3 { return 1; }
+    return 2;
+}

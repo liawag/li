@@ -1,0 +1,18 @@
+// 中文：文本领域 L0 冒烟：固定 Unicode 标量 65/1114111/1114112/55296/57343/57344 的合法性校验，期望返回 42。
+// English: text domain L0 smoke: validity checks on fixed Unicode scalars 65/1114111/1114112/55296/57343/57344; expects 42.
+@entry(main)
+pub fn main() -> i32 {
+    if valid_scalar(65) == 1 && valid_scalar(1114111) == 1 &&
+       valid_scalar(1114112) == 0 && valid_scalar(55296) == 0 &&
+       valid_scalar(57343) == 0 && valid_scalar(57344) == 1 {
+        return 42;
+    }
+    return 1;
+}
+
+priv fn valid_scalar(cp: i32) -> i32 {
+    if cp < 0 { return 0; }
+    if cp > 1114111 { return 0; }
+    if cp >= 55296 && cp <= 57343 { return 0; }
+    return 1;
+}

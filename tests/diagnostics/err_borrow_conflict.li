@@ -1,0 +1,8 @@
+// 中文：所有权负向用例：同一语句内共享借用与可变借用冲突，期望 LI-BORROW-0010。
+// English: Ownership negative case: conflicting shared and mutable borrows in one statement, expects LI-BORROW-0010.
+@entry(main)
+pub fn main() -> i32 {
+    let mut x: i32 = 1;
+    let pair: (&i32, &mut i32) = (&x, &mut x);
+    return 0;
+}

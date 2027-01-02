@@ -4,8 +4,8 @@
 
 **li**（中文名“李”，日常几乎不使用）是一门面向系统、远程、CLI、服务器、Web、嵌入式、实时、科学计算、AI、脚本、DSL、自动化等全部计算领域的通用语言。编译器、后端、目标文件格式、链接器、启动代码与最小运行时全部自研，直接生成原生二进制；官方库源码以 li 编写。
 
-> 当前状态：**M0（规范冻结，0.1.0，标签 `v0.1.0`）已完成**；**M1（基础编译前端，0.2.0，标签 `v0.2.0`）已完成**；下一步为 **M2（类型系统与所有权，0.3.0）**。尚无完整可用编译器。
-> Current status: **M0 (specification freeze, 0.1.0, tag `v0.1.0`) complete**; **M1 (basic compiler frontend, 0.2.0, tag `v0.2.0`) complete**; **M2 (type system and ownership, 0.3.0) next**. Not yet a complete usable compiler.
+> 当前状态：**M0（规范冻结，0.1.0）**、**M1（基础编译前端，0.2.0）**、**M2（类型系统与所有权，0.3.0）**、**M3（自研 IR 与全领域语义冒烟，0.4.0）**已完成；下一步为 **M4（首个原生后端 x86_64，0.5.0）**。尚无完整可用编译器。
+> Current status: **M0 (specification freeze, 0.1.0)**, **M1 (basic compiler frontend, 0.2.0)**, **M2 (type system and ownership, 0.3.0)**, and **M3 (self-built IR and all-domain semantic smoke tests, 0.4.0)** are complete; **M4 (first native backend x86_64, 0.5.0)** is next. Not yet a complete usable compiler.
 
 ## 核心特征
 
@@ -66,7 +66,7 @@ tests/       测试；benchmarks/ 基准；scripts/ 仓库脚本
 ./scripts/build.sh
 ```
 
-该脚本以 Clang 配置并构建 `li` 与单元测试可执行文件，然后运行 CTest；也可直接用 `./tests/run_tests.sh` 运行端到端测试。M1 仅支持 `i32`/`bool`/`()` 前端子集，并生成 AArch64 Linux 静态 ELF 可执行文件；本仓库尚不是完整可用编译器。
+该脚本以 Clang 配置并构建 `li` 与测试可执行文件，然后运行 CTest；也可直接用 `./tests/run_tests.sh`、`./tests/run_smoke.sh` 与 `./tests/run_diagnostics.sh` 分别运行端到端、全领域 L0 语义冒烟与负向诊断测试。M3 交付开发期 IR 解释器 `li_interp`（仅内部冒烟与测试工具，不安装、不进入交付的 `li` 二进制，不是任何目标的执行方式）；`li build` 仍只生成 AArch64 Linux 静态 ELF 可执行文件；本仓库尚不是完整可用编译器。
 
 ### 一键安装（仅用户家目录）
 

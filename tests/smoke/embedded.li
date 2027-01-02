@@ -1,0 +1,37 @@
+// 中文：嵌入式领域 L0 冒烟：固定寄存器 5 的位读写（置位 3、清位 0，期望终值 12）与位查询，期望返回 42。
+// English: embedded domain L0 smoke: fixed register 5 bit read-modify-write (set bit 3, clear bit 0, final value 12) and queries; expects 42.
+@entry(main)
+pub fn main() -> i32 {
+    let mut reg: i32 = 5;
+    reg = set_bit(reg, 3);
+    if get_bit(reg, 3) != 1 { return 1; }
+    reg = clear_bit(reg, 0);
+    if get_bit(reg, 0) != 0 { return 2; }
+    if get_bit(reg, 2) != 1 { return 3; }
+    if reg == 12 { return 42; }
+    return 4;
+}
+
+priv fn pow2(n: i32) -> i32 {
+    let mut r: i32 = 1;
+    let mut i: i32 = 0;
+    while i < n {
+        r = r * 2;
+        i = i + 1;
+    }
+    return r;
+}
+
+priv fn get_bit(reg: i32, bit: i32) -> i32 {
+    return (reg / pow2(bit)) % 2;
+}
+
+priv fn set_bit(reg: i32, bit: i32) -> i32 {
+    if get_bit(reg, bit) == 0 { return reg + pow2(bit); }
+    return reg;
+}
+
+priv fn clear_bit(reg: i32, bit: i32) -> i32 {
+    if get_bit(reg, bit) == 1 { return reg - pow2(bit); }
+    return reg;
+}

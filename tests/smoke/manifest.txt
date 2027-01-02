@@ -1,0 +1,22 @@
+# 中文：20 个总分类 L0 语义冒烟清单：域、期望退出值（入口返回值）、用例文件。
+# English: L0 semantic smoke manifest for the 20 top-level domains: domain, expected exit value (entry return value), case file.
+system 42 system.li
+concurrency 42 concurrency.li
+network 42 network.li
+web 42 web.li
+data 42 data.li
+database 42 database.li
+compute 42 compute.li
+ai 42 ai.li
+embedded 42 embedded.li
+gui 42 gui.li
+media 42 media.li
+security 42 security.li
+text 42 text.li
+automation 42 automation.li
+tooling 42 tooling.li
+testing 42 testing.li
+cloud 42 cloud.li
+game 42 game.li
+science 42 science.li
+ffi 42 ffi.li

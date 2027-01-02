@@ -1,0 +1,30 @@
+// 中文：游戏领域 L0 冒烟：固定 ECS 实体 (0,+2) 与 (5,-2) 4 帧确定性移动、边界钳制与碰撞计数，期望返回 42。
+// English: game domain L0 smoke: deterministic ECS movement of fixed entities (0,+2) and (5,-2) over 4 frames with clamping and collision count; expects 42.
+@entry(main)
+pub fn main() -> i32 {
+    let mut ax: i32 = 0;
+    let mut bx: i32 = 5;
+    let mut collisions: i32 = 0;
+    let mut tick: i32 = 0;
+    while tick < 4 {
+        ax = clamp(ax + 2, 0, 10);
+        bx = clamp(bx - 2, 0, 10);
+        if abs(ax - bx) <= 1 { collisions = collisions + 1; }
+        tick = tick + 1;
+    }
+    if ax == 8 && bx == 0 && collisions == 1 {
+        return 42;
+    }
+    return 1;
+}
+
+priv fn clamp(v: i32, lo: i32, hi: i32) -> i32 {
+    if v < lo { return lo; }
+    if v > hi { return hi; }
+    return v;
+}
+
+priv fn abs(v: i32) -> i32 {
+    if v < 0 { return -v; }
+    return v;
+}

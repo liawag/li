@@ -1,0 +1,41 @@
+// 中文：并发领域 L0 冒烟：固定工作量 3/2/4 的确定性轮流调度与完成计数，期望返回 42。
+// English: concurrency domain L0 smoke: deterministic round-robin scheduling of fixed workloads 3/2/4 and completion count, expects 42.
+@entry(main)
+pub fn main() -> i32 {
+    let ticks: i32 = schedule(3, 2, 4);
+    let done: i32 = finish_order();
+    if ticks == 12 && done == 3 {
+        return 42;
+    }
+    return 1;
+}
+
+priv fn schedule(a0: i32, b0: i32, c0: i32) -> i32 {
+    let mut a: i32 = a0;
+    let mut b: i32 = b0;
+    let mut c: i32 = c0;
+    let mut ticks: i32 = 0;
+    while a > 0 || b > 0 || c > 0 {
+        if a > 0 { a = a - 1; }
+        ticks = ticks + 1;
+        if b > 0 { b = b - 1; }
+        ticks = ticks + 1;
+        if c > 0 { c = c - 1; }
+        ticks = ticks + 1;
+    }
+    return ticks;
+}
+
+priv fn finish_order() -> i32 {
+    let mut done: i32 = 0;
+    let mut round: i32 = 0;
+    while round < 3 {
+        let mut task: i32 = 0;
+        while task < 4 {
+            if round == task { done = done + 1; }
+            task = task + 1;
+        }
+        round = round + 1;
+    }
+    return done;
+}

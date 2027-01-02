@@ -1,0 +1,22 @@
+// 中文：系统领域 L0 冒烟：固定页面保护位与访问请求，期望拒绝/允许码并返回 42。
+// English: system domain L0 smoke: fixed page protection bits and access requests; expected allow/deny codes, returns 42.
+@entry(main)
+pub fn main() -> i32 {
+    let r0: i32 = access(1, 0);
+    let r1: i32 = access(1, 1);
+    let r2: i32 = access(2, 1);
+    let r3: i32 = access(0, 0);
+    if r0 == 0 && r1 == 13 && r2 == 0 && r3 == 13 {
+        return 42;
+    }
+    return 1;
+}
+
+priv fn access(prot: i32, write: i32) -> i32 {
+    if write == 1 {
+        if prot == 2 { return 0; }
+        return 13;
+    }
+    if prot == 1 || prot == 2 { return 0; }
+    return 13;
+}

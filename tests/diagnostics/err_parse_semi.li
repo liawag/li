@@ -1,0 +1,7 @@
+// 中文：语法负向用例：let 语句缺分号，期望 LI-PARSE-0004。
+// English: Syntax negative case: let statement missing semicolon, expects LI-PARSE-0004.
+@entry(main)
+pub fn main() -> i32 {
+    let x: i32 = 1
+    return x;
+}

@@ -1,0 +1,12 @@
+// 中文：类型负向用例：非 unit 函数可能未返回值即结束，期望 LI-TYPE-0003。
+// English: Type negative case: non-unit function may fall off the end, expects LI-TYPE-0003.
+@entry(main)
+pub fn main() -> i32 {
+    return 0;
+}
+
+priv fn maybe(flag: i32) -> i32 {
+    if flag == 1 {
+        return 1;
+    }
+}

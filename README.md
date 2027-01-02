@@ -4,7 +4,7 @@
 
 **li** (Chinese name "李", rarely used in practice) is a general-purpose language for systems, remote, CLI, servers, Web, embedded, real-time, scientific computing, AI, scripting, DSLs, automation, and every other computing domain. Its compiler, backend, object format, linker, startup code, and minimal runtime are all built from scratch, emitting native binaries directly; the official libraries are written in li.
 
-> Current status: **M0 (specification freeze, 0.1.0, tag `v0.1.0`) complete**; **M1 (basic compiler frontend, 0.2.0, tag `v0.2.0`) complete**; **M2 (type system and ownership, 0.3.0) next**. Not yet a complete usable compiler.
+> Current status: **M0 (specification freeze, 0.1.0)**, **M1 (basic compiler frontend, 0.2.0)**, **M2 (type system and ownership, 0.3.0)**, and **M3 (self-built IR and all-domain semantic smoke tests, 0.4.0)** are complete; **M4 (first native backend x86_64, 0.5.0)** is next. Not yet a complete usable compiler.
 
 ## Core Properties
 
@@ -65,7 +65,7 @@ The compiler body is C11/C17. The host build uses **Clang + CMake** (ClangCL on 
 ./scripts/build.sh
 ```
 
-This configures with Clang, builds `li` plus the unit-test executables, and runs CTest. End-to-end tests can also be run directly with `./tests/run_tests.sh`. M1 supports only an `i32`/`bool`/`()` frontend subset and emits static AArch64 Linux ELF executables; the repository is not yet a complete compiler.
+This configures with Clang, builds `li` plus the test executables, and runs CTest. End-to-end, all-domain L0 semantic smoke, and negative diagnostic tests can also be run directly with `./tests/run_tests.sh`, `./tests/run_smoke.sh`, and `./tests/run_diagnostics.sh`. M3 delivers the development-time IR interpreter `li_interp` (internal smoke/testing tool only; not installed, not linked into the delivered `li` binary, and never an execution mode of any target); `li build` still emits static AArch64 Linux ELF executables; the repository is not yet a complete compiler.
 
 ### One-click user-local install
 

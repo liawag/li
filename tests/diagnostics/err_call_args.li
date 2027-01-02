@@ -1,0 +1,10 @@
+// 中文：类型负向用例：函数调用实参数量不匹配，期望 LI-TYPE-0002。
+// English: Type negative case: function call argument count mismatch, expects LI-TYPE-0002.
+@entry(main)
+pub fn main() -> i32 {
+    return add(1);
+}
+
+priv fn add(a: i32, b: i32) -> i32 {
+    return a + b;
+}

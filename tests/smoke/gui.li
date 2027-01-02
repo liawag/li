@@ -1,0 +1,20 @@
+// 中文：图形界面领域 L0 冒烟：固定布局宽 100/120 间距 10 与点击坐标 5/115/250 的事件命中，期望返回 42。
+// English: GUI domain L0 smoke: fixed layout widths 100/120 with gap 10 and click x=5/115/250 hit testing; expects 42.
+@entry(main)
+pub fn main() -> i32 {
+    if hit(5) == 0 && hit(115) == 1 && hit(250) == -1 &&
+       layout_end() == 230 {
+        return 42;
+    }
+    return 1;
+}
+
+priv fn hit(x: i32) -> i32 {
+    if x >= 0 && x < 100 { return 0; }
+    if x >= 110 && x < 230 { return 1; }
+    return -1;
+}
+
+priv fn layout_end() -> i32 {
+    return 0 + 100 + 10 + 120;
+}

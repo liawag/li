@@ -1,0 +1,19 @@
+// 中文：媒体领域 L0 冒烟：固定像素 (10,20,30) 亮度=17 与固定 alpha 混合 (100,0,128)=50，期望返回 42。
+// English: media domain L0 smoke: fixed pixel (10,20,30) luma=17 and alpha blend (100,0,128)=50; expects 42.
+@entry(main)
+pub fn main() -> i32 {
+    let l: i32 = luma(10, 20, 30);
+    let b: i32 = blend(100, 0, 128);
+    if l == 17 && b == 50 && l + b == 67 {
+        return 42;
+    }
+    return 1;
+}
+
+priv fn luma(r: i32, g: i32, b: i32) -> i32 {
+    return (r * 3 + g * 4 + b) / 8;
+}
+
+priv fn blend(src: i32, dst: i32, alpha: i32) -> i32 {
+    return (src * alpha + dst * (255 - alpha)) / 255;
+}

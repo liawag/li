@@ -1,0 +1,20 @@
+// 中文：网络领域 L0 冒烟：固定帧 102/202/192/109 的协议状态机解析，期望状态 0/1/2/3 并返回 42。
+// English: network domain L0 smoke: protocol state machine on fixed frames 102/202/192/109; expected statuses 0/1/2/3, returns 42.
+@entry(main)
+pub fn main() -> i32 {
+    if parse_frame(102) == 0 && parse_frame(202) == 1 &&
+       parse_frame(192) == 2 && parse_frame(109) == 3 {
+        return 42;
+    }
+    return 1;
+}
+
+priv fn parse_frame(frame: i32) -> i32 {
+    let ver: i32 = frame / 100;
+    let kind: i32 = (frame / 10) % 10;
+    let len: i32 = frame % 10;
+    if ver != 1 { return 1; }
+    if kind > 3 { return 2; }
+    if len > 7 { return 3; }
+    return 0;
+}

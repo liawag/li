@@ -1,0 +1,25 @@
+# 中文：负向诊断清单：名称、期望稳定错误码、以仓库根目录为基准的源文件路径。
+# English: Negative diagnostic manifest: name, expected stable error code, source path relative to repository root.
+type_mismatch LI-TYPE-0001 tests/cases/err_type.li
+undeclared LI-NAME-0001 tests/cases/err_name.li
+parse_name LI-PARSE-0003 tests/cases/err_parse.li
+no_entry LI-MOD-0005 tests/cases/err_entry.li
+immutable LI-OWN-0001 tests/cases/err_immut.li
+use_after_move LI-OWN-0001 tests/cases/err_use_after_move.li
+unsafe_deref LI-UNSAFE-0001 tests/cases/err_unsafe.li
+parse_eof LI-PARSE-0001 tests/diagnostics/err_parse_eof.li
+parse_semi LI-PARSE-0004 tests/diagnostics/err_parse_semi.li
+lex_comment LI-LEX-0003 tests/diagnostics/err_lex_comment.li
+call_args LI-TYPE-0002 tests/diagnostics/err_call_args.li
+missing_return LI-TYPE-0003 tests/diagnostics/err_no_return.li
+literal_range LI-TYPE-0010 tests/diagnostics/err_range_i32.li
+cross_mode LI-TYPE-0072 tests/diagnostics/err_cross_mode.li
+borrow_conflict LI-BORROW-0010 tests/diagnostics/err_borrow_conflict.li
+borrow_local LI-BORROW-0011 tests/diagnostics/err_borrow_local.li
+loop_control LI-TYPE-0006 tests/diagnostics/err_loop_outside.li
+duplicate_fn LI-NAME-0004 tests/diagnostics/err_dup_fn.li
+neg_system_contract LI-UNSAFE-0001 tests/smoke/neg_system.li
+neg_concurrency_contract LI-UNSAFE-0001 tests/smoke/neg_concurrency.li
+neg_security_contract LI-UNSAFE-0001 tests/smoke/neg_security.li
+neg_embedded_contract LI-UNSAFE-0001 tests/smoke/neg_embedded.li
+neg_ffi_contract LI-UNSAFE-0001 tests/smoke/neg_ffi.li

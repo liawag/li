@@ -1,0 +1,5 @@
+// 中文：语法负向用例：缺少右花括号，期望 LI-PARSE-0001。
+// English: Syntax negative case: missing closing brace, expects LI-PARSE-0001.
+@entry(main)
+pub fn main() -> i32 {
+    return 0;

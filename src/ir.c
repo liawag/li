@@ -275,6 +275,27 @@ static int lower_expr(ir_builder *b, const li_expr *e)
 
 static void lower_block(ir_builder *b, const li_block *block);
 
+/* 中文：IR 子集仅支持 i32/bool/() 签名与非泛型函数；其余显式标记 unsupported。 */
+/* English: The IR subset supports only i32/bool/() signatures and non-generic functions; everything else is explicitly marked unsupported. */
+static bool ir_basic_type(const li_type *t)
+{
+    return t != NULL && (t->kind == LI_TK_UNIT || t->kind == LI_TK_I32 ||
+                         t->kind == LI_TK_BOOL);
+}
+
+static bool ir_signature_supported(const li_fn *fn)
+{
+    if (fn->type_param_count != 0 || !ir_basic_type(fn->return_type)) {
+        return false;
+    }
+    for (size_t i = 0; i < fn->param_count; i++) {
+        if (!ir_basic_type(fn->params[i].type)) {
+            return false;
+        }
+    }
+    return true;
+}
+
 static void lower_stmt(ir_builder *b, const li_stmt *s)
 {
     switch (s->kind) {
@@ -391,6 +412,9 @@ bool li_ir_lower(const li_program *program, int entry_fn, li_arena *arena,
         ir_builder b;
         memset(&b, 0, sizeof(b));
         b.arena = arena;
+        if (!ir_signature_supported(src)) {
+            mark_unsupported(&b);
+        }
         lower_block(&b, &src->body);
         if (b.oom) {
             out->oom = true;

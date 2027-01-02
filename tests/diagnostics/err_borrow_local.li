@@ -1,0 +1,11 @@
+// 中文：所有权负向用例：返回指向局部变量的引用，期望 LI-BORROW-0011。
+// English: Ownership negative case: returning a reference to a local variable, expects LI-BORROW-0011.
+@entry(main)
+pub fn main() -> i32 {
+    return 0;
+}
+
+priv fn leak() -> &i32 {
+    let x: i32 = 1;
+    return &x;
+}

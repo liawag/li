@@ -598,6 +598,10 @@ bool li_codegen_aarch64_linux(const li_program *program, int entry_fn,
      * machine code. */
     for (size_t i = 0; i < program->fn_count; i++) {
         const li_fn *fn = &program->fns[i];
+        if (fn->type_param_count != 0) {
+            /* 中文：泛型函数不在代码生成子集内，显式失败。 / English: Generic functions are outside the codegen subset; fail explicitly. */
+            return false;
+        }
         li_type_kind ret_kind =
             fn->return_type == NULL ? LI_TK_ERROR : fn->return_type->kind;
         if (ret_kind != LI_TK_UNIT && ret_kind != LI_TK_I32 &&

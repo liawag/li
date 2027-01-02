@@ -1,0 +1,17 @@
+// 中文：人工智能领域 L0 冒烟：固定张量广播形状规则 (1,4)->4、(3,3)->3、(2,5)->-1，期望返回 42。
+// English: AI domain L0 smoke: fixed tensor broadcast shape rules (1,4)->4, (3,3)->3, (2,5)->-1; expects 42.
+@entry(main)
+pub fn main() -> i32 {
+    if bcast(1, 4) == 4 && bcast(3, 3) == 3 &&
+       bcast(2, 5) == -1 && bcast(1, 1) == 1 {
+        return 42;
+    }
+    return 1;
+}
+
+priv fn bcast(a: i32, b: i32) -> i32 {
+    if a == b { return a; }
+    if a == 1 { return b; }
+    if b == 1 { return a; }
+    return -1;
+}

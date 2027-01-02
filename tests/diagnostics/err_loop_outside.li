@@ -1,0 +1,7 @@
+// 中文：类型负向用例：循环外使用 break，期望 LI-TYPE-0006。
+// English: Type negative case: break outside a loop, expects LI-TYPE-0006.
+@entry(main)
+pub fn main() -> i32 {
+    break;
+    return 0;
+}
