@@ -28,15 +28,15 @@ language: en
 
 ## 3. Measurement Basis and Machine Roles
 
-- Formal performance and compile-speed acceptance **MUST** run **directly** on the **high-spec benchmark host** (≥16 cores / 32GB RAM / NVMe storage), with no VM and no container resource limits; results record the exact CPU model, core count, memory, storage, kernel, compiler version, thread count, compiler flags, sample count, and raw data path.
-- Local 4-core/8GB and GitHub Actions 4 vCPU/16GB results are regression records only and may record gaps to the target, but are not formal gate evidence (`AGENTS.md` R6).
+- Formal performance and compile-speed acceptance **MUST** run **directly** on the **M5 benchmark host (4 cores / 8GB RAM)**, with no VM and no container resource limits; results record the exact CPU model, core count, memory, storage, kernel, compiler version, thread count, compiler flags, sample count, peak compile memory, and raw data path.
+- GitHub Actions 4 vCPU/16GB and other hosts are regression records only and may record gaps to the target, but are not formal gate evidence (`AGENTS.md` R6).
 - Runtime benchmarks use at least 30 warm samples and report median (or per-benchmark notes), geometric mean, and per-case ratios; ratio = `reference time / li time`, >1.00 means li is faster. Samples include warmup and outlier-removal rules; raw data is retained.
 - Given the same source, dependencies, target description, features, and options, benchmark artifacts are byte-for-byte reproducible; performance data is never embedded in artifacts.
 
 | Machine role | Specification | Use in benchmark acceptance |
 |---|---|---|
-| High-spec benchmark host | ≥16 cores / 32GB / NVMe | Directly executes formal performance, compile-speed, and final acceptance gates |
-| Local dev/functional acceptance host | 4 cores / 8GB | Regression records and functional acceptance only |
+| M5 benchmark host (local dev/functional acceptance) | 4 cores / 8GB | Directly executes formal M5 performance, compile-speed, and compile-memory gates, plus regression records and functional acceptance |
+| High-spec benchmark host | ≥16 cores / 32GB / NVMe | Directly executes M10 final acceptance and incremental-compile gates |
 | GitHub Actions standard runner | 4 vCPU / 16GB | PR CI, shards, and performance regression records only |
 | Minimum device line | 1 core / 512MB | Verifies no OOM, graceful degradation, and recoverable allocation failure (§6.1) |
 
@@ -75,7 +75,7 @@ Benchmark suite v1 (only grows thereafter; replacements require recorded rationa
 
 ### 5.1 Cold Compile
 
-- **Cold compile**: with clean caches (build and query caches cleared), compile 1 million lines of li source (a generated, semantically valid standard test project; single executable target or multiple package targets; exact topology frozen in the benchmark manifest), from process start to artifact write completion (frontend, type checking, IR, optimization, codegen, and self-built linking) **≤ 1 second**.
+- **Cold compile**: with clean caches (build and query caches cleared), compile 1 million lines of li source (a generated, semantically valid standard test project; single executable target or multiple package targets; exact topology frozen in the benchmark manifest), from process start to artifact write completion (frontend, type checking, IR, optimization, codegen, and self-built linking) **≤ 2 seconds**, and peak compile memory (RSS) **≤ 0.5GB**; exceeding either is a severe failure (gate failure).
 
 ### 5.2 Incremental Compile
 
@@ -83,7 +83,7 @@ Benchmark suite v1 (only grows thereafter; replacements require recorded rationa
 
 ### 5.3 Execution Environment and Gate Consequences
 
-- Cold and incremental compiles run directly on the high-spec host; thread count, parallel strategy, cache state, filesystem, and measurement tools are recorded with results. Failing a hard target fails the M5/M10 gate; no "fix it later" exemption exists.
+- Cold and incremental compiles run directly on the M5 benchmark host (4 cores / 8GB); thread count, parallel strategy, cache state, filesystem, and measurement tools are recorded with results. Compile time over 2 seconds or peak compile memory over 0.5GB is a severe failure; failing a hard target fails the M5/M10 gate; no "fix it later" exemption exists.
 - Additional diagnostic metrics (not standalone hard gates): 1M-line `li check` time, frontend/backend peak memory, cache hit rate, and per-phase time breakdown.
 
 ## 6. Memory, Minimum Device Line, and Capability Constraints
@@ -109,10 +109,10 @@ Benchmark suite v1 (only grows thereafter; replacements require recorded rationa
 
 | Scenario | Failure condition | Normative basis |
 |---|---|---|
-| Formal gate machine | Running outside the high-spec host, or using a VM/container resource limits, or treating local/CI results as formal gate evidence | §3 |
+| Formal gate machine | Running outside the M5 benchmark host (4 cores / 8GB), or using a VM/container resource limits, or treating CI results as formal gate evidence | §3 |
 | Runtime performance | Geometric mean not better than both C `-O3` and Rust `--release` (>1.00×), or any single case below 0.95× | §4.1 |
 | Benchmark fairness | Standard-library differences undisclosed, semantically equivalent three-language implementations missing, or parallel benchmarks mixed into the single-thread geometric mean | §4.3, §4.4 |
-| Cold compile | 1M-line cold compile over 1 second, or build and query caches not cleared | §5.1 |
+| Cold compile | 1M-line cold compile over 2 seconds, peak compile memory over 0.5GB (severe failure), or build and query caches not cleared | §5.1 |
 | Incremental compile | 100 milliseconds or more, or fewer than 20 modifications, or cache hit state not recorded | §5.2 |
 | Safety and checks | Disabling bounds/overflow/divide-by-zero checks for benchmark scores, or replacing the main gate with `unsafe` benchmarks | §6.2 |
 | Minimum device line | OOM on 1 core / 512MB, or crash/undefined behavior under allocation-failure injection | §6.1 |
