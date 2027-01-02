@@ -183,31 +183,38 @@ def in_docs(path, root):
         return False
 
 
+ROOT_DOCS = (
+    "README.md",
+    "README.zh-CN.md",
+    "CONTRIBUTING.md",
+    "CONTRIBUTING.zh-CN.md",
+    "SECURITY.md",
+    "SECURITY.zh-CN.md",
+    "CODE_OF_CONDUCT.md",
+    "CODE_OF_CONDUCT.zh-CN.md",
+    "SUPPORT.md",
+    "SUPPORT.zh-CN.md",
+    "ARCHITECTURE.md",
+    "ARCHITECTURE.zh-CN.md",
+    "CHANGELOG.md",
+    "AGENTS.md",
+    "LICENSE",
+)
+
+
 def tracked_markdown(root):
-    """Tracked Markdown files at the repository root, plus all files under docs/."""
+    """Root Markdown files, files under docs/, and .github Markdown templates."""
     files = set()
     docs_dir = root / "docs"
     if docs_dir.is_dir():
         files.update(docs_dir.rglob("*.md"))
-    try:
-        out = subprocess.run(
-            ["git", "ls-files", "*.md"],
-            cwd=str(root),
-            capture_output=True,
-            text=True,
-            check=False,
-        )
-        for rel in out.stdout.splitlines():
-            if "/" not in rel:
-                candidate = root / rel
-                if candidate.exists():
-                    files.add(candidate)
-    except OSError:
-        pass
-    for name in ("README.md", "README.zh-CN.md", "AGENTS.md"):
+    for name in ROOT_DOCS:
         candidate = root / name
-        if candidate.exists():
+        if candidate.exists() and candidate.suffix == ".md":
             files.add(candidate)
+    gh = root / ".github"
+    if gh.is_dir():
+        files.update(gh.rglob("*.md"))
     return sorted(files)
 
 
@@ -239,9 +246,11 @@ def check_file_parity(root, report):
             continue
         if not other.exists():
             report.add("parity", path, None, f"missing paired document {to_rel(root, other)}")
-    for mod in sorted(p for p in docs_dir.iterdir() if p.is_dir()):
+    for mod in sorted(p for p in docs_dir.rglob("*") if p.is_dir()):
+        if not any(mod.glob("*.md")):
+            continue
         if not (mod / "README.md").exists() or not (mod / "README.zh-CN.md").exists():
-            report.add("parity", mod, None, "module directory needs README.md and README.zh-CN.md")
+            report.add("parity", mod, None, "document directory needs README.md and README.zh-CN.md")
 
 
 def check_front_matter(root, report):
@@ -355,10 +364,10 @@ def registry_codes(path):
 
 
 def check_diagnostic_codes(root, report):
-    en_reg = root / "docs" / "diagnostics" / "codes.en.md"
-    zh_reg = root / "docs" / "diagnostics" / "codes.zh-CN.md"
+    en_reg = root / "docs" / "specification" / "diagnostics" / "codes.en.md"
+    zh_reg = root / "docs" / "specification" / "diagnostics" / "codes.zh-CN.md"
     if not en_reg.exists() or not zh_reg.exists():
-        report.add("diagnostics", root / "docs" / "diagnostics", None, "error-code registry files are missing")
+        report.add("diagnostics", root / "docs" / "specification" / "diagnostics", None, "error-code registry files are missing")
         return
     en_codes = registry_codes(en_reg)
     zh_codes = registry_codes(zh_reg)
@@ -375,6 +384,73 @@ def check_diagnostic_codes(root, report):
             for code in DIAGNOSTIC_RE.findall(line):
                 if code not in en_codes:
                     report.add("diagnostics", path, lineno, f"unregistered error code {code}")
+
+
+CLAUSE_RE = re.compile(r"\b(?:REQ|ERR|BENCH|AC)-[A-Z0-9]+-\d+\b")
+STALE_PATTERNS = (
+    ("docs/quality/", "reference to removed docs/quality path"),
+    ("docs/language/", "legacy docs/language path; use docs/specification/language"),
+    ("docs/diagnostics/", "legacy docs/diagnostics path; use docs/specification/diagnostics"),
+    ("docs/gates/", "legacy docs/gates path; use docs/development"),
+    ("docs/manifest/", "legacy docs/manifest path; use docs/specification/manifest"),
+    ("docs/permissions/", "legacy docs/permissions path; use docs/specification/permissions"),
+    ("docs/bilingual/", "legacy docs/bilingual path; use docs/specification/bilingual"),
+    ("docs/targets/", "legacy docs/targets path; use docs/specification/targets"),
+    ("docs/domains/", "legacy docs/domains path; use docs/specification/domains"),
+    ("docs/stdlib/", "legacy docs/stdlib path; use docs/specification/stdlib"),
+    ("docs/linker/", "legacy docs/linker path; use docs/specification/linker"),
+    ("normative: false", "non-normative metadata marker"),
+    ("document_id:", "document metadata header"),
+    ("本文件是非规范性", "meta-normative filler"),
+    ("本目录不增加规范要求", "meta-normative filler"),
+    ("This document is non-normative", "meta-normative filler"),
+    ("adds no requirements", "meta-normative filler"),
+)
+
+
+def check_clause_ids(root, report):
+    docs_dir = root / "docs"
+    if not docs_dir.is_dir():
+        return
+    for path in sorted(docs_dir.rglob("*.md")):
+        other = en_counterpart(path)
+        if not other or not other.exists() or not is_zh(path):
+            continue
+        zh_ids = set(CLAUSE_RE.findall(read_text(path)))
+        en_ids = set(CLAUSE_RE.findall(read_text(other)))
+        if zh_ids != en_ids:
+            only_zh = ", ".join(sorted(zh_ids - en_ids)) or "-"
+            only_en = ", ".join(sorted(en_ids - zh_ids)) or "-"
+            report.add(
+                "clauses",
+                path,
+                None,
+                f"clause ID sets differ from {to_rel(root, other)}: only zh [{only_zh}], only en [{only_en}]",
+            )
+
+
+def check_stale(root, report, doc_files):
+    for path in doc_files:
+        for lineno, line in enumerate(read_text(path).splitlines(), 1):
+            for needle, message in STALE_PATTERNS:
+                if needle in line:
+                    report.add("stale", path, lineno, message)
+
+
+def check_required_files(root, report):
+    required = list(ROOT_DOCS) + [
+        "CHANGELOG.md",
+        ".github/PULL_REQUEST_TEMPLATE.md",
+        ".github/CODEOWNERS",
+        ".github/ISSUE_TEMPLATE/bug_report.yml",
+        ".github/ISSUE_TEMPLATE/feature_request.yml",
+    ]
+    for rel in required:
+        path = root / rel
+        if not path.exists():
+            report.add("required", path, None, "required repository file is missing")
+        elif path.is_file() and path.stat().st_size == 0:
+            report.add("required", path, None, "required repository file is empty")
 
 
 def make_parser():
@@ -398,10 +474,12 @@ def main(argv=None):
     report = Report(root)
     doc_files = collect_doc_files(root, report)
     check_file_parity(root, report)
-    check_front_matter(root, report)
     check_links(root, report, doc_files)
     check_headings(root, report)
     check_forbidden_and_emoji(root, report, doc_files)
+    check_clause_ids(root, report)
+    check_stale(root, report, doc_files)
+    check_required_files(root, report)
     check_diagnostic_codes(root, report)
     violations = report.sorted_violations()
     errors = [item for item in violations if item["severity"] == "error"]

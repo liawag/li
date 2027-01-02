@@ -159,13 +159,13 @@ static void check_diagnostics(bc_ctx *c)
     char zh_path[1024];
     char en_path[1024];
     snprintf(zh_path, sizeof(zh_path),
-             "%s/docs/diagnostics/codes.zh-CN.md", c->root);
+             "%s/docs/specification/diagnostics/codes.zh-CN.md", c->root);
     snprintf(en_path, sizeof(en_path),
-             "%s/docs/diagnostics/codes.en.md", c->root);
+             "%s/docs/specification/diagnostics/codes.en.md", c->root);
     char *zh = read_text(zh_path);
     char *en = read_text(en_path);
     if (zh == NULL || en == NULL) {
-        bc_fail(c, "docs/diagnostics/codes.md", 0, "LI-BILINGUAL-0004",
+        bc_fail(c, "docs/specification/diagnostics/codes.md", 0, "LI-BILINGUAL-0004",
                 "missing diagnostic catalog%s%s", "", "");
         free(zh);
         free(en);

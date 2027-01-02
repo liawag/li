@@ -349,9 +349,9 @@ def test_bilingual():
         fail("bilingual_check_repo", r.stdout[-300:] + r.stderr[-500:])
     # 构造缺少别名的负例仓库
     mini = TMP / "mini"
-    (mini / "docs" / "diagnostics").mkdir(parents=True)
-    (mini / "docs" / "diagnostics" / "codes.zh-CN.md").write_text("| `LI-TEST-0001` | 测试 |\n")
-    (mini / "docs" / "diagnostics" / "codes.en.md").write_text("| `LI-TEST-0001` | test |\n")
+    (mini / "docs" / "specification" / "diagnostics").mkdir(parents=True)
+    (mini / "docs" / "specification" / "diagnostics" / "codes.zh-CN.md").write_text("| `LI-TEST-0001` | 测试 |\n")
+    (mini / "docs" / "specification" / "diagnostics" / "codes.en.md").write_text("| `LI-TEST-0001` | test |\n")
     (mini / "docs" / "a.zh-CN.md").write_text("# 中文\n")
     (mini / "docs" / "a.en.md").write_text("# English\n")
     pkg = mini / "libs" / "system" / "fs" / "li_mini"

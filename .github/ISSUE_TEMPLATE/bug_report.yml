@@ -1,0 +1,50 @@
+name: Bug report
+description: Report incorrect behavior, a crash, or a wrong diagnostic in li.
+title: "bug: "
+labels: [bug]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Do not report security vulnerabilities here. Follow SECURITY.md and use GitHub Security Advisories.
+  - type: input
+    id: version
+    attributes:
+      label: li version
+      description: Output of `li --version`
+    validations:
+      required: true
+  - type: input
+    id: platform
+    attributes:
+      label: Platform
+      description: Operating system, architecture, compiler, and CMake version
+    validations:
+      required: true
+  - type: textarea
+    id: command
+    attributes:
+      label: Command and input
+      description: The full command and a minimal source file or manifest that reproduces the issue
+      render: shell
+    validations:
+      required: true
+  - type: textarea
+    id: expected
+    attributes:
+      label: Expected behavior
+    validations:
+      required: true
+  - type: textarea
+    id: actual
+    attributes:
+      label: Actual behavior
+      description: Include the full output and exit code
+      render: shell
+    validations:
+      required: true
+  - type: textarea
+    id: regression
+    attributes:
+      label: Additional context
+      description: Whether this worked before, related specification clauses, or links to failing CI runs

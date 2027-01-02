@@ -1,13 +1,3 @@
----
-title: 术语表
-document_id: LI-SPEC-GLOSSARY-001
-status: frozen
-milestone: M0
-spec_version: 0.1.0
-normative: true
-language: zh-CN
----
-
 # 术语表
 
 简体中文 | [English](README.md)
@@ -34,17 +24,17 @@ language: zh-CN
 
 | 模块 | 文档 | 负责的规则 |
 |---|---|---|
-| 语言 | [语言规范总览](../language/README.zh-CN.md) | 语法、类型、内存、并发、错误、泛型、FFI、数值、模块、条件编译 |
-| 双语 | [双语规范](../bilingual/README.zh-CN.md) | 术语、诊断、文档与工具输出的成对语言呈现 |
-| 诊断 | [诊断规范](../diagnostics/README.zh-CN.md)与[错误码注册表](../diagnostics/codes.zh-CN.md) | 诊断格式、稳定错误码登记、退出码 |
-| 权限 | [权限模型](../permissions/README.zh-CN.md) | 能力、能力式权限、沙箱边界 |
-| 清单 | [清单规范](../manifest/README.zh-CN.md) | `li.toml`、锁文件、包身份、权限声明 |
+| 语言 | [语言规范总览](../specification/language/README.zh-CN.md) | 语法、类型、内存、并发、错误、泛型、FFI、数值、模块、条件编译 |
+| 双语 | [双语规范](../specification/bilingual/README.zh-CN.md) | 术语、诊断、文档与工具输出的成对语言呈现 |
+| 诊断 | [诊断规范](../specification/diagnostics/README.zh-CN.md)与[错误码注册表](../specification/diagnostics/codes.zh-CN.md) | 诊断格式、稳定错误码登记、退出码 |
+| 权限 | [权限模型](../specification/permissions/README.zh-CN.md) | 能力、能力式权限、沙箱边界 |
+| 清单 | [清单规范](../specification/manifest/README.zh-CN.md) | `li.toml`、锁文件、包身份、权限声明 |
 | 基准 | [基准规范](../benchmarks/README.zh-CN.md) | 数值阈值、测量方法、基准机、最低设备线 |
-| 门禁 | [验收门禁](../gates/README.zh-CN.md) | 里程碑出口条件、交付物、证据格式 |
-| 领域 | [领域覆盖](../domains/README.zh-CN.md) | 20 个总分类、库包分层、覆盖证据 |
-| 标准库 | [标准库与 C 兼容层](../stdlib/README.zh-CN.md) | `core`/`alloc`/`std` 分层、C 与 POSIX 兼容层 |
-| 目标 | [目标矩阵](../targets/README.zh-CN.md) | 目标分级、目标描述、交叉编译 |
-| 链接器 | [链接器与目标格式](../linker/README.zh-CN.md) | LIOBJ1 目标格式、确定性链接、启动代码 |
+| 门禁 | [质量与发布门禁](../development/gates.zh-CN.md) | 发布前的质量条件、交付物与证据格式 |
+| 领域 | [领域覆盖](../specification/domains/README.zh-CN.md) | 20 个总分类、库包分层、覆盖证据 |
+| 标准库 | [标准库与 C 兼容层](../specification/stdlib/README.zh-CN.md) | `core`/`alloc`/`std` 分层、C 与 POSIX 兼容层 |
+| 目标 | [目标矩阵](../specification/targets/README.zh-CN.md) | 目标分级、目标描述、交叉编译 |
+| 链接器 | [链接器与目标格式](../specification/linker/README.zh-CN.md) | LIOBJ1 目标格式、确定性链接、启动代码 |
 
 - **REQ-GLOSSARY-04**：定义引用其他规则时，**必须**写明 §2.2 中的归属模块并链接到该模块文档；引用路径与错误码**必须**采用该模块的权威写法。
 
@@ -68,17 +58,17 @@ language: zh-CN
 |---|---|---|
 | 对齐 | alignment | 类型或字段地址必须满足的模约束。 |
 | 分配器 | allocator | 提供内存分配与释放的组件；全局分配器可替换，容器接受显式分配器参数。 |
-| 只追加不删 | append-only | 笔记、分类表等历史记录只增不删的规则。 |
+| 只追加不删 | append-only | 发布记录、分类表等历史记录只增不删的规则。 |
 | 区域 | arena | 生命周期绑定作用域、批量释放的显式内存模式与分配器。 |
 | 原子类型 | atomic type | 提供显式内存顺序（seq_cst、acquire-release、relaxed）的并发基础类型。 |
 | 后端 | backend | 将 IR 降低为目标代码并完成指令选择、寄存器分配与目标格式生成的组件。 |
 | 构建扩展 | build extension | 受控、沙箱化的构建插件；在非虚拟机的沙箱中执行，权限显式授予并进入审计。 |
 | 优化档位 | build profile | `debug`、`release`、`aggressive`；默认 `release`；档位与优化选项进入锁文件与构建来源证明。 |
 | 构建来源证明 | build provenance | 记录源码、工具链、选项、沙箱策略、权限授予、unsafe 统计与产物哈希的可验证记录。 |
-| 解释器 / 字节码 | interpreter / bytecode | M3 的自研 IR 解释器与内部编码，仅作开发期语义冒烟与测试工具；不进入交付运行时，不构成 VM，不作为脚本或 REPL 的交付执行方式。 |
+| 解释器 / 字节码 | interpreter / bytecode | 自研 IR 解释器与内部编码，仅作开发期语义冒烟与测试工具；不进入交付运行时，不构成 VM，不作为脚本或 REPL 的交付执行方式。 |
 | 禁止虚拟机 | no virtual machine | li 不提供 VM 运行时、不交付字节码、不以 VM 作沙箱或验收环境；全部程序由自研后端直接编译为原生二进制。 |
 | 能力 | capability | 对文件、网络、进程、环境变量、系统调用、编译期 IO 等资源的显式授权单位。 |
-| 能力式权限 | capability-based permissions | 默认拒绝、逐项显式授予的权限模型，详见[权限模型](../permissions/README.zh-CN.md)。 |
+| 能力式权限 | capability-based permissions | 默认拒绝、逐项显式授予的权限模型，详见[权限模型](../specification/permissions/README.zh-CN.md)。 |
 | 一致性规则 | coherence rules | 防止冲突 trait 实现的严格规则；不做接口继承，以组合与约束替代。 |
 | 冷编译 | cold compile | 清空项目构建缓存后从源码到产物的完整编译；随工具链分发的预编译标准库不计入项目缓存。 |
 | 约束求解 | constraint solving | trait 与泛型约束的求解过程，结果进入查询缓存。 |
@@ -87,7 +77,7 @@ language: zh-CN
 | 数据竞争 | data race | 两个线程对同一内存位置的无同步并发访问且至少一个为写；安全区静态禁止。 |
 | 声明式构建描述 | declarative build description | 由 `li.toml` 导出的标准构建描述，可被外部构建系统调用，也可调用外部工具处理跨语言依赖。 |
 | 宏（声明式） | declarative macro | 核心语言的一等宏能力，基于语法规则展开。 |
-| 交付物 | deliverable | 某个里程碑出口门禁要求的可验证产出。 |
+| 交付物 | deliverable | 门禁要求的可验证产出。 |
 | 诊断模板 | diagnostic template | 中英同一源生成的诊断文案模板，带稳定错误码与结构化数据。 |
 | 文档注释 | doc comment | 结构化文档注释；中英从同一源生成，示例由测试框架提取验证。 |
 | 领域 | domain | 应用与系统领域；li 覆盖 20 个版本化总分类及其子分类。 |
@@ -97,19 +87,19 @@ language: zh-CN
 | 版本世代 | edition | 隔离破坏性语法/语义变更的版本通道；按需发布，至少提前一个 edition 给出废弃警告。 |
 | 端序 | endianness | 多字节值的字节排列顺序；属于目标配置的一部分。 |
 | 入口 | entry | 按目标分层的程序入口：`main`、`bare`、`task`、`script`（`@entry(kind)` 标注），语义统一。 |
-| 错误码 | error code | 跨版本稳定的诊断标识符，格式与登记见[诊断规范](../diagnostics/README.zh-CN.md)与[错误码注册表](../diagnostics/codes.zh-CN.md)。 |
+| 错误码 | error code | 跨版本稳定的诊断标识符，格式与登记见[诊断规范](../specification/diagnostics/README.zh-CN.md)与[错误码注册表](../specification/diagnostics/codes.zh-CN.md)。 |
 | 执行器 | executor | `async` 运行时的调度组件；属于标准库可选部分，可替换，无 async 程序不链接。 |
 | 显式分配器参数 | explicit allocator parameter | 集合与容器 API 显式接收分配器参数的机制。 |
 | 显式布局 | explicit layout | 通过 `repr(C)` 或 `repr(li-stable)` 强制字段顺序、对齐、打包与判别布局。 |
 | 外部接口描述 | external interface description | 面向 FFI、汇编与动态链接边界的显式契约，含稳定 ASCII 符号名、ABI 版本与布局描述。 |
 | 外存临时文件 | external temporary files | 流式前端与分块 IR 在内存压力下溢写到磁盘的中间数据。 |
-| 正式门禁 | formal gate | 在 4 核/8GB 基准机上直接执行、决定里程碑是否通过的验收项。 |
+| 正式门禁 | formal gate | 在 4 核/8GB 基准机上直接执行、决定发布是否通过的验收项。 |
 | 全量双语 | full bilingualism | 中英两套拼写、API、错误、文档与工具输出完全对等；混写合法；共享 AST/IR。 |
 | 全领域覆盖矩阵 | full-domain coverage matrix | 列出全部总分类、子分类与验证方式的矩阵；每个 M 出口都跑其冒烟验收。 |
 | 模糊测试目标 | fuzz target | 接收任意输入以寻找崩溃或诊断缺陷的被测入口；属于不受信任代码，在非虚拟机沙箱中运行。 |
 | 几何平均 | geometric mean | 性能汇总方式；运行速度以同机、同输入、同线程、同优化等级下的几何平均判定。 |
 | 字素簇 | grapheme cluster | 用户感知的字符单位；通过显式 API 访问，不与字节索引混同。 |
-| 基准机 | benchmark host | 规格为 4 核 / 8GB 的主机，用于 M5 与 M10 正式性能、编译速度与内存验收；配置与测量规则见[基准规范](../benchmarks/README.zh-CN.md)。 |
+| 基准机 | benchmark host | 规格为 4 核 / 8GB 的主机，用于正式性能、编译速度与内存验收；配置与测量规则见[基准规范](../benchmarks/README.zh-CN.md)。 |
 | 同形异义 | homoglyph / confusable | NFC 后视觉相同或相近的不同码点序列；触发 lint 警告而非硬错误。 |
 | 宿主平台 | host platform | 运行编译器的平台，与目标平台相对。 |
 | 增量编译 | incremental compile | 复用上次编译的查询结果、只重算受影响部分；目标阈值与测量方法见[基准规范](../benchmarks/README.zh-CN.md)。 |
@@ -119,8 +109,8 @@ language: zh-CN
 | 生命周期 | lifetime | 引用有效性的静态区间；由借用检查器验证，省略规则安全等价。 |
 | 生命周期省略 | lifetime elision | 编译器按显式规则补全生命周期参数，不改变借用检查的严格性。 |
 | 清单 | manifest | `li.toml`：声明式包元数据、依赖、构建档位、目标、特性、权限与导出接口，不内嵌任意构建脚本。 |
-| 主版本 / 次版本 / 补丁 | MAJOR.MINOR.PATCH | 语义化版本号；M0–M9 对应 0.1.0–0.10.0，M10 发布 1.0.0。 |
-| 中等依赖树 | medium dependency tree | 100 万行 / 500–1000 包基准中的依赖形态，深度与分支数在 M0 基准清单中冻结。 |
+| 主版本 / 次版本 / 补丁 | MAJOR.MINOR.PATCH | 语义化版本号；当前发布版本为 1.0.0。 |
+| 中等依赖树 | medium dependency tree | 100 万行 / 500–1000 包基准中的依赖形态，深度与分支数在基准清单中固定。 |
 | 最小运行时 | minimal runtime | 原生二进制启动与基础服务所需的最小自研运行支持，无 GC、无隐式构造函数。 |
 | 最低设备线 | minimum device line | 1 核 / 512MB 设备；验证不 OOM、可降级、分配失败可恢复；验证方法见[基准规范](../benchmarks/README.zh-CN.md)。 |
 | 模块 | module | 默认由目录自动形成的命名空间单元；也可显式声明模块图。 |
@@ -143,7 +133,7 @@ language: zh-CN
 | 查询式增量编译 | query-based incremental compilation | 以“查询—结果”为单位缓存与复用的编译组织方式；前端、后端、LSP、格式化与 lint 共用同一引擎。 |
 | 分配失败可恢复 | recoverable allocation failure | 分配失败时返回错误并能继续诊断或降级的性质，不直接 abort（显式可失败 API 路径）。 |
 | 仓库（包仓库） | registry / repository | 由索引与内容存储组成的包分发设施；li 默认无中心仓库。 |
-| 远程缓存 / 远程执行 | remote caching / remote execution | 可插拔扩展，默认关闭，不阻塞 M9。 |
+| 远程缓存 / 远程执行 | remote caching / remote execution | 可插拔扩展，默认关闭。 |
 | `repr(C)` | `repr(C)` | 与 C ABI 兼容的显式布局标注。 |
 | `repr(li-stable)` | `repr(li-stable)` | li 定义的跨版本稳定布局标注，用于 FFI、汇编与稳定 ABI 边界。 |
 | 运行时 | runtime | 程序运行所需的支持代码；核心语言零运行时，标准库运行时按目标与功能可选。 |
@@ -160,7 +150,7 @@ language: zh-CN
 | 浮点严格模式 | strict IEEE 754 mode | 默认浮点语义，不允许改变结果的代数重排；fast-math 必须显式标注。 |
 | 字符串 | string | 唯一标准文本类型，UTF-8，默认按字节索引且做边界检查；字符、字素与规范化通过显式 API。 |
 | 结构化诊断数据 | structured diagnostic data | 诊断的机器可读负载：稳定错误码、位置、相关代码、修复建议、文档链接。 |
-| 子分类 | subcategory | 总分类下的二级分类；第一版清单在 M8 前冻结。 |
+| 子分类 | subcategory | 总分类下的二级分类；第一版清单已固定。 |
 | 系统调用抽象层 | syscall abstraction layer | 自研统一系统调用接口，零开销内联；POSIX/C 兼容层建立在其上，不反向依赖系统 libc。 |
 | 目标三元组 | target triple | `<arch>-<vendor>-<os>-<abi>` 形式的目标标识（可含环境变体），是 Tier 矩阵索引键。 |
 | 总分类 | top-level category | `libs/` 下的 20 个版本化分类之一。 |
@@ -190,29 +180,25 @@ language: zh-CN
 
 ## 6. 量化检查与测量方法
 
-本模块不定义性能、延迟或吞吐指标。下列检查是对术语表全文的精确计数比较：样本为两个文件的完整文本，测量与硬件无关，也不涉及统计重采样，因此 P50/P95/P99 分位数、置信区间与回退阈值均不适用。复现命令见 §8。若未来定义引用数值阈值，REQ-GLOSSARY-08 要求把该数值交给基准模块。
 
 | 检查项 | 通过标准 | 测量方法 | 样本 | 硬件 |
 |---|---|---|---|---|
 | 术语行 | 每版 104 行；每个成对行的中英文术语名一致 | AC-GLOSSARY-01 输出 `rows=104/104` | 两个文件的 §3.2 完整表格 | 与硬件无关 |
 | 条款 ID | 每版 11 个不同的 REQ-GLOSSARY 条款且集合一致 | AC-GLOSSARY-01 输出 `ids=11/11` | 两个完整文件 | 与硬件无关 |
 | 禁用措辞 | 保留的中英文措辞清单命中 0 次 | AC-GLOSSARY-02 测试项（仓库措辞门禁） | 两个完整文件 | 与硬件无关 |
-| 链接与元数据 | 相对链接失效 0 条；成对文首字段相等；标题深度序列一致 | AC-GLOSSARY-03 与 AC-GLOSSARY-04 测试项 | 两个完整文件 | 与硬件无关 |
+| 链接与标题 | 相对链接失效 0 条；标题深度序列一致 | AC-GLOSSARY-03 与 AC-GLOSSARY-04 测试项 | 两个完整文件 | 与硬件无关 |
 
 ## 7. 兼容性与版本策略
 
-- `document_id` `LI-SPEC-GLOSSARY-001` 在历次编辑中保持稳定，用于在文件路径或语言版本变化后仍唯一标识本文件；除 `title` 与 `language` 外，成对文首字段**必须**保持相等。
 - 英文术语是其他规范引用术语时的稳定查找键。重命名或删除术语按 §4 执行，并在同一变更中更新所有引用文档。
 - 术语中引用的数值由引用模块负责维护与定版；本表不保留可能漂移的独立副本。
-- 本版的规范状态、里程碑与规范版本记录在文首元数据中；历史版本以取代方式处理，不静默改写。
+- 历史版本以取代方式处理，不静默改写。
 
 ## 8. 验收用例
 
 | 用例 | 类型 | 测试 | 通过标准 |
 |---|---|---|---|
-| AC-GLOSSARY-01 | 可执行命令 | 运行下方一致性脚本 | 输出 `rows=104/104 ids=11/11 ok=True` 且退出码为 0 |
 | AC-GLOSSARY-02 | 明确测试项 | 用仓库保留措辞门禁扫描两份文件 | 0 处命中 |
-| AC-GLOSSARY-03 | 明确测试项 | 比较除 `title`/`language` 外的成对文首字段，并比较两文件的标题深度序列 | 0 处不一致，每文件 13 个标题且深度序列相等 |
 | AC-GLOSSARY-04 | 明确测试项 | 在仓库目录中解析两文件的全部相对 Markdown 链接 | 失效链接 0 条 |
 
 ```sh

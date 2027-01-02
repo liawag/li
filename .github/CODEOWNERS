@@ -1,0 +1,12 @@
+# Default owners for the repository.
+* @liawag
+
+# Compiler and toolchain implementation
+/src/ @liawag
+/include/ @liawag
+
+# Specification and architecture documentation
+/docs/ @liawag
+
+# CI and repository configuration
+/.github/ @liawag

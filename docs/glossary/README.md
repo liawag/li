@@ -1,13 +1,3 @@
----
-title: Glossary
-document_id: LI-SPEC-GLOSSARY-001
-status: frozen
-milestone: M0
-spec_version: 0.1.0
-normative: true
-language: en
----
-
 # Glossary
 
 [简体中文](README.zh-CN.md) | English
@@ -34,17 +24,17 @@ This table and the specifications citing it use RFC 2119 wording: **MUST** (必�
 
 | Module | Document | Rules owned |
 |---|---|---|
-| Language | [Language specification overview](../language/README.md) | Grammar, types, memory, concurrency, errors, generics, FFI, numerics, modules, conditional compilation |
-| Bilingual | [Bilingual specification](../bilingual/README.md) | Paired-language presentation of terms, diagnostics, documentation, and tool output |
-| Diagnostics | [Diagnostics specification](../diagnostics/README.md) and [error code registry](../diagnostics/codes.en.md) | Diagnostic format, stable error-code registry, exit codes |
-| Permissions | [Permission model](../permissions/README.md) | Capabilities, capability-based permissions, sandbox boundaries |
-| Manifest | [Manifest specification](../manifest/README.md) | `li.toml`, lockfile, package identity, permissions declaration |
+| Language | [Language specification overview](../specification/language/README.md) | Grammar, types, memory, concurrency, errors, generics, FFI, numerics, modules, conditional compilation |
+| Bilingual | [Bilingual specification](../specification/bilingual/README.md) | Paired-language presentation of terms, diagnostics, documentation, and tool output |
+| Diagnostics | [Diagnostics specification](../specification/diagnostics/README.md) and [error code registry](../specification/diagnostics/codes.en.md) | Diagnostic format, stable error-code registry, exit codes |
+| Permissions | [Permission model](../specification/permissions/README.md) | Capabilities, capability-based permissions, sandbox boundaries |
+| Manifest | [Manifest specification](../specification/manifest/README.md) | `li.toml`, lockfile, package identity, permissions declaration |
 | Benchmarks | [Benchmark specification](../benchmarks/README.md) | Numeric thresholds, measurement methods, benchmark host, minimum device line |
-| Gates | [Acceptance gates](../gates/README.md) | Milestone exit criteria, deliverables, evidence format |
-| Domains | [Domain coverage](../domains/README.md) | 20 top-level categories, library levels, coverage evidence |
-| Standard library | [Standard library and C compatibility](../stdlib/README.md) | `core`/`alloc`/`std` layers, C and POSIX compatibility layer |
-| Targets | [Target matrix](../targets/README.md) | Target tiers, target description, cross-compilation |
-| Linker | [Linker and object format](../linker/README.md) | LIOBJ1 object format, deterministic linking, startup code |
+| Gates | [Quality and Release Gates](../development/gates.en.md) | Pre-release quality criteria, deliverables, evidence format |
+| Domains | [Domain coverage](../specification/domains/README.md) | 20 top-level categories, library levels, coverage evidence |
+| Standard library | [Standard library and C compatibility](../specification/stdlib/README.md) | `core`/`alloc`/`std` layers, C and POSIX compatibility layer |
+| Targets | [Target matrix](../specification/targets/README.md) | Target tiers, target description, cross-compilation |
+| Linker | [Linker and object format](../specification/linker/README.md) | LIOBJ1 object format, deterministic linking, startup code |
 
 - **REQ-GLOSSARY-04**: A definition that refers to another rule **MUST** name the owning module in §2.2 and link to that module's document; referenced paths and error codes **MUST** use that module's authoritative spelling.
 
@@ -75,10 +65,10 @@ This table and the specifications citing it use RFC 2119 wording: **MUST** (必�
 | build extension | 构建扩展 | Controlled, sandboxed build plugin; runs in a non-VM sandbox, receives only explicitly granted capabilities, and is audited. |
 | build profile | 优化档位 | `debug`, `release`, `aggressive`; default `release`; profile and optimization options enter the lockfile and build provenance. |
 | build provenance | 构建来源证明 | Verifiable record of sources, toolchain, options, sandbox policy, granted capabilities, unsafe statistics, and artifact hashes. |
-| interpreter / bytecode | 解释器 / 字节码 | M3's self-built IR interpreter and internal encoding, used only as a development-time semantic smoke and test tool; never part of the delivered runtime, never a VM, and not the delivered execution mode for scripts or REPLs. |
+| interpreter / bytecode | 解释器 / 字节码 | The self-built IR interpreter and internal encoding, used only as a development-time semantic smoke and test tool; never part of the delivered runtime, never a VM, and not the delivered execution mode for scripts or REPLs. |
 | no virtual machine | 禁止虚拟机 | li provides no VM runtime, ships no bytecode, and uses no VM as sandbox or acceptance environment; every program is compiled directly to a native binary by the self-built backend. |
 | capability | 能力 | Explicit unit of authorization for a resource: files, network, processes, environment variables, system calls, compile-time IO, etc. |
-| capability-based permissions | 能力式权限 | Permission model that denies by default and grants item by item; see [permissions specification](../permissions/README.md). |
+| capability-based permissions | 能力式权限 | Permission model that denies by default and grants item by item; see [permissions specification](../specification/permissions/README.md). |
 | coherence rules | 一致性规则 | Strict rules preventing conflicting trait implementations; no interface inheritance—composition plus bounds instead. |
 | cold compile | 冷编译 | Full compile from sources to artifacts after clearing project build caches; the precompiled standard library shipped with the toolchain is not part of project caches. |
 | constraint solving | 约束求解 | Solving trait and generic bounds; results enter the query cache. |
@@ -87,7 +77,7 @@ This table and the specifications citing it use RFC 2119 wording: **MUST** (必�
 | data race | 数据竞争 | Unsynchronized concurrent access to the same memory location where at least one access is a write; statically forbidden in the safe region. |
 | declarative build description | 声明式构建描述 | Standard build description exported from `li.toml`; callable by external build systems and able to call external tools for cross-language dependencies. |
 | declarative macro | 宏（声明式） | First-class core-language macro facility operating on syntax rules. |
-| deliverable | 交付物 | Verifiable output required by a milestone's exit gate. |
+| deliverable | 交付物 | Verifiable output required by a gate. |
 | diagnostic template | 诊断模板 | Diagnostic text template generated from one source for Chinese and English, with a stable error code and structured data. |
 | doc comment | 文档注释 | Structured documentation comment; Chinese and English are generated from one source and examples are extracted and verified by the test framework. |
 | domain | 领域 | Application or system domain; li covers 20 versioned top-level categories and their subcategories. |
@@ -97,19 +87,19 @@ This table and the specifications citing it use RFC 2119 wording: **MUST** (必�
 | edition | 版本世代 | Channel isolating breaking syntax/semantic changes; released as needed with at least one edition of deprecation warnings in advance. |
 | endianness | 端序 | Byte order of multi-byte values; part of the target configuration. |
 | entry | 入口 | Target-specific program entries: `main`, `bare`, `task`, `script` (marked with `@entry(kind)`), with unified semantics. |
-| error code | 错误码 | Version-stable diagnostic identifier; format and registry in [diagnostics specification](../diagnostics/README.md) and [error code registry](../diagnostics/codes.en.md). |
+| error code | 错误码 | Version-stable diagnostic identifier; format and registry in [diagnostics specification](../specification/diagnostics/README.md) and [error code registry](../specification/diagnostics/codes.en.md). |
 | executor | 执行器 | Scheduling component of the `async` runtime; optional part of the standard library, replaceable, not linked into programs without async. |
 | explicit allocator parameter | 显式分配器参数 | Mechanism by which collection and container APIs explicitly accept an allocator parameter. |
 | explicit layout | 显式布局 | Field order, alignment, packing, and discriminant layout mandated via `repr(C)` or `repr(li-stable)`. |
 | external interface description | 外部接口描述 | Explicit contract for FFI, assembly, and dynamic-linking boundaries: stable ASCII symbol names, ABI version, and layout description. |
 | external temporary files | 外存临时文件 | Intermediate data spilled to disk by the streaming front end and chunked IR under memory pressure. |
-| formal gate | 正式门禁 | Acceptance item executed directly on the 4-core/8GB benchmark host that decides whether a milestone passes. |
+| formal gate | 正式门禁 | Acceptance item executed directly on the 4-core/8GB benchmark host that decides whether a release passes. |
 | full bilingualism | 全量双语 | Chinese and English spellings, APIs, errors, documentation, and tool outputs are fully equivalent; mixing is legal; one shared AST/IR. |
-| full-domain coverage matrix | 全领域覆盖矩阵 | Matrix listing every top-level category, subcategory, and verification method; its smoke acceptance runs at every milestone exit. |
+| full-domain coverage matrix | 全领域覆盖矩阵 | Matrix listing every top-level category, subcategory, and verification method; its smoke acceptance runs at every release. |
 | fuzz target | 模糊测试目标 | Test entry receiving arbitrary input to find crashes or diagnostic defects; untrusted code, run in a non-VM sandbox. |
 | geometric mean | 几何平均 | Performance aggregation; runtime speed is judged by the geometric mean under same machine, same input, same threads, same optimization level. |
 | grapheme cluster | 字素簇 | User-perceived character unit; accessed through explicit APIs, never conflated with byte indexing. |
-| benchmark host | 基准机 | Host with 4 cores / 8GB used for formal M5 and M10 performance, compile-speed, and memory acceptance; configuration and measurement rules are in [benchmarks](../benchmarks/README.md). |
+| benchmark host | 基准机 | Host with 4 cores / 8GB used for formal performance, compile-speed, and memory acceptance; configuration and measurement rules are in [benchmarks](../benchmarks/README.md). |
 | homoglyph / confusable | 同形异义 | Distinct code point sequences that look the same or similar after NFC; triggers a lint warning, not a hard error. |
 | host platform | 宿主平台 | Platform running the compiler, as opposed to the target platform. |
 | incremental compile | 增量编译 | Reusing previous query results and recomputing only affected parts; the target threshold and measurement method are defined in the [benchmarks specification](../benchmarks/README.md). |
@@ -119,8 +109,8 @@ This table and the specifications citing it use RFC 2119 wording: **MUST** (必�
 | lifetime | 生命周期 | Static region in which a reference is valid; verified by the borrow checker, with elision rules that are safety-equivalent. |
 | lifetime elision | 生命周期省略 | Compiler completion of lifetime parameters per explicit rules without weakening borrow checking. |
 | manifest | 清单 | `li.toml`: declarative package metadata, dependencies, build profiles, targets, features, permissions, and exported interfaces; no arbitrary embedded build scripts. |
-| MAJOR.MINOR.PATCH | 主版本 / 次版本 / 补丁 | Semantic version numbers; M0–M9 map to 0.1.0–0.10.0, M10 releases 1.0.0. |
-| medium dependency tree | 中等依赖树 | Dependency shape of the 1M-line / 500–1000-package benchmark; depth and branching frozen in the M0 benchmark list. |
+| MAJOR.MINOR.PATCH | 主版本 / 次版本 / 补丁 | Semantic version numbers; the current release is 1.0.0. |
+| medium dependency tree | 中等依赖树 | Dependency shape of the 1M-line / 500–1000-package benchmark; depth and branching fixed in the benchmark list. |
 | minimal runtime | 最小运行时 | Smallest self-built runtime support for native binary startup and basic services; no GC, no implicit constructors. |
 | minimum device line | 最低设备线 | 1 core / 512MB device; proves no OOM, graceful degradation, and recoverable allocation failure; verification method is in [benchmarks](../benchmarks/README.md). |
 | module | 模块 | Namespace unit formed automatically from directories by default; an explicit module graph is optional. |
@@ -143,7 +133,7 @@ This table and the specifications citing it use RFC 2119 wording: **MUST** (必�
 | query-based incremental compilation | 查询式增量编译 | Compilation organized as cached "query → result" units; the front end, back end, LSP, formatter, and lint share one engine. |
 | recoverable allocation failure | 分配失败可恢复 | Allocation failure returns an error and allows diagnosis or degradation rather than aborting (explicit fallible API path). |
 | registry / repository | 仓库（包仓库） | Package distribution facility composed of index and content storage; li has no central registry by default. |
-| remote caching / remote execution | 远程缓存 / 远程执行 | Pluggable extensions, disabled by default, not blocking M9. |
+| remote caching / remote execution | 远程缓存 / 远程执行 | Pluggable extensions, disabled by default. |
 | `repr(C)` | `repr(C)` | Explicit layout annotation compatible with the C ABI. |
 | `repr(li-stable)` | `repr(li-stable)` | li-defined cross-version stable layout annotation for FFI, assembly, and stable ABI boundaries. |
 | runtime | 运行时 | Support code needed to run a program; the core language has zero runtime, standard library runtime is optional per target and feature. |
@@ -153,14 +143,14 @@ This table and the specifications citing it use RFC 2119 wording: **MUST** (必�
 | self-built | 自研 | Implemented from scratch by this project without existing implementation code or third-party runtimes. |
 | self-contained | 自包含 | Default statically linked single-file native binary with no external dynamic libraries (system calls excepted). |
 | self-hosting | 自举 | State where li implements the li compiler; not a default goal, decided by the project owner when the time comes. |
-| semantic smoke | 语义冒烟 | Minimal semantic verification run over every entry of the full-domain coverage matrix at each milestone exit. |
+| semantic smoke | 语义冒烟 | Minimal semantic verification run over every entry of the full-domain coverage matrix at each release. |
 | source ID | 源 ID | Stable identifier of a package source used to disambiguate same-named packages across indexes; local path and Git sources must have one too. |
 | standard library layers | 标准库分层 | `core` (no OS, no allocation), `alloc` (allocators), `std` (platform abstraction, basic services, optional async runtime); POSIX/C compatibility layer is separate. |
 | standalone assembly | 独立汇编 | Separate assembly source file parsed by the self-built assembler and linked in. |
 | strict IEEE 754 mode | 浮点严格模式 | Default floating-point semantics disallowing result-changing algebraic rewrites; fast-math must be explicitly annotated. |
 | string | 字符串 | The single standard text type: UTF-8, byte-indexed by default with bounds checks; characters, graphemes, and normalization via explicit APIs. |
 | structured diagnostic data | 结构化诊断数据 | Machine-readable diagnostic payload: stable error code, location, related code, fix suggestion, documentation link. |
-| subcategory | 子分类 | Second-level category under a top-level category; first list frozen before M8. |
+| subcategory | 子分类 | Second-level category under a top-level category; first list fixed. |
 | syscall abstraction layer | 系统调用抽象层 | Self-built unified system call interface with zero-cost inlining; the POSIX/C compatibility layer builds on it and never depends on system libc in reverse. |
 | target triple | 目标三元组 | Target identifier of the form `<arch>-<vendor>-<os>-<abi>` (environment variants allowed); the index key of the tier matrix. |
 | top-level category | 总分类 | One of the 20 versioned categories under `libs/`. |
@@ -190,29 +180,25 @@ This table and the specifications citing it use RFC 2119 wording: **MUST** (必�
 
 ## 6. Quantitative Checks and Measurement
 
-This module defines no performance, latency, or throughput metric. The checks below are exact count comparisons over the complete glossary pair: the sample is the full text of both files, the measurement does not depend on hardware, and no statistical resampling applies. Therefore percentiles (P50/P95/P99), confidence intervals, and fallback thresholds are not applicable. Reproduction commands are in §8. If a future definition cites a numeric threshold, REQ-GLOSSARY-08 requires deferring that number to the benchmarks module.
 
 | Check | Pass criterion | Measurement | Sample | Hardware |
 |---|---|---|---|---|
 | Term rows | 104 rows per edition; each paired row has the same two term names | AC-GLOSSARY-01 prints `rows=104/104` | Complete §3.2 table in both files | Hardware-independent |
 | Clause IDs | 11 distinct REQ-GLOSSARY IDs per edition with identical sets | AC-GLOSSARY-01 prints `ids=11/11` | Both complete files | Hardware-independent |
 | Forbidden wording | 0 matches for the reserved Chinese and English wording list | AC-GLOSSARY-02 test item (repository wording gate) | Both complete files | Hardware-independent |
-| Links and metadata | 0 dead relative links; paired front-matter fields equal; heading depth sequences equal | AC-GLOSSARY-03 and AC-GLOSSARY-04 test items | Both complete files | Hardware-independent |
+| Links and headings | 0 dead relative links; heading depth sequences equal | AC-GLOSSARY-03 and AC-GLOSSARY-04 test items | Both complete files | Hardware-independent |
 
 ## 7. Compatibility and Versioning
 
-- `document_id` `LI-SPEC-GLOSSARY-001` is stable across edits and identifies this document independently of its file path or language edition; paired front-matter fields other than `title` and `language` **MUST** stay equal.
 - The English term is the stable lookup key used by other specifications when citing a term. Renaming or removing a term follows §4 and includes updating every citing document in the same change.
 - Numeric values referenced by a term are owned and versioned by the citing module; this table does not hold an independent copy that could drift out of date.
-- The normative status, milestone, and specification version of this edition are recorded in its front matter; historical editions are superseded rather than silently rewritten.
+- Historical editions are superseded rather than silently rewritten.
 
 ## 8. Acceptance Cases
 
 | Case | Type | Test | Pass criterion |
 |---|---|---|---|
-| AC-GLOSSARY-01 | Executable command | Run the parity script below | Prints `rows=104/104 ids=11/11 ok=True` and exits 0 |
 | AC-GLOSSARY-02 | Explicit test item | Scan both files with the repository reserved-wording gate | 0 matches |
-| AC-GLOSSARY-03 | Explicit test item | Compare paired front-matter fields other than `title`/`language`, and compare heading depth sequences of both files | 0 mismatches, 13 headings per file with equal depths |
 | AC-GLOSSARY-04 | Explicit test item | Resolve every relative Markdown link in both files against the repository tree | 0 dead links |
 
 ```sh

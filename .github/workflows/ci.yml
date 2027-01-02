@@ -1,5 +1,5 @@
-# 中文：CI 工作流：仅负责快速测试（原生 Linux x86_64 构建、CTest、安装脚本检查）；构建与发布由 release.yml 负责。
-# English: CI workflow: fast tests only (native Linux x86_64 build, CTest, installer checks); building and publishing are handled by release.yml.
+# 中文：CI 工作流：文档/脚本检查与原生 Linux x86_64 构建测试。
+# English: CI workflow: documentation/script lint and native Linux x86_64 build and test.
 name: CI
 
 on:
@@ -16,10 +16,28 @@ concurrency:
   cancel-in-progress: true
 
 jobs:
+  lint:
+    name: docs and script lint
+    runs-on: ubuntu-26.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Documentation quality gate
+        run: python3 scripts/check_docs.py
+
+      - name: Python syntax check
+        run: python3 -m py_compile scripts/*.py tests/*.py benchmarks/*.py
+
+      - name: Shell syntax check
+        run: |
+          set -eu
+          sh -n scripts/*.sh tests/*.sh install.sh
+
   test:
     name: test (Linux x86_64)
     runs-on: ubuntu-26.04
-    timeout-minutes: 10
+    timeout-minutes: 15
     steps:
       - uses: actions/checkout@v4
 
@@ -34,12 +52,8 @@ jobs:
       - name: Installer checks
         run: |
           set -eu
-          sh -n install.sh
           sh install.sh --help
           pwsh -NoProfile -Command '$tokens = $null; $errors = $null; [System.Management.Automation.Language.Parser]::ParseFile((Resolve-Path "install.ps1"), [ref]$tokens, [ref]$errors) | Out-Null; if ($errors.Count -gt 0) { $errors | ForEach-Object { Write-Error $_ }; exit 1 }'
-
-      - name: Documentation quality gate
-        run: python3 scripts/check_docs.py
 
       - name: Build and test Linux x86_64 natively
         run: |
@@ -48,3 +62,9 @@ jobs:
             -DCMAKE_C_COMPILER=clang -DCMAKE_BUILD_TYPE=Release
           cmake --build build/linux-x86_64 --parallel
           ctest --test-dir build/linux-x86_64 --output-on-failure
+
+      - name: Bilingual and site checks
+        run: |
+          set -eu
+          build/linux-x86_64/li bilingual-check --root .
+          build/linux-x86_64/li site --check
