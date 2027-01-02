@@ -8,7 +8,7 @@ Documentation: [docs/README.md](docs/README.md) · Website source: [website/](we
 
 ## Status
 
-Current release: **1.0.5**.
+Current release: **1.0.6**.
 
 > **Implementation boundary.** The compiler implements a subset of the language specification. The current front end supports `i32`/`bool`/`()`, functions, `let`/`if`/`while`/`return`, modules, and FFI declarations; structs, floating-point execution, full arrays/strings, and generics are specified but not implemented. See the [implementation boundary](docs/architecture/README.md#6-current-implementation-boundary) for the exact scope.
 
@@ -92,18 +92,6 @@ The program exits with status `42`. `li check hello.li` runs the front end and s
 | [Website source](website/README.md) | Next.js site: default English, Chinese routes, light and dark themes |
 
 All repository documentation is maintained as paired English and Simplified Chinese files. The website renders both languages from the same sources.
-
-## Development
-
-Run the website locally:
-
-```sh
-cd website
-pnpm install
-pnpm dev
-```
-
-`pnpm build` in `website/` produces a static export under `website/out/`. Run `python3 scripts/check_docs.py`, `<build>/li bilingual-check --root .`, and `<build>/li site --check` after changing documentation. Start with the [development guide](docs/development/README.md) and [architecture documentation](docs/architecture/README.md).
 
 ## Community and support
 

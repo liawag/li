@@ -4,6 +4,12 @@ All notable changes to li are documented in this file. Versions follow semantic 
 
 ## [Unreleased]
 
+## [1.0.6] - 2027-01-02
+
+### Changed
+
+- Removed the `Development` section from `README.md` and `README.zh-CN.md`; website and documentation-check instructions remain in the development guide and website README.
+
 ## [1.0.5] - 2027-01-02
 
 ### Added

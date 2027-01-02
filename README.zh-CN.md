@@ -8,7 +8,7 @@ li 是一个面向静态类型双语编程语言的自研编译器与工具链�
 
 ## 当前状态
 
-当前发布版本：**1.0.5**。
+当前发布版本：**1.0.6**。
 
 > **实现边界。** 编译器实现了语言规范的一个子集。当前前端支持 `i32`/`bool`/`()`、函数、`let`/`if`/`while`/`return`、模块与 FFI 声明；结构体、浮点执行、完整数组/字符串与泛型已在规范中定义但尚未实现。准确范围见[当前实现边界](docs/architecture/README.zh-CN.md#6-当前实现边界)。
 
@@ -92,18 +92,6 @@ echo $?
 | [官网源码](website/README.md) | Next.js 站点：默认英文、中文路由、浅色与深色主题 |
 
 仓库文档均以英文与简体中文成对维护，官网从同一份文档源渲染两种语言。
-
-## 开发
-
-本地运行官网：
-
-```sh
-cd website
-pnpm install
-pnpm dev
-```
-
-在 `website/` 中运行 `pnpm build` 会在 `website/out/` 生成静态站点。修改文档后运行 `python3 scripts/check_docs.py`、`<build>/li bilingual-check --root .` 与 `<build>/li site --check`。请先阅读[开发指南](docs/development/README.zh-CN.md)与[架构文档](docs/architecture/README.zh-CN.md)。
 
 ## 社区与支持
 
