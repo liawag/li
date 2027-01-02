@@ -1,5 +1,5 @@
-/* 中文：x86_64 Linux 原生后端：将 M1 子集 IR 降至自研目标对象（32 位 i32/bool 槽位、栈传参内部约定）。 */
-/* English: x86_64 Linux native backend: lower M1-subset IR to a self-built object (32-bit i32/bool slots, internal stack-argument convention). */
+/* 中文：x86_64 Linux 原生后端：将 M1 子集 IR 降至自研目标对象；内部约定保留 rbx/rsi/rdi/r8-r10/r12-r15，热槽位分配到寄存器。 */
+/* English: x86_64 Linux native backend: lower M1-subset IR to a self-built object; the internal convention preserves rbx/rsi/rdi/r8-r10/r12-r15 and assigns hot slots to registers. */
 #include "li/x86_64.h"
 
 #include "li/lexer.h"
@@ -7,6 +7,10 @@
 #include <limits.h>
 #include <stdlib.h>
 #include <string.h>
+
+#define X64_SCRATCH_EAX 0
+#define X64_SCRATCH_ECX 1
+#define X64_MAX_REG_SLOTS 10
 
 typedef struct {
     li_object *obj;
@@ -28,6 +32,28 @@ typedef struct {
     size_t cap;
     bool oom;
 } x64_fixups;
+
+typedef enum {
+    X64_LOC_STACK = 0,
+    X64_LOC_REG = 1
+} x64_loc_kind;
+
+typedef struct {
+    x64_loc_kind kind;
+    int reg;
+    int32_t disp;
+} x64_loc;
+
+typedef struct {
+    x64_loc *slots;
+    int regs[X64_MAX_REG_SLOTS];
+    int reg_count;
+} x64_alloc;
+
+typedef struct {
+    int slot;
+    int uses;
+} x64_cand;
 
 static bool basic_type(const li_type *t)
 {
@@ -79,37 +105,53 @@ static void emit_i32(x64_builder *b, int32_t value)
     emit_u32(b, (uint32_t)value);
 }
 
-static int32_t local_disp(int slot)
+/* 中文：按需发出 32 位操作数的 REX 前缀；R 扩展 reg 字段，B 扩展 rm/base 字段。 */
+/* English: Emit the REX prefix for 32-bit operands when needed; R extends the reg field and B the rm/base field. */
+static void emit_rex(x64_builder *b, bool reg_ext, bool base_ext)
 {
-    return -4 * (slot + 1);
+    uint8_t rex = (uint8_t)(0x40u | (reg_ext ? 0x04u : 0u) |
+                            (base_ext ? 0x01u : 0u));
+    if (rex != 0x40u) {
+        emit_u8(b, rex);
+    }
 }
 
-static int32_t temp_disp(int local_count, int temp)
+/* 中文：mov dst32, src32（0x89 /r）。 */
+/* English: mov dst32, src32 (0x89 /r). */
+static void emit_mov_r32_r32(x64_builder *b, int dst, int src)
 {
-    return -4 * (local_count + temp + 1);
+    emit_rex(b, src >= 8, dst >= 8);
+    emit_u8(b, 0x89);
+    emit_u8(b, (uint8_t)(0xC0u | ((unsigned)(src & 7) << 3) |
+                         (unsigned)(dst & 7)));
 }
 
-/* 中文：movl disp32(%rbp), %eax。 / English: movl disp32(%rbp), %eax. */
-static void emit_load_rbp_eax(x64_builder *b, int32_t disp)
+/* 中文：mov dst32, imm32。 */
+/* English: mov dst32, imm32. */
+static void emit_mov_r32_imm(x64_builder *b, int dst, uint32_t imm)
 {
-    static const uint8_t op[] = {0x8B, 0x85};
-    emit_raw(b, op, sizeof(op));
+    emit_rex(b, false, dst >= 8);
+    emit_u8(b, (uint8_t)(0xB8u + (unsigned)(dst & 7)));
+    emit_u32(b, imm);
+}
+
+/* 中文：mov dst32, disp32(%rbp)。 */
+/* English: mov dst32, disp32(%rbp). */
+static void emit_load_rbp_to_reg(x64_builder *b, int dst, int32_t disp)
+{
+    emit_rex(b, dst >= 8, false);
+    emit_u8(b, 0x8B);
+    emit_u8(b, (uint8_t)(0x80u | ((unsigned)(dst & 7) << 3) | 5u));
     emit_i32(b, disp);
 }
 
-/* 中文：movl disp32(%rbp), %ecx。 / English: movl disp32(%rbp), %ecx. */
-static void emit_load_rbp_ecx(x64_builder *b, int32_t disp)
+/* 中文：mov src32, disp32(%rbp)。 */
+/* English: mov src32, disp32(%rbp). */
+static void emit_store_reg_to_rbp(x64_builder *b, int src, int32_t disp)
 {
-    static const uint8_t op[] = {0x8B, 0x8D};
-    emit_raw(b, op, sizeof(op));
-    emit_i32(b, disp);
-}
-
-/* 中文：movl %eax, disp32(%rbp)。 / English: movl %eax, disp32(%rbp). */
-static void emit_store_eax_rbp(x64_builder *b, int32_t disp)
-{
-    static const uint8_t op[] = {0x89, 0x85};
-    emit_raw(b, op, sizeof(op));
+    emit_rex(b, src >= 8, false);
+    emit_u8(b, 0x89);
+    emit_u8(b, (uint8_t)(0x80u | ((unsigned)(src & 7) << 3) | 5u));
     emit_i32(b, disp);
 }
 
@@ -143,6 +185,76 @@ static void emit_stack_adjust(x64_builder *b, bool subtract, uint32_t amount)
         emit_raw(b, add_op, sizeof(add_op));
     }
     emit_u32(b, amount);
+}
+
+/* 中文：push 64 位通用寄存器，用于保存内部调用约定的非易失寄存器。 */
+/* English: Push a 64-bit general register to save a non-volatile register of the internal convention. */
+static void emit_push_reg64(x64_builder *b, int reg)
+{
+    if (reg >= 8) {
+        emit_u8(b, 0x41);
+    }
+    emit_u8(b, (uint8_t)(0x50 + (reg & 7)));
+}
+
+/* 中文：pop 64 位通用寄存器。 / English: Pop a 64-bit general register. */
+static void emit_pop_reg64(x64_builder *b, int reg)
+{
+    if (reg >= 8) {
+        emit_u8(b, 0x41);
+    }
+    emit_u8(b, (uint8_t)(0x58 + (reg & 7)));
+}
+
+static void emit_load_slot_to_reg(x64_builder *b, const x64_loc *loc,
+                                  int dst_reg)
+{
+    if (loc->kind == X64_LOC_REG) {
+        if (loc->reg != dst_reg) {
+            emit_mov_r32_r32(b, dst_reg, loc->reg);
+        }
+    } else {
+        emit_load_rbp_to_reg(b, dst_reg, loc->disp);
+    }
+}
+
+static void emit_store_reg_to_slot(x64_builder *b, const x64_loc *loc,
+                                   int src_reg)
+{
+    if (loc->kind == X64_LOC_REG) {
+        if (loc->reg != src_reg) {
+            emit_mov_r32_r32(b, loc->reg, src_reg);
+        }
+    } else {
+        emit_store_reg_to_rbp(b, src_reg, loc->disp);
+    }
+}
+
+/* 中文：在两个槽位之间复制 32 位值，优先使用直接寄存器传送。 */
+/* English: Copy a 32-bit value between two slots, preferring direct register moves. */
+static void emit_copy_slot(x64_builder *b, const x64_loc *dst,
+                           const x64_loc *src)
+{
+    if (dst->kind == X64_LOC_REG && src->kind == X64_LOC_REG) {
+        emit_mov_r32_r32(b, dst->reg, src->reg);
+    } else if (dst->kind == X64_LOC_REG) {
+        emit_load_rbp_to_reg(b, dst->reg, src->disp);
+    } else if (src->kind == X64_LOC_REG) {
+        emit_store_reg_to_rbp(b, src->reg, dst->disp);
+    } else {
+        emit_load_rbp_to_reg(b, X64_SCRATCH_EAX, src->disp);
+        emit_store_reg_to_rbp(b, X64_SCRATCH_EAX, dst->disp);
+    }
+}
+
+static void emit_store_imm_to_slot(x64_builder *b, const x64_loc *dst,
+                                   uint32_t imm)
+{
+    if (dst->kind == X64_LOC_REG) {
+        emit_mov_r32_imm(b, dst->reg, imm);
+    } else {
+        emit_store_imm_rbp(b, dst->disp, imm);
+    }
 }
 
 static void fixup_push(x64_fixups *fixups, size_t disp_offset,
@@ -188,6 +300,180 @@ static int find_function_x64(const li_program *program, const char *name,
 static bool temp_ok(int temp, int temp_count)
 {
     return temp >= 0 && temp < temp_count;
+}
+
+static bool bump_slot_use(int *counts, int total_slots, int slot)
+{
+    if (slot < 0 || slot >= total_slots) {
+        return false;
+    }
+    counts[slot]++;
+    return true;
+}
+
+/* 中文：统计局部槽位与临时槽位的引用次数，作为热寄存器分配的确定性依据。 */
+/* English: Count references to local and temporary slots as the deterministic basis for hot-register allocation. */
+static bool collect_slot_uses(const li_ir_function *irfn, int local_count,
+                              int temp_count, int *counts)
+{
+    int total_slots = local_count + temp_count;
+    for (size_t i = 0; i < irfn->insn_count; i++) {
+        const li_ir_insn *in = &irfn->insns[i];
+        int dslot = temp_count > 0 ? local_count + in->dst : -1;
+        int s1slot = temp_count > 0 ? local_count + in->src1 : -1;
+        int s2slot = temp_count > 0 ? local_count + in->src2 : -1;
+        switch (in->op) {
+        case LI_IR_CONST:
+            if (!bump_slot_use(counts, total_slots, dslot)) {
+                return false;
+            }
+            break;
+        case LI_IR_LOAD:
+            if (!bump_slot_use(counts, total_slots, dslot) ||
+                !bump_slot_use(counts, total_slots, in->src1)) {
+                return false;
+            }
+            break;
+        case LI_IR_STORE:
+            if (!bump_slot_use(counts, total_slots, in->src1) ||
+                (in->src2 < 0 || in->src2 >= temp_count ||
+                 !bump_slot_use(counts, total_slots, s2slot))) {
+                return false;
+            }
+            break;
+        case LI_IR_MOVE:
+            if (!bump_slot_use(counts, total_slots, dslot) ||
+                (in->src1 < 0 || in->src1 >= temp_count ||
+                 !bump_slot_use(counts, total_slots, s1slot))) {
+                return false;
+            }
+            break;
+        case LI_IR_UNARY:
+            if (!bump_slot_use(counts, total_slots, dslot) ||
+                (in->src1 < 0 || in->src1 >= temp_count ||
+                 !bump_slot_use(counts, total_slots, s1slot))) {
+                return false;
+            }
+            break;
+        case LI_IR_BINARY:
+            if (!bump_slot_use(counts, total_slots, dslot) ||
+                (in->src1 < 0 || in->src1 >= temp_count ||
+                 !bump_slot_use(counts, total_slots, s1slot)) ||
+                (in->src2 < 0 || in->src2 >= temp_count ||
+                 !bump_slot_use(counts, total_slots, s2slot))) {
+                return false;
+            }
+            break;
+        case LI_IR_CALL:
+            if (in->arg_count < 0 || in->arg_count > 8 ||
+                (in->arg_count > 0 && in->args == NULL) ||
+                !bump_slot_use(counts, total_slots, dslot)) {
+                return false;
+            }
+            for (int a = 0; a < in->arg_count; a++) {
+                int arg = in->args[a];
+                if (arg < 0 || arg >= temp_count ||
+                    !bump_slot_use(counts, total_slots,
+                                   local_count + arg)) {
+                    return false;
+                }
+            }
+            break;
+        case LI_IR_LABEL:
+        case LI_IR_JUMP:
+            break;
+        case LI_IR_JUMP_IF_FALSE:
+        case LI_IR_JUMP_IF_TRUE:
+            if (in->src1 < 0 || in->src1 >= temp_count ||
+                !bump_slot_use(counts, total_slots, s1slot)) {
+                return false;
+            }
+            break;
+        case LI_IR_RETURN:
+            if (in->src1 >= 0 &&
+                (in->src1 >= temp_count ||
+                 !bump_slot_use(counts, total_slots, s1slot))) {
+                return false;
+            }
+            break;
+        default:
+            break;
+        }
+    }
+    return true;
+}
+
+static bool alloc_slots(x64_alloc *alloc, const li_ir_function *irfn,
+                        const li_fn *src, int local_count, int temp_count)
+{
+    int total_slots = local_count + temp_count;
+    memset(alloc, 0, sizeof(*alloc));
+    if (total_slots == 0) {
+        return true;
+    }
+    alloc->slots = (x64_loc *)calloc((size_t)total_slots, sizeof(x64_loc));
+    int *counts = (int *)calloc((size_t)total_slots, sizeof(int));
+    x64_cand *cands =
+        (x64_cand *)calloc((size_t)total_slots, sizeof(x64_cand));
+    if (alloc->slots == NULL || counts == NULL || cands == NULL) {
+        free(counts);
+        free(cands);
+        free(alloc->slots);
+        alloc->slots = NULL;
+        return false;
+    }
+    for (int i = 0; i < total_slots; i++) {
+        alloc->slots[i].kind = X64_LOC_STACK;
+        alloc->slots[i].reg = -1;
+        alloc->slots[i].disp = -4 * (i + 1);
+    }
+    bool ok = collect_slot_uses(irfn, local_count, temp_count, counts);
+    for (size_t i = 0; ok && i < src->param_count; i++) {
+        ok = bump_slot_use(counts, total_slots, src->params[i].slot);
+    }
+    if (!ok) {
+        free(counts);
+        free(cands);
+        free(alloc->slots);
+        alloc->slots = NULL;
+        return false;
+    }
+    for (int i = 0; i < total_slots; i++) {
+        cands[i].slot = i;
+        cands[i].uses = counts[i];
+    }
+    for (int i = 1; i < total_slots; i++) {
+        x64_cand key = cands[i];
+        int j = i - 1;
+        while (j >= 0 &&
+               (cands[j].uses < key.uses ||
+                (cands[j].uses == key.uses &&
+                 cands[j].slot > key.slot))) {
+            cands[j + 1] = cands[j];
+            j--;
+        }
+        cands[j + 1] = key;
+    }
+    /* 中文：仅分配引用次数大于零的热槽位，避免无谓的保存/恢复开销；syscall 会破坏 r11，故不分配 r11。 */
+    /* English: Allocate only hot slots with nonzero uses to avoid needless save/restore overhead; r11 is excluded because syscall clobbers it. */
+    static const int preferred_regs[X64_MAX_REG_SLOTS] = {
+        3, 6, 7, 8, 9, 10, 12, 13, 14, 15
+    };
+    for (int i = 0; i < total_slots &&
+                    alloc->reg_count < X64_MAX_REG_SLOTS; i++) {
+        if (cands[i].uses <= 0) {
+            break;
+        }
+        int slot = cands[i].slot;
+        int reg = preferred_regs[alloc->reg_count];
+        alloc->slots[slot].kind = X64_LOC_REG;
+        alloc->slots[slot].reg = reg;
+        alloc->regs[alloc->reg_count] = reg;
+        alloc->reg_count++;
+    }
+    free(counts);
+    free(cands);
+    return true;
 }
 
 static bool emit_binary_op(x64_builder *b, uint32_t op)
@@ -262,12 +548,18 @@ static bool emit_function(x64_builder *b, size_t fn_index)
         return false;
     }
 
+    x64_alloc alloc;
+    if (!alloc_slots(&alloc, irfn, src, local_count, temp_count)) {
+        return false;
+    }
+
     /* 中文：函数间按 16 字节对齐，便于审计机器码边界。 */
     /* English: Align functions to 16 bytes for auditable machine-code boundaries. */
     while ((b->obj->text.len % 16u) != 0) {
         emit_u8(b, 0x90);
     }
     if (b->oom || b->obj->text.len > UINT32_MAX) {
+        free(alloc.slots);
         return false;
     }
     uint32_t fn_start = (uint32_t)b->obj->text.len;
@@ -277,6 +569,7 @@ static bool emit_function(x64_builder *b, size_t fn_index)
         (uint32_t *)malloc((size_t)(label_count + 1) * sizeof(uint32_t));
     if (label_offsets == NULL) {
         b->oom = true;
+        free(alloc.slots);
         return false;
     }
     for (int i = 0; i <= label_count; i++) {
@@ -285,12 +578,15 @@ static bool emit_function(x64_builder *b, size_t fn_index)
     uint32_t ret_label = (uint32_t)label_count;
     x64_fixups fixups = {0};
 
-    /* 中文：序言 push rbp; mov rbp, rsp; sub rsp, frame。 */
-    /* English: Prologue push rbp; mov rbp, rsp; sub rsp, frame. */
+    /* 中文：序言 push rbp; mov rbp, rsp; sub rsp, frame; 保存被本函数使用的内部非易失寄存器。 */
+    /* English: Prologue push rbp; mov rbp, rsp; sub rsp, frame; save internal non-volatile registers used by this function. */
     emit_u8(b, 0x55);
     static const uint8_t mov_rbp_rsp[] = {0x48, 0x89, 0xE5};
     emit_raw(b, mov_rbp_rsp, sizeof(mov_rbp_rsp));
     emit_stack_adjust(b, true, (uint32_t)frame_bytes);
+    for (int i = 0; i < alloc.reg_count; i++) {
+        emit_push_reg64(b, alloc.regs[i]);
+    }
     if (src->return_type != NULL && src->return_type->kind == LI_TK_UNIT) {
         static const uint8_t xor_eax[] = {0x31, 0xC0};
         emit_raw(b, xor_eax, sizeof(xor_eax));
@@ -300,12 +596,13 @@ static bool emit_function(x64_builder *b, size_t fn_index)
         if (slot < 0 || slot >= local_count) {
             free(label_offsets);
             free(fixups.items);
+            free(alloc.slots);
             return false;
         }
-        /* 中文：栈上传参布局 [rbp+16+8*i]，写入局部槽位。 */
-        /* English: Stack argument layout [rbp+16+8*i], stored into the local slot. */
-        emit_load_rbp_eax(b, (int32_t)(16 + 8 * (int)i));
-        emit_store_eax_rbp(b, local_disp(slot));
+        /* 中文：栈上传参布局 [rbp+16+8*i]，写入局部槽位（寄存器或栈）。 */
+        /* English: Stack argument layout [rbp+16+8*i], stored into the local slot (register or stack). */
+        emit_load_rbp_to_reg(b, X64_SCRATCH_EAX, (int32_t)(16 + 8 * (int)i));
+        emit_store_reg_to_slot(b, &alloc.slots[slot], X64_SCRATCH_EAX);
     }
 
     for (size_t idx = 0; idx < irfn->insn_count && !b->oom; idx++) {
@@ -315,38 +612,40 @@ static bool emit_function(x64_builder *b, size_t fn_index)
             if (!temp_ok(in->dst, temp_count)) {
                 goto fail;
             }
-            emit_store_imm_rbp(b, temp_disp(local_count, in->dst), in->imm);
+            emit_store_imm_to_slot(
+                b, &alloc.slots[local_count + in->dst], in->imm);
             break;
         case LI_IR_LOAD:
             if (!temp_ok(in->dst, temp_count) ||
                 in->src1 < 0 || in->src1 >= local_count) {
                 goto fail;
             }
-            emit_load_rbp_eax(b, local_disp(in->src1));
-            emit_store_eax_rbp(b, temp_disp(local_count, in->dst));
+            emit_copy_slot(b, &alloc.slots[local_count + in->dst],
+                           &alloc.slots[in->src1]);
             break;
         case LI_IR_STORE:
             if (in->src1 < 0 || in->src1 >= local_count ||
                 !temp_ok(in->src2, temp_count)) {
                 goto fail;
             }
-            emit_load_rbp_eax(b, temp_disp(local_count, in->src2));
-            emit_store_eax_rbp(b, local_disp(in->src1));
+            emit_copy_slot(b, &alloc.slots[in->src1],
+                           &alloc.slots[local_count + in->src2]);
             break;
         case LI_IR_MOVE:
             if (!temp_ok(in->dst, temp_count) ||
                 !temp_ok(in->src1, temp_count)) {
                 goto fail;
             }
-            emit_load_rbp_eax(b, temp_disp(local_count, in->src1));
-            emit_store_eax_rbp(b, temp_disp(local_count, in->dst));
+            emit_copy_slot(b, &alloc.slots[local_count + in->dst],
+                           &alloc.slots[local_count + in->src1]);
             break;
         case LI_IR_UNARY:
             if (!temp_ok(in->dst, temp_count) ||
                 !temp_ok(in->src1, temp_count)) {
                 goto fail;
             }
-            emit_load_rbp_eax(b, temp_disp(local_count, in->src1));
+            emit_load_slot_to_reg(
+                b, &alloc.slots[local_count + in->src1], X64_SCRATCH_EAX);
             if (in->imm == LI_TT_MINUS) {
                 emit_u8(b, 0xF7);
                 emit_u8(b, 0xD8); /* 中文：neg eax。 / English: neg eax. */
@@ -362,7 +661,8 @@ static bool emit_function(x64_builder *b, size_t fn_index)
             } else {
                 goto fail;
             }
-            emit_store_eax_rbp(b, temp_disp(local_count, in->dst));
+            emit_store_reg_to_slot(
+                b, &alloc.slots[local_count + in->dst], X64_SCRATCH_EAX);
             break;
         case LI_IR_BINARY:
             if (!temp_ok(in->dst, temp_count) ||
@@ -373,12 +673,15 @@ static bool emit_function(x64_builder *b, size_t fn_index)
             if (in->imm == LI_TT_AMPAMP || in->imm == LI_TT_PIPEPIPE) {
                 goto fail;
             }
-            emit_load_rbp_eax(b, temp_disp(local_count, in->src1));
-            emit_load_rbp_ecx(b, temp_disp(local_count, in->src2));
+            emit_load_slot_to_reg(
+                b, &alloc.slots[local_count + in->src1], X64_SCRATCH_EAX);
+            emit_load_slot_to_reg(
+                b, &alloc.slots[local_count + in->src2], X64_SCRATCH_ECX);
             if (!emit_binary_op(b, in->imm)) {
                 goto fail;
             }
-            emit_store_eax_rbp(b, temp_disp(local_count, in->dst));
+            emit_store_reg_to_slot(
+                b, &alloc.slots[local_count + in->dst], X64_SCRATCH_EAX);
             break;
         case LI_IR_CALL: {
             if (in->arg_count < 0 || in->arg_count > 8 ||
@@ -400,7 +703,9 @@ static bool emit_function(x64_builder *b, size_t fn_index)
             uint32_t area = (arg_bytes + 15u) & ~15u;
             emit_stack_adjust(b, true, area);
             for (int a = 0; a < in->arg_count; a++) {
-                emit_load_rbp_eax(b, temp_disp(local_count, in->args[a]));
+                emit_load_slot_to_reg(
+                    b, &alloc.slots[local_count + in->args[a]],
+                    X64_SCRATCH_EAX);
                 emit_store_eax_rsp(b, (uint32_t)a * 8u);
             }
             if (b->oom || b->obj->text.len > UINT32_MAX - 5u) {
@@ -416,7 +721,8 @@ static bool emit_function(x64_builder *b, size_t fn_index)
                 goto fail;
             }
             emit_stack_adjust(b, false, area);
-            emit_store_eax_rbp(b, temp_disp(local_count, in->dst));
+            emit_store_reg_to_slot(
+                b, &alloc.slots[local_count + in->dst], X64_SCRATCH_EAX);
             break;
         }
         case LI_IR_LABEL:
@@ -445,7 +751,8 @@ static bool emit_function(x64_builder *b, size_t fn_index)
                 b->obj->text.len > UINT32_MAX - 8u) {
                 goto fail;
             }
-            emit_load_rbp_eax(b, temp_disp(local_count, in->src1));
+            emit_load_slot_to_reg(
+                b, &alloc.slots[local_count + in->src1], X64_SCRATCH_EAX);
             emit_u8(b, 0x85);
             emit_u8(b, 0xC0); /* 中文：test eax, eax。 / English: test eax, eax. */
             emit_u8(b, 0x0F);
@@ -461,7 +768,9 @@ static bool emit_function(x64_builder *b, size_t fn_index)
                 static const uint8_t xor_eax[] = {0x31, 0xC0};
                 emit_raw(b, xor_eax, sizeof(xor_eax));
             } else {
-                emit_load_rbp_eax(b, temp_disp(local_count, in->src1));
+                emit_load_slot_to_reg(
+                    b, &alloc.slots[local_count + in->src1],
+                    X64_SCRATCH_EAX);
             }
             if (b->obj->text.len > UINT32_MAX - 5u) {
                 goto fail;
@@ -478,6 +787,11 @@ static bool emit_function(x64_builder *b, size_t fn_index)
         goto fail;
     }
     label_offsets[ret_label] = (uint32_t)b->obj->text.len;
+    /* 中文：收尾：逆序恢复内部非易失寄存器，然后 leave; ret。 */
+    /* English: Epilogue: restore internal non-volatile registers in reverse order, then leave; ret. */
+    for (int i = alloc.reg_count - 1; i >= 0; i--) {
+        emit_pop_reg64(b, alloc.regs[i]);
+    }
     emit_u8(b, 0xC9); /* 中文：leave（恢复 rsp/rbp）。 / English: leave (restore rsp/rbp). */
     emit_u8(b, 0xC3); /* 中文：ret。 / English: ret. */
     if (b->oom) {
@@ -507,11 +821,13 @@ static bool emit_function(x64_builder *b, size_t fn_index)
     }
     free(label_offsets);
     free(fixups.items);
+    free(alloc.slots);
     return !b->oom;
 
 fail:
     free(label_offsets);
     free(fixups.items);
+    free(alloc.slots);
     return false;
 }
 
