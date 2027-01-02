@@ -1,0 +1,15 @@
+lock-version = 1
+
+[[root]]
+name = "li_embedded_rtos"
+version = "0.1.0"
+target = "x86_64-unknown-linux-gnu"
+target-desc-hash = "sha256:3d7c28ab2e47e14b211198786cf2e67725c90853066370f6f638dd61434a9cfe"
+profile = "release"
+features = ["default"]
+permissions = []
+
+[metadata]
+lock-signer = "test-signing"
+lock-pubkey = "9946201f4451da3bbc2fbe9c3109adb67c972d031931db1a4dc588c7bdfce62c"
+lock-signature = "d5eeddcb0b5ef2eb9ac2cedc5b08b8988e1ba3d48229d14ebdf939b735572c1d996ca899c6333164eef139dd2d654d9a5fdbd8dfd11c758c2f9655b3fa365708"

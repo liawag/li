@@ -1,0 +1,10 @@
+@entry(main)
+pub fn main() -> i32 {
+    if rtos_compute(2, 5) != 26 { return 10; }
+    if 实时系统计算(2, 5) != 26 { return 21; }
+    if rtos_compute(7, 3) != 32 { return 12; }
+    if 实时系统计算(7, 3) != 32 { return 23; }
+    if rtos_compute(11, 9) != 52 { return 14; }
+    if 实时系统计算(11, 9) != 52 { return 25; }
+    return 0;
+}

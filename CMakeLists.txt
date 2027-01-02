@@ -1,7 +1,7 @@
 # 中文：li 编译器 CMake 构建（Clang 为主机编译器，目标语言 C11）。
 # English: li compiler CMake build (Clang as host compiler, target language C11).
 cmake_minimum_required(VERSION 3.20)
-project(li VERSION 0.8.0 LANGUAGES C)
+project(li VERSION 1.0.0 LANGUAGES C)
 
 find_package(Python3 REQUIRED COMPONENTS Interpreter)
 
@@ -42,6 +42,19 @@ add_library(li_core STATIC
     src/runtime_riscv64.c
     src/runtime_armv7.c
     src/runtime_thumbv7em.c
+    src/sandbox.c
+    src/protocol.c
+    src/tools_common.c
+    src/fmt.c
+    src/lint.c
+    src/doc.c
+    src/lsp.c
+    src/dap.c
+    src/crypto.c
+    src/bilingual_check.c
+    src/manifest.c
+    src/site.c
+    src/audit.c
     src/progress.c
 )
 
@@ -65,6 +78,14 @@ target_include_directories(li_core PUBLIC ${CMAKE_CURRENT_SOURCE_DIR}/include ${
 
 add_executable(li src/main.c)
 target_link_libraries(li PRIVATE li_core)
+
+if(UNIX)
+    foreach(LI_TOOL fmt lint doc lsp dap)
+        add_executable(li-${LI_TOOL} src/tool_main.c)
+        target_link_libraries(li-${LI_TOOL} PRIVATE li_core)
+        target_compile_definitions(li-${LI_TOOL} PRIVATE LI_TOOL_CMD="${LI_TOOL}")
+    endforeach()
+endif()
 
 # 中文：开发期 IR 解释器只用于内部语义冒烟与测试，不链接进交付的 li 二进制，也不安装。
 # English: The development-time IR interpreter is used only for internal semantic smoke tests; it is not linked into the delivered li binary and is not installed.
@@ -133,6 +154,10 @@ add_executable(test_ffi tests/test_ffi.c)
 target_link_libraries(test_ffi PRIVATE li_core)
 add_test(NAME test_ffi COMMAND test_ffi)
 
+add_executable(test_crypto tests/test_crypto.c)
+target_link_libraries(test_crypto PRIVATE li_core)
+add_test(NAME test_crypto COMMAND test_crypto)
+
 find_package(Python3 COMPONENTS Interpreter QUIET)
 if(Python3_Interpreter_FOUND)
     add_test(NAME image_formats
@@ -142,6 +167,12 @@ if(Python3_Interpreter_FOUND)
 endif()
 
 if(UNIX)
+    # 中文：测试专用分配失败注入共享库（不安装，不进入交付物）。
+    # English: Test-only allocation failure injection shared library (not installed, not a deliverable).
+    add_library(li_alloc_fail SHARED tests/alloc_fail.c)
+    set_target_properties(li_alloc_fail PROPERTIES OUTPUT_NAME "li_alloc_fail")
+    add_test(NAME alloc_fail
+        COMMAND ${Python3_EXECUTABLE} ${CMAKE_CURRENT_SOURCE_DIR}/tests/run_alloc_fail.py $<TARGET_FILE:li> $<TARGET_FILE:li_alloc_fail>)
     add_test(NAME e2e
         COMMAND sh ${CMAKE_CURRENT_SOURCE_DIR}/tests/run_tests.sh
     )
@@ -167,6 +198,20 @@ if(UNIX)
     )
     set_tests_properties(diagnostics PROPERTIES ENVIRONMENT
         "LI_INTERP=$<TARGET_FILE:li_interp>;BUILD_DIR=${CMAKE_CURRENT_BINARY_DIR}")
+    add_test(NAME tools_suite
+        COMMAND ${Python3_EXECUTABLE} ${CMAKE_CURRENT_SOURCE_DIR}/tests/run_tools_tests.py
+    )
+    set_tests_properties(tools_suite PROPERTIES ENVIRONMENT
+        "LI_BIN=$<TARGET_FILE:li>")
+    add_test(NAME pkg_suite
+        COMMAND ${Python3_EXECUTABLE} ${CMAKE_CURRENT_SOURCE_DIR}/tests/run_pkg_tests.py
+    )
+    set_tests_properties(pkg_suite PROPERTIES ENVIRONMENT
+        "LI_BIN=$<TARGET_FILE:li>")
 endif()
 
-install(TARGETS li RUNTIME DESTINATION bin)
+if(UNIX)
+    install(TARGETS li li-fmt li-lint li-doc li-lsp li-dap RUNTIME DESTINATION bin)
+else()
+    install(TARGETS li RUNTIME DESTINATION bin)
+endif()

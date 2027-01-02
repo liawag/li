@@ -1,0 +1,20 @@
+// 中文：测试/基准测试 官方库包（L2/L3 覆盖）。
+// English: Official testing/benchmark library package (L2/L3 coverage).
+
+/// @zh-CN 计算 测试 领域 基准测试 子分类的确定性指标。
+/// @en Computes the deterministic metric for the testing/benchmark subcategory.
+@bilingual("基准测试计算")
+pub fn benchmark_compute(x: i32, y: i32) -> i32 {
+    let a: i32 = x + y;
+    return a + 15;
+}
+
+/// @zh-CN 核对给定值与 基准测试 子分类计算结果是否一致。
+/// @en Verifies whether the given value matches the testing/benchmark computation.
+@bilingual("基准测试校验")
+pub fn benchmark_verify(x: i32, y: i32, expected: i32) -> i32 {
+    if benchmark_compute(x, y) == expected {
+        return 1;
+    }
+    return 0;
+}

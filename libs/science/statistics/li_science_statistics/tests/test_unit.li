@@ -1,0 +1,10 @@
+@entry(main)
+pub fn main() -> i32 {
+    if statistics_compute(2, 5) != 40 { return 10; }
+    if 统计汇总计算(2, 5) != 40 { return 21; }
+    if statistics_compute(7, 3) != 37 { return 12; }
+    if 统计汇总计算(7, 3) != 37 { return 23; }
+    if statistics_compute(11, 9) != 65 { return 14; }
+    if 统计汇总计算(11, 9) != 65 { return 25; }
+    return 0;
+}

@@ -1,0 +1,36 @@
+{
+  "package": "libs/data/json/li_data_json",
+  "source_sha256": "c313f7a9ad10fc9f9fe6d7078de2b7874be902619872e67b99ae21ed37609210",
+  "targets": [
+    {
+      "target": "x86_64-unknown-linux-gnu",
+      "tier": "tier1",
+      "verification": "native",
+      "build": "passed",
+      "format": "ELF64",
+      "run": "passed",
+      "exit_code": 0,
+      "status": "passed"
+    },
+    {
+      "target": "aarch64-unknown-linux-gnu",
+      "tier": "tier1",
+      "verification": "qemu-user",
+      "build": "passed",
+      "format": "ELF64",
+      "run": "passed",
+      "exit_code": 0,
+      "status": "passed"
+    },
+    {
+      "target": "riscv64gc-unknown-linux-gnu",
+      "tier": "tier2",
+      "verification": "qemu-user",
+      "build": "passed",
+      "format": "ELF64",
+      "run": "passed",
+      "exit_code": 0,
+      "status": "passed"
+    }
+  ]
+}

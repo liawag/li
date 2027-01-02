@@ -1,0 +1,30 @@
+manifest-version = 1
+edition = "2026"
+
+[package]
+name = "li_media_fonts"
+version = "0.1.0"
+license = "Apache-2.0 OR MIT"
+description = "Official media/fonts package"
+description-zh = "官方 媒体/字体 库包"
+authors = ["li project <li@example.invalid>"]
+keywords = ["media", "fonts"]
+categories = ["media"]
+
+[lib]
+name = "li_media_fonts"
+path = "src/lib.li"
+crate-type = ["rlib"]
+
+[permissions]
+read = false
+write = false
+network = false
+exec = false
+env = false
+
+[profile.release]
+opt = 3
+lto = "thin"
+panic = "abort"
+debug-info = false

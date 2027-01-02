@@ -221,6 +221,8 @@ typedef struct {
     char link_abi_version[32];
     char link_hash[64];
     int abort_on_unwind;
+    char bilingual[128];
+    int has_bilingual;
 } item_attr;
 
 static void attr_init(item_attr *a)
@@ -504,6 +506,18 @@ static bool parse_one_attr(parser *p, item_attr *a)
     if (name->len == 15 && memcmp(tok_text(p, name), "abort_on_unwind", 15) == 0) {
         a->abort_on_unwind = 1;
         return true;
+    }
+    if (name->len == 9 && memcmp(tok_text(p, name), "bilingual", 9) == 0) {
+        if (!expect_tt(p, LI_TT_LPAREN, "'(' after @bilingual")) {
+            return false;
+        }
+        if (!attr_string(p, cur(p), a->bilingual, sizeof(a->bilingual),
+                         "bilingual")) {
+            return false;
+        }
+        advance(p);
+        a->has_bilingual = 1;
+        return expect_tt(p, LI_TT_RPAREN, "')' after @bilingual");
     }
     p_error(p, name->line, name->col, "LI-PARSE-0007",
             "unsupported attribute in M1 subset");
@@ -2026,6 +2040,25 @@ static void parse_item(parser *p)
     fn.cfg_preds = item.cfg_preds;
     fn.cfg_pred_count = item.cfg_count;
     fn.ffi = make_ffi_info(p, &item, false, NULL, 0);
+    if (item.has_bilingual) {
+        char alias[128];
+        const char *src_alias = item.bilingual;
+        /* 中文：别名必须是非空且匹配标识符规则（ASCII 或非 ASCII 标识符）；空别名报 LI-BILINGUAL-0001。 */
+        /* English: alias must be non-empty and a valid identifier; empty alias reports LI-BILINGUAL-0001. */
+        if (src_alias[0] == '\0') {
+            p_error(p, name->line, name->col, "LI-BILINGUAL-0001",
+                    "bilingual alias must not be empty");
+        } else {
+            snprintf(alias, sizeof(alias), "%s", src_alias);
+            fn.bilingual_name = li_arena_strndup(p->sig_arena, alias,
+                                                 strlen(alias));
+            if (fn.bilingual_name == NULL) {
+                p->out->oom = true;
+                return;
+            }
+            fn.bilingual_len = strlen(alias);
+        }
+    }
     if (p->out->oom) {
         return;
     }

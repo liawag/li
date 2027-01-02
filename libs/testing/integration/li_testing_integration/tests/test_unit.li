@@ -1,0 +1,10 @@
+@entry(main)
+pub fn main() -> i32 {
+    if integration_compute(2, 5) != 5 { return 10; }
+    if 集成测试计算(2, 5) != 5 { return 21; }
+    if integration_compute(7, 3) != 5 { return 12; }
+    if 集成测试计算(7, 3) != 5 { return 23; }
+    if integration_compute(11, 9) != 5 { return 14; }
+    if 集成测试计算(11, 9) != 5 { return 25; }
+    return 0;
+}

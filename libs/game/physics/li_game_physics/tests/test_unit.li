@@ -1,0 +1,10 @@
+@entry(main)
+pub fn main() -> i32 {
+    if physics_compute(2, 5) != 61 { return 10; }
+    if 物理计算(2, 5) != 61 { return 21; }
+    if physics_compute(7, 3) != 22 { return 12; }
+    if 物理计算(7, 3) != 22 { return 23; }
+    if physics_compute(11, 9) != 520 { return 14; }
+    if 物理计算(11, 9) != 520 { return 25; }
+    return 0;
+}

@@ -1,0 +1,25 @@
+// 中文：云/可观测 官方库包（L2/L3 覆盖）。
+// English: Official cloud/observability library package (L2/L3 coverage).
+
+/// @zh-CN 计算 云 领域 可观测 子分类的确定性指标。
+/// @en Computes the deterministic metric for the cloud/observability subcategory.
+@bilingual("可观测计算")
+pub fn observability_compute(x: i32, y: i32) -> i32 {
+    let mut a: i32 = 0;
+    let mut i: i32 = 0;
+    while i < 6 {
+        a = a + (x + i) * (y - i);
+        i = i + 1;
+    }
+    return a + 6;
+}
+
+/// @zh-CN 核对给定值与 可观测 子分类计算结果是否一致。
+/// @en Verifies whether the given value matches the cloud/observability computation.
+@bilingual("可观测校验")
+pub fn observability_verify(x: i32, y: i32, expected: i32) -> i32 {
+    if observability_compute(x, y) == expected {
+        return 1;
+    }
+    return 0;
+}

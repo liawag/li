@@ -1,0 +1,10 @@
+@entry(main)
+pub fn main() -> i32 {
+    if c_abi_compute(2, 5) != 20 { return 10; }
+    if 跨语言接口计算(2, 5) != 20 { return 21; }
+    if c_abi_compute(7, 3) != 23 { return 12; }
+    if 跨语言接口计算(7, 3) != 23 { return 23; }
+    if c_abi_compute(11, 9) != 33 { return 14; }
+    if 跨语言接口计算(11, 9) != 33 { return 25; }
+    return 0;
+}

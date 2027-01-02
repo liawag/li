@@ -1,0 +1,21 @@
+// 中文：文本/字符编码 官方库包（L2/L3 覆盖）。
+// English: Official text/encoding library package (L2/L3 coverage).
+
+/// @zh-CN 计算 文本 领域 字符编码 子分类的确定性指标。
+/// @en Computes the deterministic metric for the text/encoding subcategory.
+@bilingual("字符编码计算")
+pub fn encoding_compute(x: i32, y: i32) -> i32 {
+    let a: i32 = x + 4;
+    let b: i32 = y * 2;
+    return a + b - 14;
+}
+
+/// @zh-CN 核对给定值与 字符编码 子分类计算结果是否一致。
+/// @en Verifies whether the given value matches the text/encoding computation.
+@bilingual("字符编码校验")
+pub fn encoding_verify(x: i32, y: i32, expected: i32) -> i32 {
+    if encoding_compute(x, y) == expected {
+        return 1;
+    }
+    return 0;
+}

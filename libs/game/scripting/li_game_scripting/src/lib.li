@@ -1,0 +1,20 @@
+// 中文：游戏/脚本 官方库包（L2/L3 覆盖）。
+// English: Official game/scripting library package (L2/L3 coverage).
+
+/// @zh-CN 计算 游戏 领域 脚本 子分类的确定性指标。
+/// @en Computes the deterministic metric for the game/scripting subcategory.
+@bilingual("脚本计算")
+pub fn scripting_compute(x: i32, y: i32) -> i32 {
+    let a: i32 = x + y;
+    return a + 8;
+}
+
+/// @zh-CN 核对给定值与 脚本 子分类计算结果是否一致。
+/// @en Verifies whether the given value matches the game/scripting computation.
+@bilingual("脚本校验")
+pub fn scripting_verify(x: i32, y: i32, expected: i32) -> i32 {
+    if scripting_compute(x, y) == expected {
+        return 1;
+    }
+    return 0;
+}

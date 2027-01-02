@@ -1,0 +1,16 @@
+// 中文：M7 扩展 C 标准库/POSIX 兼容测试：strtol 系列、bsearch、strnlen、access/mkdir/rmdir/fsync/ftruncate/getcwd；期望退出码 42。
+// English: M7 extended C stdlib/POSIX compatibility test: strtol family, bsearch, strnlen, access/mkdir/rmdir/fsync/ftruncate/getcwd; expects exit 42.
+@entry(main)
+pub fn main() -> i32 {
+    let mut r: i32 = 0;
+    unsafe {
+        r = li_c_test_more();
+        if r != 0 { return 100 + r; }
+    }
+    return 42;
+}
+
+extern "C" {
+    @link_name("li_c_test_more")
+    fn li_c_test_more() -> i32;
+}

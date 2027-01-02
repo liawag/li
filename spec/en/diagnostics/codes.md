@@ -125,6 +125,8 @@ Compiler and toolchain implementers, diagnostic message-catalog and test maintai
 | `LI-LINT-0001` | Confusable identifier warning |
 | `LI-LINT-0002` | Unreachable pattern arm warning |
 | `LI-LINT-0003` | Unused import warning |
+| `LI-LINT-0004` | Unused local variable warning (registered in M8) |
+| `LI-LINT-0005` | Unreachable statement warning (registered in M8) |
 | `LI-MACRO-0001` | Declarative macro syntax error or unknown macro |
 | `LI-MACRO-0002` | Macro expansion mismatch, recursion limit, or hygiene error |
 | `LI-MACRO-0004` | Macro call outside the expression positions allowed in 0.1.0 |

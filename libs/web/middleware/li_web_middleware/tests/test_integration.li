@@ -1,0 +1,11 @@
+@entry(main)
+pub fn main() -> i32 {
+    if middleware_verify(2, 5, 52) != 1 { return 30; }
+    if 中间件校验(2, 5, 53) != 0 { return 41; }
+    if middleware_verify(7, 3, 13) != 1 { return 32; }
+    if 中间件校验(7, 3, 14) != 0 { return 43; }
+    if middleware_verify(11, 9, 511) != 1 { return 34; }
+    if 中间件校验(11, 9, 512) != 0 { return 45; }
+    if middleware_compute(2, 5) != middleware_compute(2, 5) { return 60; }
+    return 0;
+}

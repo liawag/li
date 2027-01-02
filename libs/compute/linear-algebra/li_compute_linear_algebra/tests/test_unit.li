@@ -1,0 +1,10 @@
+@entry(main)
+pub fn main() -> i32 {
+    if linear_algebra_compute(2, 5) != 16 { return 10; }
+    if 线性代数计算(2, 5) != 16 { return 21; }
+    if linear_algebra_compute(7, 3) != 22 { return 12; }
+    if 线性代数计算(7, 3) != 22 { return 23; }
+    if linear_algebra_compute(11, 9) != 42 { return 14; }
+    if 线性代数计算(11, 9) != 42 { return 25; }
+    return 0;
+}

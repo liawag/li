@@ -1,0 +1,15 @@
+lock-version = 1
+
+[[root]]
+name = "li_database_sql"
+version = "0.1.0"
+target = "x86_64-unknown-linux-gnu"
+target-desc-hash = "sha256:3d7c28ab2e47e14b211198786cf2e67725c90853066370f6f638dd61434a9cfe"
+profile = "release"
+features = ["default"]
+permissions = []
+
+[metadata]
+lock-signer = "test-signing"
+lock-pubkey = "9946201f4451da3bbc2fbe9c3109adb67c972d031931db1a4dc588c7bdfce62c"
+lock-signature = "27bcad22442424557f6ec300fc6889e82e4bde9407d02b1811f1967a026b548bb51aae4594d9d6a78ec1de60f27080290fa495a970e68c7da5fb657c7b48a50f"

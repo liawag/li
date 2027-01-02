@@ -1,0 +1,10 @@
+@entry(main)
+pub fn main() -> i32 {
+    if orm_compute(2, 5) != 16 { return 10; }
+    if 对象映射计算(2, 5) != 16 { return 21; }
+    if orm_compute(7, 3) != 16 { return 12; }
+    if 对象映射计算(7, 3) != 16 { return 23; }
+    if orm_compute(11, 9) != 16 { return 14; }
+    if 对象映射计算(11, 9) != 16 { return 25; }
+    return 0;
+}

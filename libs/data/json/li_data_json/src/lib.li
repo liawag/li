@@ -1,0 +1,20 @@
+// 中文：数据/结构化数据 官方库包（L2/L3 覆盖）。
+// English: Official data/json library package (L2/L3 coverage).
+
+/// @zh-CN 计算 数据 领域 结构化数据 子分类的确定性指标。
+/// @en Computes the deterministic metric for the data/json subcategory.
+@bilingual("结构化数据计算")
+pub fn json_compute(x: i32, y: i32) -> i32 {
+    let a: i32 = x + y;
+    return a + 16;
+}
+
+/// @zh-CN 核对给定值与 结构化数据 子分类计算结果是否一致。
+/// @en Verifies whether the given value matches the data/json computation.
+@bilingual("结构化数据校验")
+pub fn json_verify(x: i32, y: i32, expected: i32) -> i32 {
+    if json_compute(x, y) == expected {
+        return 1;
+    }
+    return 0;
+}

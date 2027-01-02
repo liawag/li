@@ -1,0 +1,10 @@
+@entry(main)
+pub fn main() -> i32 {
+    if xml_compute(2, 5) != 11 { return 10; }
+    if 标记文本计算(2, 5) != 11 { return 21; }
+    if xml_compute(7, 3) != 11 { return 12; }
+    if 标记文本计算(7, 3) != 11 { return 23; }
+    if xml_compute(11, 9) != 11 { return 14; }
+    if 标记文本计算(11, 9) != 11 { return 25; }
+    return 0;
+}

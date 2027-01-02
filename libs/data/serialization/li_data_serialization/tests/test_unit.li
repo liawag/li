@@ -1,0 +1,10 @@
+@entry(main)
+pub fn main() -> i32 {
+    if serialization_compute(2, 5) != 57 { return 10; }
+    if 序列化计算(2, 5) != 57 { return 21; }
+    if serialization_compute(7, 3) != 18 { return 12; }
+    if 序列化计算(7, 3) != 18 { return 23; }
+    if serialization_compute(11, 9) != 516 { return 14; }
+    if 序列化计算(11, 9) != 516 { return 25; }
+    return 0;
+}

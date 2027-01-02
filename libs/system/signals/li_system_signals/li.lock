@@ -1,0 +1,15 @@
+lock-version = 1
+
+[[root]]
+name = "li_system_signals"
+version = "0.1.0"
+target = "x86_64-unknown-linux-gnu"
+target-desc-hash = "sha256:3d7c28ab2e47e14b211198786cf2e67725c90853066370f6f638dd61434a9cfe"
+profile = "release"
+features = ["default"]
+permissions = []
+
+[metadata]
+lock-signer = "test-signing"
+lock-pubkey = "9946201f4451da3bbc2fbe9c3109adb67c972d031931db1a4dc588c7bdfce62c"
+lock-signature = "a20eb32ae368f15c0bc94ba5094d605da875c97828bf6932677f1c98ca6d43b0414e7cbd15dc7e2c7a1eafbc120bbfba32135347b8354c8bfd52d57e658bf203"

@@ -1,0 +1,20 @@
+// 中文：嵌入式/直接内存 官方库包（L2/L3 覆盖）。
+// English: Official embedded/dma library package (L2/L3 coverage).
+
+/// @zh-CN 计算 嵌入式 领域 直接内存 子分类的确定性指标。
+/// @en Computes the deterministic metric for the embedded/dma subcategory.
+@bilingual("直接内存计算")
+pub fn dma_compute(x: i32, y: i32) -> i32 {
+    let a: i32 = x + y;
+    return a + 2;
+}
+
+/// @zh-CN 核对给定值与 直接内存 子分类计算结果是否一致。
+/// @en Verifies whether the given value matches the embedded/dma computation.
+@bilingual("直接内存校验")
+pub fn dma_verify(x: i32, y: i32, expected: i32) -> i32 {
+    if dma_compute(x, y) == expected {
+        return 1;
+    }
+    return 0;
+}

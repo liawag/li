@@ -1,0 +1,10 @@
+@entry(main)
+pub fn main() -> i32 {
+    if sync_compute(2, 5) != 30 { return 10; }
+    if 同步计算(2, 5) != 30 { return 21; }
+    if sync_compute(7, 3) != 36 { return 12; }
+    if 同步计算(7, 3) != 36 { return 23; }
+    if sync_compute(11, 9) != 56 { return 14; }
+    if 同步计算(11, 9) != 56 { return 25; }
+    return 0;
+}

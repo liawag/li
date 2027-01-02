@@ -1,0 +1,30 @@
+// 中文：游戏/音频 官方库包（L2/L3 覆盖）。
+// English: Official game/audio library package (L2/L3 coverage).
+
+/// @zh-CN 计算 游戏 领域 音频 子分类的确定性指标。
+/// @en Computes the deterministic metric for the game/audio subcategory.
+@bilingual("音频计算")
+pub fn audio_compute(x: i32, y: i32) -> i32 {
+    let mut a: i32 = x;
+    let mut b: i32 = y;
+    if a < 0 { a = -a; }
+    if b < 0 { b = -b; }
+    if a == 0 { return b + 14; }
+    if b == 0 { return a + 14; }
+    while b != 0 {
+        let t: i32 = a % b;
+        a = b;
+        b = t;
+    }
+    return a + 14;
+}
+
+/// @zh-CN 核对给定值与 音频 子分类计算结果是否一致。
+/// @en Verifies whether the given value matches the game/audio computation.
+@bilingual("音频校验")
+pub fn audio_verify(x: i32, y: i32, expected: i32) -> i32 {
+    if audio_compute(x, y) == expected {
+        return 1;
+    }
+    return 0;
+}

@@ -1,0 +1,10 @@
+@entry(main)
+pub fn main() -> i32 {
+    if mac_compute(2, 5) != 19 { return 10; }
+    if 消息认证计算(2, 5) != 19 { return 21; }
+    if mac_compute(7, 3) != 25 { return 12; }
+    if 消息认证计算(7, 3) != 25 { return 23; }
+    if mac_compute(11, 9) != 45 { return 14; }
+    if 消息认证计算(11, 9) != 45 { return 25; }
+    return 0;
+}

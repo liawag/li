@@ -1,0 +1,25 @@
+// 中文：游戏/输入 官方库包（L2/L3 覆盖）。
+// English: Official game/input library package (L2/L3 coverage).
+
+/// @zh-CN 计算 游戏 领域 输入 子分类的确定性指标。
+/// @en Computes the deterministic metric for the game/input subcategory.
+@bilingual("输入计算")
+pub fn input_compute(x: i32, y: i32) -> i32 {
+    let mut a: i32 = x;
+    let mut i: i32 = 0;
+    while i < 4 {
+        a = a + y + i;
+        i = i + 1;
+    }
+    return a + 7;
+}
+
+/// @zh-CN 核对给定值与 输入 子分类计算结果是否一致。
+/// @en Verifies whether the given value matches the game/input computation.
+@bilingual("输入校验")
+pub fn input_verify(x: i32, y: i32, expected: i32) -> i32 {
+    if input_compute(x, y) == expected {
+        return 1;
+    }
+    return 0;
+}

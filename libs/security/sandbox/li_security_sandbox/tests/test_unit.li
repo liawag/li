@@ -1,0 +1,10 @@
+@entry(main)
+pub fn main() -> i32 {
+    if sandbox_compute(2, 5) != 7 { return 10; }
+    if 沙箱计算(2, 5) != 7 { return 21; }
+    if sandbox_compute(7, 3) != 7 { return 12; }
+    if 沙箱计算(7, 3) != 7 { return 23; }
+    if sandbox_compute(11, 9) != 7 { return 14; }
+    if 沙箱计算(11, 9) != 7 { return 25; }
+    return 0;
+}

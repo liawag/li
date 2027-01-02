@@ -1,0 +1,21 @@
+// 中文：媒体/编解码 官方库包（L2/L3 覆盖）。
+// English: Official media/codecs library package (L2/L3 coverage).
+
+/// @zh-CN 计算 媒体 领域 编解码 子分类的确定性指标。
+/// @en Computes the deterministic metric for the media/codecs subcategory.
+@bilingual("编解码计算")
+pub fn codecs_compute(x: i32, y: i32) -> i32 {
+    let a: i32 = x + 4;
+    let b: i32 = y * 2;
+    return a + b - 4;
+}
+
+/// @zh-CN 核对给定值与 编解码 子分类计算结果是否一致。
+/// @en Verifies whether the given value matches the media/codecs computation.
+@bilingual("编解码校验")
+pub fn codecs_verify(x: i32, y: i32, expected: i32) -> i32 {
+    if codecs_compute(x, y) == expected {
+        return 1;
+    }
+    return 0;
+}

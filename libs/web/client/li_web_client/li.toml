@@ -1,0 +1,30 @@
+manifest-version = 1
+edition = "2026"
+
+[package]
+name = "li_web_client"
+version = "0.1.0"
+license = "Apache-2.0 OR MIT"
+description = "Official web/client package"
+description-zh = "官方 网页/客户端 库包"
+authors = ["li project <li@example.invalid>"]
+keywords = ["web", "client"]
+categories = ["web"]
+
+[lib]
+name = "li_web_client"
+path = "src/lib.li"
+crate-type = ["rlib"]
+
+[permissions]
+read = false
+write = false
+network = false
+exec = false
+env = false
+
+[profile.release]
+opt = 3
+lto = "thin"
+panic = "abort"
+debug-info = false

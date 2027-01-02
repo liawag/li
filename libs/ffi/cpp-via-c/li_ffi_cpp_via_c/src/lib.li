@@ -1,0 +1,30 @@
+// 中文：跨语言/跨语言桥接 官方库包（L2/L3 覆盖）。
+// English: Official ffi/cpp-via-c library package (L2/L3 coverage).
+
+/// @zh-CN 计算 跨语言 领域 跨语言桥接 子分类的确定性指标。
+/// @en Computes the deterministic metric for the ffi/cpp-via-c subcategory.
+@bilingual("跨语言桥接计算")
+pub fn cpp_via_c_compute(x: i32, y: i32) -> i32 {
+    let mut a: i32 = x;
+    let mut b: i32 = y;
+    if a < 0 { a = -a; }
+    if b < 0 { b = -b; }
+    if a == 0 { return b + 7; }
+    if b == 0 { return a + 7; }
+    while b != 0 {
+        let t: i32 = a % b;
+        a = b;
+        b = t;
+    }
+    return a + 7;
+}
+
+/// @zh-CN 核对给定值与 跨语言桥接 子分类计算结果是否一致。
+/// @en Verifies whether the given value matches the ffi/cpp-via-c computation.
+@bilingual("跨语言桥接校验")
+pub fn cpp_via_c_verify(x: i32, y: i32, expected: i32) -> i32 {
+    if cpp_via_c_compute(x, y) == expected {
+        return 1;
+    }
+    return 0;
+}

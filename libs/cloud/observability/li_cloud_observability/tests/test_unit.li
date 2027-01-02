@@ -1,0 +1,10 @@
+@entry(main)
+pub fn main() -> i32 {
+    if observability_compute(2, 5) != 56 { return 10; }
+    if 可观测计算(2, 5) != 56 { return 21; }
+    if observability_compute(7, 3) != 17 { return 12; }
+    if 可观测计算(7, 3) != 17 { return 23; }
+    if observability_compute(11, 9) != 515 { return 14; }
+    if 可观测计算(11, 9) != 515 { return 25; }
+    return 0;
+}

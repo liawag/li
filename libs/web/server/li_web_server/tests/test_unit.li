@@ -1,0 +1,10 @@
+@entry(main)
+pub fn main() -> i32 {
+    if server_compute(2, 5) != 8 { return 10; }
+    if 服务端计算(2, 5) != 8 { return 21; }
+    if server_compute(7, 3) != 9 { return 12; }
+    if 服务端计算(7, 3) != 9 { return 23; }
+    if server_compute(11, 9) != 25 { return 14; }
+    if 服务端计算(11, 9) != 25 { return 25; }
+    return 0;
+}

@@ -288,6 +288,8 @@ typedef struct {
     size_t type_param_count;
     li_cfg_pred *cfg_preds;   /* 中文：项级 @cfg 谓词（通常为空）。 / English: item-level @cfg predicates (usually empty). */
     size_t cfg_pred_count;
+    const char *bilingual_name; /* 中文：@bilingual 声明的另一语言别名（可空）。 / English: other-language alias declared by @bilingual (nullable). */
+    size_t bilingual_len;
     li_ffi_info *ffi;         /* 中文：FFI 边界信息（可空）。 / English: FFI boundary info (nullable). */
 } li_fn;
 

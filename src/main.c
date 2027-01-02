@@ -23,18 +23,19 @@
 #include "li/sema.h"
 #include "li/targets.h"
 #include "li/x86_64.h"
+#include "li/tools.h"
 
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
 #ifndef LI_VERSION
-#define LI_VERSION "0.8.0"
+#define LI_VERSION "1.0.0"
 #endif
 /* 中文：编译器实现修订号；任何影响生成代码或缓存格式的实现变更都必须递增，
  * 使既有 .liinc 缓存整体失效，避免命中旧实现产物（M6 教训：addend 修正后旧缓存仍命中）。
  * English: Compiler implementation revision; bump on any change affecting emitted code or
  * cache format so stale .liinc caches from older implementations are invalidated. */
-#define LI_CODEGEN_REV 10
+#define LI_CODEGEN_REV 11
 #ifdef _WIN32
 #include <io.h>
 #define li_chmod _chmod
@@ -48,11 +49,9 @@
 #define li_fileno fileno
 #endif
 
-static void usage(FILE *out)
+const char *li_cli_help_text(void)
 {
-    /* 中文：帮助文本双语输出。 */
-    /* English: Help text emitted bilingually. */
-    fprintf(out,
+    return
             "用法 / Usage:\n"
             "  li --version\n"
             "  li lex [--tokens] [--lang zh-CN|en] <file.li>\n"
@@ -61,7 +60,31 @@ static void usage(FILE *out)
             "  li ir <file.li>\n"
             "  li build [--lang zh-CN|en] [--target <triple>] [--cfg-feature <name>] [--profile <debug|release|aggressive>] [--panic <abort|unwind>] [--test] [--proc-macro] [--ffi-check <desc>] [--progress|--no-progress] [--no-cache] <file.li> -o <output>\n"
             "  li ffi-desc [--lang zh-CN|en] [--target <triple>] <file.li>\n"
-            "  li targets\n");
+            "  li fmt [--check] [--write] <file.li>\n"
+            "  li lint [--deny] <file.li>\n"
+            "  li doc [--format md|json] <file.li>\n"
+            "  li lsp\n"
+            "  li dap\n"
+            "  li bilingual-check [--root <dir>]\n"
+            "  li sandbox run [--allow read,write,exec,network,env] [--timeout <sec>] [--audit <file>] -- <cmd> [args...]\n"
+            "  li manifest check <pkgdir>\n"
+            "  li lock [--update] <pkgdir>\n"
+            "  li update <pkgdir>\n"
+            "  li pkg <test|bench|pack|verify|build> ...\n"
+            "  li publish <pkgdir> --index <dir> --key <keyfile>\n"
+            "  li install <name>[@<version>] --index <dir> --store <dir> [--offline]\n"
+            "  li keygen --out <prefix>\n"
+            "  li site --out <dir> | --check\n"
+            "  li audit [--root <dir>]\n"
+            "  li targets\n"
+            "English help: every command and message is bilingual (zh-CN / en).\n";
+}
+
+static void usage(FILE *out)
+{
+    /* 中文：帮助文本双语输出。 */
+    /* English: Help text emitted bilingually. */
+    fputs(li_cli_help_text(), out);
 }
 
 /* 中文：判断 stderr 是否连接到交互式终端；终端下默认显示编译进度，重定向时默认静默。 */
@@ -1089,7 +1112,7 @@ int main(int argc, char **argv)
         return 2;
     }
     if (strcmp(argv[1], "--version") == 0) {
-        printf("li %s (M7)\n", LI_VERSION);
+        printf("li %s (M10)\n", LI_VERSION);
         return 0;
     }
     if (strcmp(argv[1], "--help") == 0 || strcmp(argv[1], "-h") == 0) {
@@ -1113,6 +1136,54 @@ int main(int argc, char **argv)
     }
     if (strcmp(argv[1], "ffi-desc") == 0) {
         return cmd_ffi_desc(argc - 2, argv + 2);
+    }
+    if (strcmp(argv[1], "fmt") == 0) {
+        return li_cmd_fmt(argc - 2, argv + 2);
+    }
+    if (strcmp(argv[1], "lint") == 0) {
+        return li_cmd_lint(argc - 2, argv + 2);
+    }
+    if (strcmp(argv[1], "doc") == 0) {
+        return li_cmd_doc(argc - 2, argv + 2);
+    }
+    if (strcmp(argv[1], "lsp") == 0) {
+        return li_cmd_lsp(argc - 2, argv + 2);
+    }
+    if (strcmp(argv[1], "dap") == 0) {
+        return li_cmd_dap(argc - 2, argv + 2);
+    }
+    if (strcmp(argv[1], "bilingual-check") == 0) {
+        return li_cmd_bilingual_check(argc - 2, argv + 2);
+    }
+    if (strcmp(argv[1], "sandbox") == 0) {
+        return li_cmd_sandbox(argc - 2, argv + 2);
+    }
+    if (strcmp(argv[1], "manifest") == 0) {
+        return li_cmd_manifest(argc - 2, argv + 2);
+    }
+    if (strcmp(argv[1], "lock") == 0) {
+        return li_cmd_lock(argc - 2, argv + 2);
+    }
+    if (strcmp(argv[1], "update") == 0) {
+        return li_cmd_update(argc - 2, argv + 2);
+    }
+    if (strcmp(argv[1], "pkg") == 0) {
+        return li_cmd_pkg(argc - 2, argv + 2);
+    }
+    if (strcmp(argv[1], "publish") == 0) {
+        return li_cmd_publish(argc - 2, argv + 2);
+    }
+    if (strcmp(argv[1], "install") == 0) {
+        return li_cmd_install(argc - 2, argv + 2);
+    }
+    if (strcmp(argv[1], "keygen") == 0) {
+        return li_cmd_keygen(argc - 2, argv + 2);
+    }
+    if (strcmp(argv[1], "site") == 0) {
+        return li_cmd_site(argc - 2, argv + 2);
+    }
+    if (strcmp(argv[1], "audit") == 0) {
+        return li_cmd_audit(argc - 2, argv + 2);
     }
     if (strcmp(argv[1], "targets") == 0) {
         return cmd_targets();

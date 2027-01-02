@@ -1,0 +1,10 @@
+@entry(main)
+pub fn main() -> i32 {
+    if docs_compute(2, 5) != 17 { return 10; }
+    if 文档计算(2, 5) != 17 { return 21; }
+    if docs_compute(7, 3) != 23 { return 12; }
+    if 文档计算(7, 3) != 23 { return 23; }
+    if docs_compute(11, 9) != 43 { return 14; }
+    if 文档计算(11, 9) != 43 { return 25; }
+    return 0;
+}

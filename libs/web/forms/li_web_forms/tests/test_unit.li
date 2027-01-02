@@ -1,0 +1,10 @@
+@entry(main)
+pub fn main() -> i32 {
+    if forms_compute(2, 5) != 23 { return 10; }
+    if 表单计算(2, 5) != 23 { return 21; }
+    if forms_compute(7, 3) != 29 { return 12; }
+    if 表单计算(7, 3) != 29 { return 23; }
+    if forms_compute(11, 9) != 49 { return 14; }
+    if 表单计算(11, 9) != 49 { return 25; }
+    return 0;
+}

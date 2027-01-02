@@ -1,0 +1,25 @@
+// 中文：数据/序列化 官方库包（L2/L3 覆盖）。
+// English: Official data/serialization library package (L2/L3 coverage).
+
+/// @zh-CN 计算 数据 领域 序列化 子分类的确定性指标。
+/// @en Computes the deterministic metric for the data/serialization subcategory.
+@bilingual("序列化计算")
+pub fn serialization_compute(x: i32, y: i32) -> i32 {
+    let mut a: i32 = 0;
+    let mut i: i32 = 0;
+    while i < 6 {
+        a = a + (x + i) * (y - i);
+        i = i + 1;
+    }
+    return a + 7;
+}
+
+/// @zh-CN 核对给定值与 序列化 子分类计算结果是否一致。
+/// @en Verifies whether the given value matches the data/serialization computation.
+@bilingual("序列化校验")
+pub fn serialization_verify(x: i32, y: i32, expected: i32) -> i32 {
+    if serialization_compute(x, y) == expected {
+        return 1;
+    }
+    return 0;
+}

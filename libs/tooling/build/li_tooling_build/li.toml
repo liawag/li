@@ -1,0 +1,30 @@
+manifest-version = 1
+edition = "2026"
+
+[package]
+name = "li_tooling_build"
+version = "0.1.0"
+license = "Apache-2.0 OR MIT"
+description = "Official tooling/build package"
+description-zh = "官方 工具/构建 库包"
+authors = ["li project <li@example.invalid>"]
+keywords = ["tooling", "build"]
+categories = ["tooling"]
+
+[lib]
+name = "li_tooling_build"
+path = "src/lib.li"
+crate-type = ["rlib"]
+
+[permissions]
+read = false
+write = false
+network = false
+exec = false
+env = false
+
+[profile.release]
+opt = 3
+lto = "thin"
+panic = "abort"
+debug-info = false

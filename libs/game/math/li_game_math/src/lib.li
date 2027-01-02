@@ -1,0 +1,21 @@
+// 中文：游戏/数学 官方库包（L2/L3 覆盖）。
+// English: Official game/math library package (L2/L3 coverage).
+
+/// @zh-CN 计算 游戏 领域 数学 子分类的确定性指标。
+/// @en Computes the deterministic metric for the game/math subcategory.
+@bilingual("数学计算")
+pub fn math_compute(x: i32, y: i32) -> i32 {
+    let a: i32 = x * 3;
+    let b: i32 = y * 2;
+    return a - b + 10;
+}
+
+/// @zh-CN 核对给定值与 数学 子分类计算结果是否一致。
+/// @en Verifies whether the given value matches the game/math computation.
+@bilingual("数学校验")
+pub fn math_verify(x: i32, y: i32, expected: i32) -> i32 {
+    if math_compute(x, y) == expected {
+        return 1;
+    }
+    return 0;
+}

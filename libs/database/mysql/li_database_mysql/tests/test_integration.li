@@ -1,0 +1,11 @@
+@entry(main)
+pub fn main() -> i32 {
+    if mysql_verify(2, 5, 15) != 1 { return 30; }
+    if 网络数据库校验(2, 5, 16) != 0 { return 41; }
+    if mysql_verify(7, 3, 16) != 1 { return 32; }
+    if 网络数据库校验(7, 3, 17) != 0 { return 43; }
+    if mysql_verify(11, 9, 32) != 1 { return 34; }
+    if 网络数据库校验(11, 9, 33) != 0 { return 45; }
+    if mysql_compute(2, 5) != mysql_compute(2, 5) { return 60; }
+    return 0;
+}

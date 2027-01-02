@@ -1,0 +1,21 @@
+# li_ai_training
+
+- Category: `ai`
+- Subcategory: `training`
+- Version: 0.1.0
+- License: Apache-2.0 OR MIT
+
+## Purpose
+
+This package owns the ai/training subcategory in the official `li` library. It provides deterministic integer metric computation and verification entry points used for the coverage matrix semantic smoke, unit tests, and integration tests.
+
+## Public API
+
+- `training_compute(x: i32, y: i32) -> i32` (alias `训练计算`): computes the training metric.
+- `training_verify(x: i32, y: i32, expected: i32) -> i32` (alias `训练校验`): verifies the expected result (1 if matched, 0 otherwise).
+
+## Verification
+
+- `li manifest check libs/ai/training/li_ai_training`
+- `li pkg test libs/ai/training/li_ai_training`
+- `li pkg build libs/ai/training/li_ai_training` (after signing the lockfile)

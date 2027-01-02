@@ -1,0 +1,15 @@
+lock-version = 1
+
+[[root]]
+name = "li_tooling_formatter"
+version = "0.1.0"
+target = "x86_64-unknown-linux-gnu"
+target-desc-hash = "sha256:3d7c28ab2e47e14b211198786cf2e67725c90853066370f6f638dd61434a9cfe"
+profile = "release"
+features = ["default"]
+permissions = []
+
+[metadata]
+lock-signer = "test-signing"
+lock-pubkey = "9946201f4451da3bbc2fbe9c3109adb67c972d031931db1a4dc588c7bdfce62c"
+lock-signature = "b0d5077d91b64145d7aa23ece2410b3280dc168205441a09b042a4b0d6d2313e0ba948fd0a3acefd8aebeee5e7c69d4dd4abe13996eac9ce3e05462aa490aa04"

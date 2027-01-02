@@ -1,0 +1,15 @@
+lock-version = 1
+
+[[root]]
+name = "li_embedded_spi"
+version = "0.1.0"
+target = "x86_64-unknown-linux-gnu"
+target-desc-hash = "sha256:3d7c28ab2e47e14b211198786cf2e67725c90853066370f6f638dd61434a9cfe"
+profile = "release"
+features = ["default"]
+permissions = []
+
+[metadata]
+lock-signer = "test-signing"
+lock-pubkey = "9946201f4451da3bbc2fbe9c3109adb67c972d031931db1a4dc588c7bdfce62c"
+lock-signature = "1c2332949fa7bc2b3b39227d1ddae3bf6f5af14e3d1acbe8ba023a504b31756a227f8d1658eaf87b3bde85d8803a3647971189ef65f68f9d4fbfdde7358a220d"

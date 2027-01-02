@@ -1,0 +1,25 @@
+// 中文：工具/编译器 官方库包（L2/L3 覆盖）。
+// English: Official tooling/compiler library package (L2/L3 coverage).
+
+/// @zh-CN 计算 工具 领域 编译器 子分类的确定性指标。
+/// @en Computes the deterministic metric for the tooling/compiler subcategory.
+@bilingual("编译器计算")
+pub fn compiler_compute(x: i32, y: i32) -> i32 {
+    let mut a: i32 = x;
+    let mut i: i32 = 0;
+    while i < 4 {
+        a = a + y + i;
+        i = i + 1;
+    }
+    return a + 9;
+}
+
+/// @zh-CN 核对给定值与 编译器 子分类计算结果是否一致。
+/// @en Verifies whether the given value matches the tooling/compiler computation.
+@bilingual("编译器校验")
+pub fn compiler_verify(x: i32, y: i32, expected: i32) -> i32 {
+    if compiler_compute(x, y) == expected {
+        return 1;
+    }
+    return 0;
+}

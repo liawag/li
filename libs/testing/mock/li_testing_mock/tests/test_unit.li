@@ -1,0 +1,10 @@
+@entry(main)
+pub fn main() -> i32 {
+    if mock_compute(2, 5) != 1 { return 10; }
+    if 模拟计算(2, 5) != 1 { return 21; }
+    if mock_compute(7, 3) != 20 { return 12; }
+    if 模拟计算(7, 3) != 20 { return 23; }
+    if mock_compute(11, 9) != 20 { return 14; }
+    if 模拟计算(11, 9) != 20 { return 25; }
+    return 0;
+}

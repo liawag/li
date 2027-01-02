@@ -1,0 +1,10 @@
+@entry(main)
+pub fn main() -> i32 {
+    if rendering_compute(2, 5) != 14 { return 10; }
+    if 渲染计算(2, 5) != 14 { return 21; }
+    if rendering_compute(7, 3) != 14 { return 12; }
+    if 渲染计算(7, 3) != 14 { return 23; }
+    if rendering_compute(11, 9) != 14 { return 14; }
+    if 渲染计算(11, 9) != 14 { return 25; }
+    return 0;
+}

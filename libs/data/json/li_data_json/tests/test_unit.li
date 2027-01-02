@@ -1,0 +1,10 @@
+@entry(main)
+pub fn main() -> i32 {
+    if json_compute(2, 5) != 23 { return 10; }
+    if 结构化数据计算(2, 5) != 23 { return 21; }
+    if json_compute(7, 3) != 26 { return 12; }
+    if 结构化数据计算(7, 3) != 26 { return 23; }
+    if json_compute(11, 9) != 36 { return 14; }
+    if 结构化数据计算(11, 9) != 36 { return 25; }
+    return 0;
+}

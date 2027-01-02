@@ -1,0 +1,10 @@
+@entry(main)
+pub fn main() -> i32 {
+    if websocket_compute(2, 5) != 64 { return 10; }
+    if 双向套接字计算(2, 5) != 64 { return 21; }
+    if websocket_compute(7, 3) != 25 { return 12; }
+    if 双向套接字计算(7, 3) != 25 { return 23; }
+    if websocket_compute(11, 9) != 523 { return 14; }
+    if 双向套接字计算(11, 9) != 523 { return 25; }
+    return 0;
+}

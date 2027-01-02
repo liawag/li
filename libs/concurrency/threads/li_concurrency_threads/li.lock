@@ -1,0 +1,15 @@
+lock-version = 1
+
+[[root]]
+name = "li_concurrency_threads"
+version = "0.1.0"
+target = "x86_64-unknown-linux-gnu"
+target-desc-hash = "sha256:3d7c28ab2e47e14b211198786cf2e67725c90853066370f6f638dd61434a9cfe"
+profile = "release"
+features = ["default"]
+permissions = []
+
+[metadata]
+lock-signer = "test-signing"
+lock-pubkey = "9946201f4451da3bbc2fbe9c3109adb67c972d031931db1a4dc588c7bdfce62c"
+lock-signature = "8aba93b753963966519cf0441c6053f49337b0497901b8216af6405f01376f3a8cb6cd57eeb1a74f7b373f685b32abe8b93b9447fc1b5d58250418f38cf1330e"

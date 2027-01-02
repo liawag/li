@@ -1,0 +1,10 @@
+@entry(main)
+pub fn main() -> i32 {
+    if redis_compute(2, 5) != 36 { return 10; }
+    if 键值存储计算(2, 5) != 36 { return 21; }
+    if redis_compute(7, 3) != 33 { return 12; }
+    if 键值存储计算(7, 3) != 33 { return 23; }
+    if redis_compute(11, 9) != 61 { return 14; }
+    if 键值存储计算(11, 9) != 61 { return 25; }
+    return 0;
+}

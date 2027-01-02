@@ -22,7 +22,7 @@ typedef struct {
 } li_cfg_config;
 
 typedef struct {
-    char code[16];                  /* 中文：LI-CFG-0001 / 0002 / 0003 / 0004。 / English: LI-CFG-0001 / 0002 / 0003 / 0004. */
+    char code[24];                  /* 中文：LI-CFG-0001 / 0002 / 0003 / 0004。 / English: LI-CFG-0001 / 0002 / 0003 / 0004. */
     uint32_t line;
     uint32_t col;
     char message[160];

@@ -1,0 +1,15 @@
+lock-version = 1
+
+[[root]]
+name = "li_cloud_queues"
+version = "0.1.0"
+target = "x86_64-unknown-linux-gnu"
+target-desc-hash = "sha256:3d7c28ab2e47e14b211198786cf2e67725c90853066370f6f638dd61434a9cfe"
+profile = "release"
+features = ["default"]
+permissions = []
+
+[metadata]
+lock-signer = "test-signing"
+lock-pubkey = "9946201f4451da3bbc2fbe9c3109adb67c972d031931db1a4dc588c7bdfce62c"
+lock-signature = "76da2e02590387a317ecca1e58b055b6ef0aaeb09b59d360c3b793def0bca1b5942bfb58df49c04c8c39f68bc848d5544e9dc5c90b44e00e8db86e5123c1fa09"

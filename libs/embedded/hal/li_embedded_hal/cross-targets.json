@@ -1,0 +1,36 @@
+{
+  "package": "libs/embedded/hal/li_embedded_hal",
+  "source_sha256": "8082238e8816d757a6df796bf950afed7ea602a59dc857b178e3215f446e9d8a",
+  "targets": [
+    {
+      "target": "x86_64-unknown-linux-gnu",
+      "tier": "tier1",
+      "verification": "native",
+      "build": "passed",
+      "format": "ELF64",
+      "run": "passed",
+      "exit_code": 0,
+      "status": "passed"
+    },
+    {
+      "target": "aarch64-unknown-linux-gnu",
+      "tier": "tier1",
+      "verification": "qemu-user",
+      "build": "passed",
+      "format": "ELF64",
+      "run": "passed",
+      "exit_code": 0,
+      "status": "passed"
+    },
+    {
+      "target": "riscv64gc-unknown-linux-gnu",
+      "tier": "tier2",
+      "verification": "qemu-user",
+      "build": "passed",
+      "format": "ELF64",
+      "run": "passed",
+      "exit_code": 0,
+      "status": "passed"
+    }
+  ]
+}

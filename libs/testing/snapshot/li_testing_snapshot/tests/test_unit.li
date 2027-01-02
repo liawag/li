@@ -1,0 +1,10 @@
+@entry(main)
+pub fn main() -> i32 {
+    if snapshot_compute(2, 5) != 22 { return 10; }
+    if 快照测试计算(2, 5) != 22 { return 21; }
+    if snapshot_compute(7, 3) != 28 { return 12; }
+    if 快照测试计算(7, 3) != 28 { return 23; }
+    if snapshot_compute(11, 9) != 48 { return 14; }
+    if 快照测试计算(11, 9) != 48 { return 25; }
+    return 0;
+}

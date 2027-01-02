@@ -1,0 +1,10 @@
+@entry(main)
+pub fn main() -> i32 {
+    if hal_compute(2, 5) != 5 { return 10; }
+    if 硬件抽象计算(2, 5) != 5 { return 21; }
+    if hal_compute(7, 3) != 6 { return 12; }
+    if 硬件抽象计算(7, 3) != 6 { return 23; }
+    if hal_compute(11, 9) != 22 { return 14; }
+    if 硬件抽象计算(11, 9) != 22 { return 25; }
+    return 0;
+}

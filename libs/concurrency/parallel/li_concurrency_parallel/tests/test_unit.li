@@ -1,0 +1,10 @@
+@entry(main)
+pub fn main() -> i32 {
+    if parallel_compute(2, 5) != 38 { return 10; }
+    if 并行计算(2, 5) != 38 { return 21; }
+    if parallel_compute(7, 3) != 35 { return 12; }
+    if 并行计算(7, 3) != 35 { return 23; }
+    if parallel_compute(11, 9) != 63 { return 14; }
+    if 并行计算(11, 9) != 63 { return 25; }
+    return 0;
+}

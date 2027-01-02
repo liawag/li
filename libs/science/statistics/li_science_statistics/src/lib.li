@@ -1,0 +1,25 @@
+// 中文：科学/统计汇总 官方库包（L2/L3 覆盖）。
+// English: Official science/statistics library package (L2/L3 coverage).
+
+/// @zh-CN 计算 科学 领域 统计汇总 子分类的确定性指标。
+/// @en Computes the deterministic metric for the science/statistics subcategory.
+@bilingual("统计汇总计算")
+pub fn statistics_compute(x: i32, y: i32) -> i32 {
+    let mut a: i32 = x;
+    let mut i: i32 = 0;
+    while i < 4 {
+        a = a + y + i;
+        i = i + 1;
+    }
+    return a + 12;
+}
+
+/// @zh-CN 核对给定值与 统计汇总 子分类计算结果是否一致。
+/// @en Verifies whether the given value matches the science/statistics computation.
+@bilingual("统计汇总校验")
+pub fn statistics_verify(x: i32, y: i32, expected: i32) -> i32 {
+    if statistics_compute(x, y) == expected {
+        return 1;
+    }
+    return 0;
+}

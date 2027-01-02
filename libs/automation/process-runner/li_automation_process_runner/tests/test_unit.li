@@ -1,0 +1,10 @@
+@entry(main)
+pub fn main() -> i32 {
+    if process_runner_compute(2, 5) != 8 { return 10; }
+    if 进程运行器计算(2, 5) != 8 { return 21; }
+    if process_runner_compute(7, 3) != 27 { return 12; }
+    if 进程运行器计算(7, 3) != 27 { return 23; }
+    if process_runner_compute(11, 9) != 27 { return 14; }
+    if 进程运行器计算(11, 9) != 27 { return 25; }
+    return 0;
+}

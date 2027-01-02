@@ -1,0 +1,10 @@
+@entry(main)
+pub fn main() -> i32 {
+    if scripting_compute(2, 5) != 15 { return 10; }
+    if 脚本计算(2, 5) != 15 { return 21; }
+    if scripting_compute(7, 3) != 18 { return 12; }
+    if 脚本计算(7, 3) != 18 { return 23; }
+    if scripting_compute(11, 9) != 28 { return 14; }
+    if 脚本计算(11, 9) != 28 { return 25; }
+    return 0;
+}

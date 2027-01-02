@@ -128,13 +128,17 @@ Role-based starting points are listed below (non-normative):
 - A new specification document **MUST** be registered in this index with its document ID, topic, Chinese/English link targets, and status.
 - The Chinese and English editions live at identical relative paths and are clause-for-clause equivalent; cross-language links point to the same relative path in the other language tree (`AGENTS.md` R2).
 
-## 9. Specifications Not Yet Written (Added by Later Milestones)
+## 9. Later-Milestone Additions (M10 Status)
 
-| Planned document | Milestone | Note |
+The planned specification items to be added by later milestones were delivered at M10 as follows (non-normative; implementation records in [`docs/en/m8.md`](../../docs/en/m8.md), [`docs/en/m9.md`](../../docs/en/m9.md), [`docs/en/m10.md`](../../docs/en/m10.md)):
+
+| Planned document | Milestone | M10 status |
 |---|---|---|
-| Target description format (machine-readable `targets/database`) | M6 | Companion to the tier matrix |
-| Package index protocol and binding generation | M8–M9 | Cross-language wrapping, signing, auditing |
-| Tool protocol and format specifications (LSP/DAP, formatting, doc comments) | M8–M10 | Self-built, compatible with standard protocols |
+| Target description format (machine-readable `targets/database`) | M6 | Target descriptions are implemented by `include/li/target_desc.h` and the M6 target-description pipeline; see [`docs/en/m6.md`](../../docs/en/m6.md) |
+| Package index protocol and binding generation | M8–M9 | Manifest, lockfile, content-addressed package management, and a local pluggable index follow [`manifest/`](manifest/README.md); see [`docs/en/m8.md`](../../docs/en/m8.md) and [`docs/en/m9.md`](../../docs/en/m9.md). Cross-language bindings are covered by language specification 08 and the FFI tests |
+| Tool protocol and format specifications (LSP/DAP, formatting, doc comments) | M8–M10 | The toolchain implements `li-lsp`, `li-dap`, `li-fmt`, `li-lint`, and `li-doc`; see [`docs/en/m8.md`](../../docs/en/m8.md) |
+
+All three items remain governed by existing specifications (language, manifest, permissions, bilingual, diagnostics) plus the milestone implementation records; no separate normative document was frozen for them.
 
 ## 10. Conformance Checks and Related Documents (Non-Normative)
 

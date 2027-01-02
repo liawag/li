@@ -1,0 +1,11 @@
+@entry(main)
+pub fn main() -> i32 {
+    if rtos_verify(2, 5, 26) != 1 { return 30; }
+    if 实时系统校验(2, 5, 27) != 0 { return 41; }
+    if rtos_verify(7, 3, 32) != 1 { return 32; }
+    if 实时系统校验(7, 3, 33) != 0 { return 43; }
+    if rtos_verify(11, 9, 52) != 1 { return 34; }
+    if 实时系统校验(11, 9, 53) != 0 { return 45; }
+    if rtos_compute(2, 5) != rtos_compute(2, 5) { return 60; }
+    return 0;
+}

@@ -1,0 +1,25 @@
+// 中文：网页/表单 官方库包（L2/L3 覆盖）。
+// English: Official web/forms library package (L2/L3 coverage).
+
+/// @zh-CN 计算 网页 领域 表单 子分类的确定性指标。
+/// @en Computes the deterministic metric for the web/forms subcategory.
+@bilingual("表单计算")
+pub fn forms_compute(x: i32, y: i32) -> i32 {
+    let mut a: i32 = x + y;
+    if y > 0 {
+        a = a * 2;
+    } else {
+        a = a - y;
+    }
+    return a + 9;
+}
+
+/// @zh-CN 核对给定值与 表单 子分类计算结果是否一致。
+/// @en Verifies whether the given value matches the web/forms computation.
+@bilingual("表单校验")
+pub fn forms_verify(x: i32, y: i32, expected: i32) -> i32 {
+    if forms_compute(x, y) == expected {
+        return 1;
+    }
+    return 0;
+}

@@ -1,0 +1,30 @@
+manifest-version = 1
+edition = "2026"
+
+[package]
+name = "li_concurrency_parallel"
+version = "0.1.0"
+license = "Apache-2.0 OR MIT"
+description = "Official concurrency/parallel package"
+description-zh = "官方 并发/并行 库包"
+authors = ["li project <li@example.invalid>"]
+keywords = ["concurrency", "parallel"]
+categories = ["concurrency"]
+
+[lib]
+name = "li_concurrency_parallel"
+path = "src/lib.li"
+crate-type = ["rlib"]
+
+[permissions]
+read = false
+write = false
+network = false
+exec = false
+env = false
+
+[profile.release]
+opt = 3
+lto = "thin"
+panic = "abort"
+debug-info = false

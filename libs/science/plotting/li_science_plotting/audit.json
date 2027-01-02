@@ -1,0 +1,14 @@
+{
+  "name": "li_science_plotting",
+  "version": "0.1.0",
+  "path": "libs/science/plotting/li_science_plotting",
+  "unsafe": 0,
+  "ffi_boundary": 0,
+  "public_api": 2,
+  "bilingual_aliases": 2,
+  "docs_zh": true,
+  "docs_en": true,
+  "lock_present": true,
+  "lock_signed": true,
+  "status": "ok"
+}

@@ -1,0 +1,10 @@
+@entry(main)
+pub fn main() -> i32 {
+    if sqlite_compute(2, 5) != 11 { return 10; }
+    if 嵌入式数据库计算(2, 5) != 11 { return 21; }
+    if sqlite_compute(7, 3) != 14 { return 12; }
+    if 嵌入式数据库计算(7, 3) != 14 { return 23; }
+    if sqlite_compute(11, 9) != 24 { return 14; }
+    if 嵌入式数据库计算(11, 9) != 24 { return 25; }
+    return 0;
+}

@@ -1,0 +1,10 @@
+@entry(main)
+pub fn main() -> i32 {
+    if plotting_compute(2, 5) != 11 { return 10; }
+    if 绘图计算(2, 5) != 11 { return 21; }
+    if plotting_compute(7, 3) != 12 { return 12; }
+    if 绘图计算(7, 3) != 12 { return 23; }
+    if plotting_compute(11, 9) != 28 { return 14; }
+    if 绘图计算(11, 9) != 28 { return 25; }
+    return 0;
+}

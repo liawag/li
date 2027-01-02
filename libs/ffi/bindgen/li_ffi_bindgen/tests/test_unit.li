@@ -1,0 +1,10 @@
+@entry(main)
+pub fn main() -> i32 {
+    if bindgen_compute(2, 5) != -1 { return 10; }
+    if 绑定生成计算(2, 5) != -1 { return 21; }
+    if bindgen_compute(7, 3) != 18 { return 12; }
+    if 绑定生成计算(7, 3) != 18 { return 23; }
+    if bindgen_compute(11, 9) != 18 { return 14; }
+    if 绑定生成计算(11, 9) != 18 { return 25; }
+    return 0;
+}

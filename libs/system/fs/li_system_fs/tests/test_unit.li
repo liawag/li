@@ -1,0 +1,10 @@
+@entry(main)
+pub fn main() -> i32 {
+    if fs_compute(2, 5) != 4 { return 10; }
+    if 文件系统计算(2, 5) != 4 { return 21; }
+    if fs_compute(7, 3) != 23 { return 12; }
+    if 文件系统计算(7, 3) != 23 { return 23; }
+    if fs_compute(11, 9) != 23 { return 14; }
+    if 文件系统计算(11, 9) != 23 { return 25; }
+    return 0;
+}

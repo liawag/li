@@ -1,0 +1,11 @@
+@entry(main)
+pub fn main() -> i32 {
+    if serverless_verify(2, 5, 10) != 1 { return 30; }
+    if 无服务器校验(2, 5, 11) != 0 { return 41; }
+    if serverless_verify(7, 3, 13) != 1 { return 32; }
+    if 无服务器校验(7, 3, 14) != 0 { return 43; }
+    if serverless_verify(11, 9, 23) != 1 { return 34; }
+    if 无服务器校验(11, 9, 24) != 0 { return 45; }
+    if serverless_compute(2, 5) != serverless_compute(2, 5) { return 60; }
+    return 0;
+}

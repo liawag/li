@@ -1,0 +1,10 @@
+@entry(main)
+pub fn main() -> i32 {
+    if debugger_compute(2, 5) != 13 { return 10; }
+    if 调试器计算(2, 5) != 13 { return 21; }
+    if debugger_compute(7, 3) != 32 { return 12; }
+    if 调试器计算(7, 3) != 32 { return 23; }
+    if debugger_compute(11, 9) != 32 { return 14; }
+    if 调试器计算(11, 9) != 32 { return 25; }
+    return 0;
+}

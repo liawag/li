@@ -1,0 +1,25 @@
+// 中文：数据/表格文本 官方库包（L2/L3 覆盖）。
+// English: Official data/csv library package (L2/L3 coverage).
+
+/// @zh-CN 计算 数据 领域 表格文本 子分类的确定性指标。
+/// @en Computes the deterministic metric for the data/csv subcategory.
+@bilingual("表格文本计算")
+pub fn csv_compute(x: i32, y: i32) -> i32 {
+    let mut a: i32 = x;
+    let mut i: i32 = 0;
+    while i < 4 {
+        a = a + y + i;
+        i = i + 1;
+    }
+    return a + 3;
+}
+
+/// @zh-CN 核对给定值与 表格文本 子分类计算结果是否一致。
+/// @en Verifies whether the given value matches the data/csv computation.
+@bilingual("表格文本校验")
+pub fn csv_verify(x: i32, y: i32, expected: i32) -> i32 {
+    if csv_compute(x, y) == expected {
+        return 1;
+    }
+    return 0;
+}

@@ -1,0 +1,22 @@
+// 中文：云/存储 官方库包（L2/L3 覆盖）。
+// English: Official cloud/storage library package (L2/L3 coverage).
+
+/// @zh-CN 计算 云 领域 存储 子分类的确定性指标。
+/// @en Computes the deterministic metric for the cloud/storage subcategory.
+@bilingual("存储计算")
+pub fn storage_compute(x: i32, y: i32) -> i32 {
+    let mut a: i32 = x + y;
+    if a < -100 { a = -100; }
+    if a > 100 { a = 100; }
+    return a + 16;
+}
+
+/// @zh-CN 核对给定值与 存储 子分类计算结果是否一致。
+/// @en Verifies whether the given value matches the cloud/storage computation.
+@bilingual("存储校验")
+pub fn storage_verify(x: i32, y: i32, expected: i32) -> i32 {
+    if storage_compute(x, y) == expected {
+        return 1;
+    }
+    return 0;
+}

@@ -1,0 +1,11 @@
+@entry(main)
+pub fn main() -> i32 {
+    if gpio_verify(2, 5, 29) != 1 { return 30; }
+    if 通用输入输出校验(2, 5, 30) != 0 { return 41; }
+    if gpio_verify(7, 3, 26) != 1 { return 32; }
+    if 通用输入输出校验(7, 3, 27) != 0 { return 43; }
+    if gpio_verify(11, 9, 54) != 1 { return 34; }
+    if 通用输入输出校验(11, 9, 55) != 0 { return 45; }
+    if gpio_compute(2, 5) != gpio_compute(2, 5) { return 60; }
+    return 0;
+}

@@ -1,0 +1,10 @@
+@entry(main)
+pub fn main() -> i32 {
+    if regex_compute(2, 5) != 53 { return 10; }
+    if 正则计算(2, 5) != 53 { return 21; }
+    if regex_compute(7, 3) != 14 { return 12; }
+    if 正则计算(7, 3) != 14 { return 23; }
+    if regex_compute(11, 9) != 512 { return 14; }
+    if 正则计算(11, 9) != 512 { return 25; }
+    return 0;
+}

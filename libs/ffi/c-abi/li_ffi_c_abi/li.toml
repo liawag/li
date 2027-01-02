@@ -1,0 +1,30 @@
+manifest-version = 1
+edition = "2026"
+
+[package]
+name = "li_ffi_c_abi"
+version = "0.1.0"
+license = "Apache-2.0 OR MIT"
+description = "Official ffi/c-abi package"
+description-zh = "官方 跨语言/跨语言接口 库包"
+authors = ["li project <li@example.invalid>"]
+keywords = ["ffi", "c-abi"]
+categories = ["ffi"]
+
+[lib]
+name = "li_ffi_c_abi"
+path = "src/lib.li"
+crate-type = ["rlib"]
+
+[permissions]
+read = false
+write = false
+network = false
+exec = false
+env = false
+
+[profile.release]
+opt = 3
+lto = "thin"
+panic = "abort"
+debug-info = false

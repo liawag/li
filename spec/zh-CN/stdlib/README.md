@@ -68,6 +68,9 @@ language: zh-CN
 | `<string.h>` | `strdup` | 分配并复制字符串；失败返回空指针 |
 | `<stdio.h>` | `printf`、`sprintf`、`snprintf` | 见下段格式化规则 |
 | `<stdio.h>` | `puts`、`putchar` | 写标准输出并追加换行/单字节；返回非负或 EOF |
+| `<stdlib.h>` | `atol`、`atoll`、`strtol`、`strtoll`、`strtoul`、`strtoull`、`bsearch`、`abort` | 64 位长整数解析（支持 2..36 进制、`endptr`、溢出置 `ERANGE` 返回饱和值）；二分查找；`abort` 以 134 终止进程 |
+| `<string.h>` | `strnlen` | 受限长度字符串长度（POSIX/安全扩展） |
+| `<unistd.h>`/`<sys/stat.h>` | `access`、`dup2`、`fsync`、`ftruncate`、`getcwd`、`chdir`、`rename`、`mkdir`、`rmdir` | 文件与目录系统调用封装，失败返回 `-1` 并置 `errno` |
 
 - 格式化函数**必须**支持转换：`%s`、`%c`、`%d`、`%i`、`%u`、`%x`、`%X`、`%o`，长度修饰 `l`、`ll`、`z`，以及宽度零填充（如 `%05d`）；变参按顺序读取，参数个数不足或类型不匹配为未定义行为（与 C 一致）。
 - `snprintf` **必须**最多写入 `size - 1` 个字符并补 NUL，返回本应写入的字符数（不含 NUL）；`sprintf` **必须**写入完整结果并补 NUL。

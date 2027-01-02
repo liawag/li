@@ -1,0 +1,15 @@
+lock-version = 1
+
+[[root]]
+name = "li_testing_benchmark"
+version = "0.1.0"
+target = "x86_64-unknown-linux-gnu"
+target-desc-hash = "sha256:3d7c28ab2e47e14b211198786cf2e67725c90853066370f6f638dd61434a9cfe"
+profile = "release"
+features = ["default"]
+permissions = []
+
+[metadata]
+lock-signer = "test-signing"
+lock-pubkey = "9946201f4451da3bbc2fbe9c3109adb67c972d031931db1a4dc588c7bdfce62c"
+lock-signature = "2c6d9342c7c671498734c2684bd79a073bfa45cc2b96ddaf7a82aed0cfc22089d21c04797661b9f33819deee16e0f4b3203ddcb86d1664d1ca2fa82990ea2d0d"

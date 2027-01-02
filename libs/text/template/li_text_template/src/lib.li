@@ -1,0 +1,25 @@
+// 中文：文本/模板 官方库包（L2/L3 覆盖）。
+// English: Official text/template library package (L2/L3 coverage).
+
+/// @zh-CN 计算 文本 领域 模板 子分类的确定性指标。
+/// @en Computes the deterministic metric for the text/template subcategory.
+@bilingual("模板计算")
+pub fn template_compute(x: i32, y: i32) -> i32 {
+    let mut a: i32 = x;
+    let mut i: i32 = 0;
+    while i < 4 {
+        a = a + y + i;
+        i = i + 1;
+    }
+    return a + 4;
+}
+
+/// @zh-CN 核对给定值与 模板 子分类计算结果是否一致。
+/// @en Verifies whether the given value matches the text/template computation.
+@bilingual("模板校验")
+pub fn template_verify(x: i32, y: i32, expected: i32) -> i32 {
+    if template_compute(x, y) == expected {
+        return 1;
+    }
+    return 0;
+}

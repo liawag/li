@@ -1,0 +1,10 @@
+@entry(main)
+pub fn main() -> i32 {
+    if inference_compute(2, 5) != 67 { return 10; }
+    if 推理计算(2, 5) != 67 { return 21; }
+    if inference_compute(7, 3) != 28 { return 12; }
+    if 推理计算(7, 3) != 28 { return 23; }
+    if inference_compute(11, 9) != 526 { return 14; }
+    if 推理计算(11, 9) != 526 { return 25; }
+    return 0;
+}

@@ -1,0 +1,25 @@
+// 中文：科学/地理空间 官方库包（L2/L3 覆盖）。
+// English: Official science/geospatial library package (L2/L3 coverage).
+
+/// @zh-CN 计算 科学 领域 地理空间 子分类的确定性指标。
+/// @en Computes the deterministic metric for the science/geospatial subcategory.
+@bilingual("地理空间计算")
+pub fn geospatial_compute(x: i32, y: i32) -> i32 {
+    let mut a: i32 = x + y;
+    if y > 0 {
+        a = a * 2;
+    } else {
+        a = a - y;
+    }
+    return a + 6;
+}
+
+/// @zh-CN 核对给定值与 地理空间 子分类计算结果是否一致。
+/// @en Verifies whether the given value matches the science/geospatial computation.
+@bilingual("地理空间校验")
+pub fn geospatial_verify(x: i32, y: i32, expected: i32) -> i32 {
+    if geospatial_compute(x, y) == expected {
+        return 1;
+    }
+    return 0;
+}

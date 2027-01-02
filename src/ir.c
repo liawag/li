@@ -27,6 +27,7 @@ typedef struct {
     ir_loop_frame loops[IR_LOOP_MAX];
     int loop_depth;
     li_arena *arena;
+    const li_program *program;
     bool oom;
     bool unsupported; /* 中文： lowered 程序含 M1 IR 无法表达的 M2 语法。 / English: lowered program contains M2 syntax the M1 IR cannot express. */
 } ir_builder;
@@ -205,8 +206,17 @@ static int lower_call(ir_builder *b, const li_expr *e)
     if (ins != NULL) {
         ins->op = LI_IR_CALL;
         ins->dst = t;
-        ins->callee = e->u.call.name;
-        ins->callee_len = e->u.call.len;
+        /* 中文：@bilingual 别名调用在 IR 中规范化为目标函数规范名，保证内联/优化按名解析一致。 */
+        /* English: @bilingual alias calls are canonicalized to the callee's canonical name in IR so inlining/optimization name lookup stays consistent. */
+        if (e->u.call.fn_index >= 0 &&
+            (size_t)e->u.call.fn_index < b->program->fn_count) {
+            const li_fn *callee = &b->program->fns[e->u.call.fn_index];
+            ins->callee = callee->name;
+            ins->callee_len = (uint32_t)callee->len;
+        } else {
+            ins->callee = e->u.call.name;
+            ins->callee_len = e->u.call.len;
+        }
         ins->arg_count = (int)e->u.call.arg_count;
         ins->args = args;
     }
@@ -418,6 +428,7 @@ bool li_ir_lower(const li_program *program, int entry_fn, li_arena *arena,
         ir_builder b;
         memset(&b, 0, sizeof(b));
         b.arena = arena;
+        b.program = program;
         if (!ir_signature_supported(src)) {
             mark_unsupported(&b);
         }

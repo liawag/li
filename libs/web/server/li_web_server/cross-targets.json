@@ -1,0 +1,36 @@
+{
+  "package": "libs/web/server/li_web_server",
+  "source_sha256": "3f39db12a15fe0c8a271765c4be0e06c67e780c2049528479a5160dd85c22bac",
+  "targets": [
+    {
+      "target": "x86_64-unknown-linux-gnu",
+      "tier": "tier1",
+      "verification": "native",
+      "build": "passed",
+      "format": "ELF64",
+      "run": "passed",
+      "exit_code": 0,
+      "status": "passed"
+    },
+    {
+      "target": "aarch64-unknown-linux-gnu",
+      "tier": "tier1",
+      "verification": "qemu-user",
+      "build": "passed",
+      "format": "ELF64",
+      "run": "passed",
+      "exit_code": 0,
+      "status": "passed"
+    },
+    {
+      "target": "riscv64gc-unknown-linux-gnu",
+      "tier": "tier2",
+      "verification": "qemu-user",
+      "build": "passed",
+      "format": "ELF64",
+      "run": "passed",
+      "exit_code": 0,
+      "status": "passed"
+    }
+  ]
+}

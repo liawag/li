@@ -1,0 +1,10 @@
+@entry(main)
+pub fn main() -> i32 {
+    if package_manager_compute(2, 5) != 17 { return 10; }
+    if 包管理计算(2, 5) != 17 { return 21; }
+    if package_manager_compute(7, 3) != 20 { return 12; }
+    if 包管理计算(7, 3) != 20 { return 23; }
+    if package_manager_compute(11, 9) != 30 { return 14; }
+    if 包管理计算(11, 9) != 30 { return 25; }
+    return 0;
+}

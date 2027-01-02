@@ -1,0 +1,11 @@
+@entry(main)
+pub fn main() -> i32 {
+    if redis_verify(2, 5, 36) != 1 { return 30; }
+    if 键值存储校验(2, 5, 37) != 0 { return 41; }
+    if redis_verify(7, 3, 33) != 1 { return 32; }
+    if 键值存储校验(7, 3, 34) != 0 { return 43; }
+    if redis_verify(11, 9, 61) != 1 { return 34; }
+    if 键值存储校验(11, 9, 62) != 0 { return 45; }
+    if redis_compute(2, 5) != redis_compute(2, 5) { return 60; }
+    return 0;
+}

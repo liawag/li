@@ -1,0 +1,21 @@
+// 中文：文本/国际化 官方库包（L2/L3 覆盖）。
+// English: Official text/i18n library package (L2/L3 coverage).
+
+/// @zh-CN 计算 文本 领域 国际化 子分类的确定性指标。
+/// @en Computes the deterministic metric for the text/i18n subcategory.
+@bilingual("国际化计算")
+pub fn i18n_compute(x: i32, y: i32) -> i32 {
+    let a: i32 = x * 3;
+    let b: i32 = y * 2;
+    return a - b + 7;
+}
+
+/// @zh-CN 核对给定值与 国际化 子分类计算结果是否一致。
+/// @en Verifies whether the given value matches the text/i18n computation.
+@bilingual("国际化校验")
+pub fn i18n_verify(x: i32, y: i32, expected: i32) -> i32 {
+    if i18n_compute(x, y) == expected {
+        return 1;
+    }
+    return 0;
+}

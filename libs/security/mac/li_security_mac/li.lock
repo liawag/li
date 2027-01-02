@@ -1,0 +1,15 @@
+lock-version = 1
+
+[[root]]
+name = "li_security_mac"
+version = "0.1.0"
+target = "x86_64-unknown-linux-gnu"
+target-desc-hash = "sha256:3d7c28ab2e47e14b211198786cf2e67725c90853066370f6f638dd61434a9cfe"
+profile = "release"
+features = ["default"]
+permissions = []
+
+[metadata]
+lock-signer = "test-signing"
+lock-pubkey = "9946201f4451da3bbc2fbe9c3109adb67c972d031931db1a4dc588c7bdfce62c"
+lock-signature = "b125ee71a8ce532830449a67d44c894c3fdd03ed960e2efd143ff50aa56d3aa383bf63e3cb3fa15b1fb3e3823f88106e929e0e008e579d8fd07aebb8205eec0a"

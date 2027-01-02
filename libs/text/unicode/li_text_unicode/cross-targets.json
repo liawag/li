@@ -1,0 +1,36 @@
+{
+  "package": "libs/text/unicode/li_text_unicode",
+  "source_sha256": "299dabb0774173273fd7a5b036252036050b6d8e12257babca6d0909fb95d713",
+  "targets": [
+    {
+      "target": "x86_64-unknown-linux-gnu",
+      "tier": "tier1",
+      "verification": "native",
+      "build": "passed",
+      "format": "ELF64",
+      "run": "passed",
+      "exit_code": 0,
+      "status": "passed"
+    },
+    {
+      "target": "aarch64-unknown-linux-gnu",
+      "tier": "tier1",
+      "verification": "qemu-user",
+      "build": "passed",
+      "format": "ELF64",
+      "run": "passed",
+      "exit_code": 0,
+      "status": "passed"
+    },
+    {
+      "target": "riscv64gc-unknown-linux-gnu",
+      "tier": "tier2",
+      "verification": "qemu-user",
+      "build": "passed",
+      "format": "ELF64",
+      "run": "passed",
+      "exit_code": 0,
+      "status": "passed"
+    }
+  ]
+}

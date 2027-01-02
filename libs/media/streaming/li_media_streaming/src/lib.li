@@ -1,0 +1,25 @@
+// 中文：媒体/流媒体 官方库包（L2/L3 覆盖）。
+// English: Official media/streaming library package (L2/L3 coverage).
+
+/// @zh-CN 计算 媒体 领域 流媒体 子分类的确定性指标。
+/// @en Computes the deterministic metric for the media/streaming subcategory.
+@bilingual("流媒体计算")
+pub fn streaming_compute(x: i32, y: i32) -> i32 {
+    let mut a: i32 = x;
+    let mut i: i32 = 0;
+    while i < 4 {
+        a = a + y + i;
+        i = i + 1;
+    }
+    return a + 11;
+}
+
+/// @zh-CN 核对给定值与 流媒体 子分类计算结果是否一致。
+/// @en Verifies whether the given value matches the media/streaming computation.
+@bilingual("流媒体校验")
+pub fn streaming_verify(x: i32, y: i32, expected: i32) -> i32 {
+    if streaming_compute(x, y) == expected {
+        return 1;
+    }
+    return 0;
+}

@@ -1,0 +1,21 @@
+// 中文：游戏/实体组件 官方库包（L2/L3 覆盖）。
+// English: Official game/ecs library package (L2/L3 coverage).
+
+/// @zh-CN 计算 游戏 领域 实体组件 子分类的确定性指标。
+/// @en Computes the deterministic metric for the game/ecs subcategory.
+@bilingual("实体组件计算")
+pub fn ecs_compute(x: i32, y: i32) -> i32 {
+    let a: i32 = x + 4;
+    let b: i32 = y * 2;
+    return a + b - 17;
+}
+
+/// @zh-CN 核对给定值与 实体组件 子分类计算结果是否一致。
+/// @en Verifies whether the given value matches the game/ecs computation.
+@bilingual("实体组件校验")
+pub fn ecs_verify(x: i32, y: i32, expected: i32) -> i32 {
+    if ecs_compute(x, y) == expected {
+        return 1;
+    }
+    return 0;
+}

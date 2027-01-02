@@ -1,0 +1,25 @@
+// 中文：网络/域名解析 官方库包（L2/L3 覆盖）。
+// English: Official network/dns library package (L2/L3 coverage).
+
+/// @zh-CN 计算 网络 领域 域名解析 子分类的确定性指标。
+/// @en Computes the deterministic metric for the network/dns subcategory.
+@bilingual("域名解析计算")
+pub fn dns_compute(x: i32, y: i32) -> i32 {
+    let mut a: i32 = x + y;
+    if y > 0 {
+        a = a * 2;
+    } else {
+        a = a - y;
+    }
+    return a + 4;
+}
+
+/// @zh-CN 核对给定值与 域名解析 子分类计算结果是否一致。
+/// @en Verifies whether the given value matches the network/dns computation.
+@bilingual("域名解析校验")
+pub fn dns_verify(x: i32, y: i32, expected: i32) -> i32 {
+    if dns_compute(x, y) == expected {
+        return 1;
+    }
+    return 0;
+}

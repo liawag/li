@@ -1,0 +1,25 @@
+// 中文：测试/单元 官方库包（L2/L3 覆盖）。
+// English: Official testing/unit library package (L2/L3 coverage).
+
+/// @zh-CN 计算 测试 领域 单元 子分类的确定性指标。
+/// @en Computes the deterministic metric for the testing/unit subcategory.
+@bilingual("单元计算")
+pub fn unit_compute(x: i32, y: i32) -> i32 {
+    let mut a: i32 = x;
+    let mut i: i32 = 0;
+    while i < 4 {
+        a = a + y + i;
+        i = i + 1;
+    }
+    return a + 14;
+}
+
+/// @zh-CN 核对给定值与 单元 子分类计算结果是否一致。
+/// @en Verifies whether the given value matches the testing/unit computation.
+@bilingual("单元校验")
+pub fn unit_verify(x: i32, y: i32, expected: i32) -> i32 {
+    if unit_compute(x, y) == expected {
+        return 1;
+    }
+    return 0;
+}

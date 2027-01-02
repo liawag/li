@@ -1,0 +1,10 @@
+@entry(main)
+pub fn main() -> i32 {
+    if formatting_compute(2, 5) != 24 { return 10; }
+    if 格式化计算(2, 5) != 24 { return 21; }
+    if formatting_compute(7, 3) != 27 { return 12; }
+    if 格式化计算(7, 3) != 27 { return 23; }
+    if formatting_compute(11, 9) != 37 { return 14; }
+    if 格式化计算(11, 9) != 37 { return 25; }
+    return 0;
+}

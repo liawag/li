@@ -2,86 +2,119 @@
 
 **English edition: [README.md](README.md)** · 简体中文版（本文件）
 
-> **当前状态**：**M0**（规范冻结，0.1.0）至 **M7**（C 标准库、POSIX 兼容层与 FFI 边界，0.8.0，标签 `v0.8.0`）已完成。M7 交付自研全机器码 C 标准库/POSIX 兼容运行时（按需附加链接）、FFI 边界校验与 `LI-FFI-*` 诊断、版本化内部符号修饰、确定性接口描述（`li ffi-desc`、`--ffi-check`）及跨语言 C ABI 符合性套件与黄金向量（FFI 套件 18/18，CTest 20/20，端到端 29/29，跨目标 91 通过 / 0 失败 / 24 格式验证跳过）。M5 实测门禁继续保持：100 万行冷编译 1.4–1.9 秒、峰值内存约 447 MB；60,000 行工程 20 次修改增量 p95 85.36ms；4 内核 C/li 几何平均 1.188。兼容层在 x86_64 Linux 上覆盖 `spec/{zh-CN,en}/stdlib/README.md` 的规范接口清单；未列出的 C/POSIX 接口与非 x86_64 Linux C ABI 尚未实现（见 `docs/{zh-CN,en}/m7.md` §6）。仓库目前尚不是完整可用的编译器。
+> **当前状态（1.0.0，M10）**：M0（0.1.0）至 M10（1.0.0，标签 `v1.0.0`）按门禁顺序交付并留存证据。当前仓库包含：自研词法/语法/语义/IR/优化器与 x86_64 原生后端、LIOBJ1 目标格式、链接器、启动代码与最小运行时；Tier 1/2 交叉目标；C 标准库/POSIX 兼容运行时（按 `LI-SPEC-STDLIB-001` 清单）；20 个总分类、134 个官方库包与 20 个 L3 代表包；`li` 子命令及 `li-fmt`/`li-lint`/`li-doc`/`li-lsp`/`li-dap` 独立工具；`li bilingual-check`；非 VM 能力沙箱；清单/锁文件/Ed25519 签名/内容寻址包管理/发布/离线安装/审计；双语文档站点生成与检查。最近一次本机验证：Clang Release CTest 24/24；`run_tools_tests.py` 27/27；`run_pkg_tests.py` 36/36；134 包测试全过；`li audit` 134 包 0 失败；100 万行冷编译 1.893 秒 / 峰值 472,100KB；增量编译 p95 90.30ms；本机 4 内核 li/C 几何平均 1.1015；418 个分配失败注入点零崩溃。范围偏差与未验证项（规范 §4.2 完整 10 项基准、Rust 基线、≥16 核高配基准机、完整语言特性表面）已在 [`docs/zh-CN/m10.md`](docs/zh-CN/m10.md) §5–§6 明示，不声称未运行的检查已通过。
 >
 > 里程碑记录、验收证据与已知限制索引见 [`docs/zh-CN/README.md`](docs/zh-CN/README.md)。
 
 ## 概述
 
-**li**（中文名“李”，日常几乎不使用）是一门通用语言，面向系统、远程、CLI、服务器、Web、嵌入式、实时、科学计算、AI、脚本、DSL 与自动化。其编译器、后端、目标文件格式、链接器、启动代码与最小运行时均为自研，直接生成原生二进制；官方库以 li 编写。
+**li**（中文名“李”，日常几乎不使用）面向系统、远程、CLI、服务器、Web、嵌入式、实时、科学计算、AI、脚本、DSL 与自动化。项目坚持自研编译器、后端、目标文件格式、链接器、启动代码与最小运行时，直接生成原生二进制，不引入虚拟机运行时；官方库以 li 编写。
 
-## 核心特征
+## 规范目标与当前实现边界
 
-- 默认 Rust 式所有权与借用检查，零开销路径；安全子集完整定义、无未定义行为；`unsafe` 显式、可审计、可统计。
-- 显式可选内存模式：GC、RC、arena、手动；跨模式边界必须显式转换。
-- 全量双语：中英关键字、标准库 API、错误、文档与工具链对等；中英混写源码合法；统一 AST/IR。
-- 自研 IR、优化器、原生后端、通用目标文件格式与链接器；单平台交叉编译全部 Tier 目标；不依赖 LLVM/GCC/Clang 生成代码。
-- 完整 C 标准库 + POSIX 兼容层（B3，M7 单列里程碑）。
-- 默认无中心仓库的包管理：内容寻址、可插拔索引、签名验证默认开启、离线可构建。
-- 能力式权限，默认拒绝；不受信任代码在非虚拟机沙箱中运行；严格禁止虚拟机，全部程序由自研后端直接编译为原生二进制。
-- 自研工具链并兼容 LSP/DAP：`li`、`li-lsp`、`li-dap`、`li-fmt`、`li-lint`、`li-doc`。
+- **规范定义的目标**：所有权/借用检查、可选内存模式、全量双语、全 Tier 交叉编译、完整 C/POSIX 兼容层、内容寻址包管理、能力式权限与非 VM 沙箱、LSP/DAP 工具链。
+- **当前 1.0.0 已验证实现**：
+  - 前端支持 `i32`/`bool`/`()`、函数、`let`/`if`/`while`/`return`/模块、`extern`/`@export`/`@link_name`/`@link`/`@abort_on_unwind`、`@bilingual` 与双语文档注释；不支持结构体、浮点、完整数组/字符串与泛型语法，相关规范条款保留为目标但不在本版承诺范围。
+  - x86_64 Linux ELF64 原生后端与优化/内联/缓存/增量编译；aarch64/riscv64/armv7/thumbv7em 等 Tier 目标具备后端与交叉编译验证能力（详见 `docs/zh-CN/m6.md`）。
+  - C 标准库/POSIX 兼容层实现 `spec/zh-CN/stdlib/README.md` 列出的符号，其他接口未实现。
+  - 134 个官方库包与 20 个 L3 包是**最小可编译接口包**，验证布局、双语、测试与审计契约，不冒充完整领域算法库。
+  - 沙箱与包管理当前面向 x86_64 Linux；索引为本地目录布局，不含远程传输；密码学为自研实现并通过标准向量，未做侧信道审计。
+- 完整已验证/未验证清单见 `docs/{zh-CN,en}/m7.md`、`m8.md`、`m9.md`、`m10.md`。
 
 ## 里程碑
 
-| 里程碑 | 版本 | 内容 |
-|---|---|---|
-| M0 | 0.1.0 | 规范冻结：语言、双语、领域、Tier、基准、诊断、清单/锁文件、权限、门禁 |
-| M1 | 0.2.0 | 自研 C 基础库；词法/语法/AST；统一 AST/IR 入口 |
-| M2 | 0.3.0 | 类型系统、所有权/借用检查、可选内存模式 |
-| M3 | 0.4.0 | 自研 IR + 解释器/字节码，全领域语义冒烟 |
-| M4 | 0.5.0 | 首个原生后端 x86_64：代码生成、目标文件格式、链接器、启动代码、最小运行时 |
-| M5 | 0.6.0 | 优化器；性能与编译速度/内存达标（4 核/8GB M5 基准机） |
-| M6 | 0.7.0 | 多架构与单平台全目标交叉编译 |
-| M7 | 0.8.0 | 完整 C 标准库 + POSIX 兼容层（B3） |
-| M8 | 0.9.0 | 标准库 + FFI + 全领域官方库；工具链 |
-| M9 | 0.10.0 | 包管理与生态 |
-| M10 | 1.0.0 | 总验收 |
+| 里程碑 | 版本 | 内容 | 记录 |
+|---|---|---|---|
+| M0 | 0.1.0 | 规范冻结：语言、双语、领域、Tier、基准、诊断、清单/锁文件、权限、门禁 | [`m0.md`](docs/zh-CN/m0.md) |
+| M1 | 0.2.0 | 自研 C 基础库；词法/语法/AST；统一 AST/IR 入口 | [`m1.md`](docs/zh-CN/m1.md) |
+| M2 | 0.3.0 | 类型系统、所有权/借用检查、可选内存模式 | [`m2.md`](docs/zh-CN/m2.md) |
+| M3 | 0.4.0 | 自研 IR + 内部解释器；全领域语义冒烟 | [`m3.md`](docs/zh-CN/m3.md) |
+| M4 | 0.5.0 | 首个原生后端 x86_64；对象格式、链接器、启动代码、最小运行时 | [`m4.md`](docs/zh-CN/m4.md) |
+| M5 | 0.6.0 | 优化器、内联、缓存；编译速度/内存/增量实测达标 | [`m5.md`](docs/zh-CN/m5.md) |
+| M6 | 0.7.0 | 多架构与全目标交叉编译、`@cfg`、目标描述冻结 | [`m6.md`](docs/zh-CN/m6.md) |
+| M7 | 0.8.0 | C 标准库/POSIX 兼容层、FFI 边界、C ABI 与黄金向量 | [`m7.md`](docs/zh-CN/m7.md) |
+| M8 | 0.9.0 | 134 个官方库包、工具链（含独立 `li-*`）、双语检查、能力沙箱 | [`m8.md`](docs/zh-CN/m8.md) |
+| M9 | 0.10.0 | 严格清单与锁文件、密码学原语、内容寻址包管理、发布/离线安装、审计、文档站点 | [`m9.md`](docs/zh-CN/m9.md) |
+| M10 | 1.0.0 | L3 覆盖、性能/编译速度/内存实测、最低设备线、分配失败注入、安全审计、全量回归 | [`m10.md`](docs/zh-CN/m10.md) |
 
-每个里程碑的出口门禁见 [`spec/zh-CN/gates/README.md`](spec/zh-CN/gates/README.md)。
+各里程碑出口门禁见 [`spec/zh-CN/gates/README.md`](spec/zh-CN/gates/README.md)。
 
-M3 的 IR 解释器/字节码仅作为开发期内部语义冒烟与测试工具：不被安装、不链接进交付的 `li` 二进制，也不是任何目标的执行方式。参见 [M3 记录](docs/zh-CN/m3.md)。
+M3 的内部解释器/字节码仅用于语义冒烟与测试：不安装、不链接进交付的 `li` 二进制，也不是任何目标的执行方式。
 
 ## 文档导航
 
 | 文档 | 说明 |
 |---|---|
 | [`AGENTS.md`](AGENTS.md) | 强制工作规程与文档约定 |
-| [`笔记.md`](笔记.md) | 实时笔记、决策日志与进度 |
-| [`docs/zh-CN/README.md`](docs/zh-CN/README.md) | 文档索引与里程碑记录（M0–M7；后续记录按 `mN.md` 新增） |
-| [`spec/zh-CN/README.md`](spec/zh-CN/README.md) | 规范总索引（全部 M0 规范；M4/M7 增补已登记） |
+| [`笔记.md`](笔记.md) | 实时笔记、决策日志与验证记录（本地忽略文件，不入库） |
+| [`docs/zh-CN/README.md`](docs/zh-CN/README.md) | 文档索引与 M0–M10 里程碑记录 |
+| [`spec/zh-CN/README.md`](spec/zh-CN/README.md) | 规范总索引（语言、双语、领域、目标、基准、诊断、清单、权限、门禁、术语） |
+| [`docs/zh-CN/m10.md`](docs/zh-CN/m10.md) | 1.0.0 总验收证据、限制与偏差声明 |
+| [`spec/zh-CN/manifest/README.md`](spec/zh-CN/manifest/README.md) | 清单、锁文件与包管理格式 |
+| [`spec/zh-CN/permissions/README.md`](spec/zh-CN/permissions/README.md) | 权限模型与能力沙箱 |
 
-除根目录英文入口 `README.md` 外，英文文档位于 `spec/en/`、`docs/en/` 下，与中文树保持相同相对路径。
+英文入口为 [`README.md`](README.md)；英文规范与文档位于 `spec/en/`、`docs/en/`，与中文树保持相同相对路径。
 
 ## 目录结构
 
 ```
-spec/        规范性规范（语言、双语、领域、目标、基准、诊断、清单、权限、门禁、术语）
-docs/zh-CN/  非规范文档与里程碑记录；docs/en/ 为其英文镜像
-src/ include/  编译器本体（C11/C17，自 M1 起）
-libs/        官方库（以 li 编写，自 M8 起；结构 libs/<总分类>/<子分类>/<包名>/li.toml + src/）
-tools/       li-lsp、li-dap、li-fmt、li-lint、li-doc（自 M8 起）
-tests/       测试；benchmarks/ 基准；scripts/ 仓库脚本
+spec/         规范性规范（语言、双语、领域、目标、基准、诊断、清单、权限、门禁、术语）
+docs/zh-CN/   非规范文档与里程碑记录（m0.md … m10.md）；docs/en/ 为英文镜像
+src/          编译器与工具链实现（C11/C17）
+include/      公共头文件
+libs/         官方库包：libs/<总分类>/<子分类>/<包名>/（li.toml、src/、tests/、docs/、li.lock、audit.json）
+tests/        单元/集成/端到端/工具/包/分配失败注入测试与夹具
+benchmarks/   性能与冷/增量编译基准脚本及内核
+scripts/      仓库脚本（生成器、文档检查、目标生成；不进入交付运行路径）
 ```
 
 ## 构建与验证
 
-编译器本体使用 C11/C17 编写。宿主构建使用 **Clang + CMake**（Windows 使用 ClangCL）：
+编译器本体使用 C11/C17。宿主构建以 **Clang + CMake** 为主（Windows 使用 ClangCL；亦支持 GCC）：
 
 ```sh
 ./scripts/build.sh
 ```
 
-该脚本以 Clang 配置，构建 `li` 与测试可执行文件，并运行 CTest。其他测试入口：
+该脚本以 Clang 配置、构建并运行 CTest，生成 `li` 与 `li-fmt`/`li-lint`/`li-doc`/`li-lsp`/`li-dap`。其他测试入口：
 
 | 命令 | 覆盖范围 |
 |---|---|
-| `./tests/run_tests.sh` | 端到端测试 |
-| `./tests/run_native_smoke.sh` | 原生冒烟测试 |
-| `./tests/run_smoke.sh` | 全领域 L0 语义冒烟测试 |
-| `./tests/run_diagnostics.sh` | 负向诊断测试 |
-| `./tests/run_ffi_tests.sh` | FFI 边界、C 兼容层运行时与 C ABI 符合性测试 |
+| `ctest --test-dir <build> --output-on-failure` | 全部 CTest：单元测试、`test_crypto`、`alloc_fail`、端到端、FFI、跨目标、诊断、工具套件、包套件 |
+| `LI_BIN=<build>/li python3 tests/run_tools_tests.py` | fmt/lint/doc/LSP/DAP/沙箱/双语检查/独立工具 |
+| `LI_BIN=<build>/li python3 tests/run_pkg_tests.py` | 清单/锁文件/签名/包构建/发布/安装/篡改拒绝/站点/审计/L3/134 库包 |
+| `sh tests/run_tests.sh` | 端到端测试 |
+| `sh tests/run_ffi_tests.sh` | FFI 边界、C 兼容运行时与 C ABI 符合性 |
+| `sh tests/run_native_smoke.sh` / `sh tests/run_smoke.sh` | 原生与解释器全领域冒烟 |
+| `sh tests/run_diagnostics.sh` | 负向诊断 |
+| `python3 scripts/check_docs.py` | 双语文档、元数据、链接、标题、措辞与诊断码引用 |
+| `<build>/li bilingual-check --root .` | 关键字、诊断目录、路径配对、CLI 帮助、库包别名与文档注释、`unsafe` 安全契约 |
+| `<build>/li site --check` / `<build>/li site --out <dir>` | 双语文档站点链接检查与生成 |
 
-M3 的开发期 IR 解释器 `li_interp` 仅作为内部冒烟与测试工具：不被安装、不链接进交付的 `li` 二进制，也不是任何目标的执行方式。M4 的 `li build` 通过自研后端、`LIOBJ1` 目标文件格式、链接器、启动代码与最小运行时直接生成静态 x86_64 Linux ELF 可执行文件，不调用系统 C 工具链。本仓库尚不是完整可用的编译器。
+M5 编译速度/内存与新增 M10 实测命令：
+
+```sh
+LI_BIN=<build>/li taskset -c 0-3 python3 benchmarks/cold_compile_bench.py 3
+python3 benchmarks/incremental_compile_bench.py 20 60000 <build>/li
+LI_BIN=<build>/li BENCH_BUILD_DIR=<dir> sh benchmarks/run_benchmarks.sh
+```
+
+## 命令行入口
+
+| 命令 | 用途 |
+|---|---|
+| `li check <file.li>` | 前端与语义检查 |
+| `li build [options] <file.li> -o <out>` | 原生后端、优化、对象与链接生成 |
+| `li fmt` / `li lint` / `li doc` | 格式化、静态检查、文档生成 |
+| `li lsp` / `li dap` | JSON-RPC LSP 与 DAP 调试适配器 |
+| `li bilingual-check --root <dir>` | 双语一致性机器检查 |
+| `li sandbox run [--allow ...] -- <cmd>` | 非 VM 能力沙箱与审计 |
+| `li manifest check` / `li lock` / `li update` | 清单与锁文件 |
+| `li pkg test\|bench\|pack\|verify\|build` | 包测试、基准、归档、验证、构建来源证明 |
+| `li keygen` / `li publish` / `li install` | 密钥、发布到索引、离线/在线安装 |
+| `li audit` / `li site` | 安全统计审计与双语文档站点 |
+
+`--version` 输出 `li 1.0.0 (M10)`。
 
 ## 一键安装（仅用户家目录）
 
@@ -90,8 +123,8 @@ M3 的开发期 IR 解释器 `li_interp` 仅作为内部冒烟与测试工具：
 ```sh
 # Linux（默认安装最新版）
 curl -fsSL https://raw.githubusercontent.com/liawag/li/main/install.sh | sh
-# 指定版本：语义版本 0.2.0（标签 v0.2.0）
-curl -fsSL https://raw.githubusercontent.com/liawag/li/main/install.sh | sh -s -- --version 0.2.0
+# 指定版本：语义版本 1.0.0（标签 v1.0.0）
+curl -fsSL https://raw.githubusercontent.com/liawag/li/main/install.sh | sh -s -- --version 1.0.0
 ```
 
 ```powershell
@@ -99,13 +132,13 @@ curl -fsSL https://raw.githubusercontent.com/liawag/li/main/install.sh | sh -s -
 irm https://raw.githubusercontent.com/liawag/li/main/install.ps1 -OutFile install.ps1
 .\install.ps1
 # 指定版本
-.\install.ps1 -Version 0.2.0
+.\install.ps1 -Version 1.0.0
 ```
 
 - Linux/macOS 安装到 `~/.li/versions/<tag>`，启动器为 `~/.li/bin/li`，仅在 `$HOME` 内用户自己的 shell 配置中追加 PATH 行。
 - Windows 安装到 `%USERPROFILE%\.li\versions\<tag>`，启动器为 `%USERPROFILE%\.li\bin\li.exe`，仅添加用户级 PATH 项。
 
-支持的二进制（20 个宿主目标）：
+支持的二进制宿主目标（20 个）：
 
 | 平台 | 目标 |
 |---|---|
@@ -114,22 +147,20 @@ irm https://raw.githubusercontent.com/liawag/li/main/install.ps1 -OutFile instal
 | Android | arm64-v8a、armeabi-v7a、x86_64、x86 |
 | macOS | x86_64、arm64 |
 
-发行归档为全动态链接，只含二进制与打包的共享库（Linux 为 `bin/li` + `lib/libc.so.6`，Windows 为 `bin/li.exe`）；二进制的 `RUNPATH`（`$ORIGIN/../lib`）自动解析包内依赖。安装脚本保留在仓库内，不作为 Release 附件发布。
+发行归档为全动态链接，包含编译器二进制与打包的共享库（Linux 为 `bin/li` + `lib/libc.so.6`，Windows 为 `bin/li.exe`）；`RUNPATH`（`$ORIGIN/../lib`）自动解析包内依赖。安装脚本保留在仓库内，不作为 Release 附件发布。发布工作流与安装脚本面向编译器宿主二进制；`li build` 生成的目标程序由自研工具链直接写出，不依赖宿主 C 工具链。
 
 ## CI 与发布
 
 - `.github/workflows/ci.yml` 在 `ubuntu-26.04` runner 上运行快速原生测试：Clang + CMake 构建、CTest 与安装脚本检查。
-- `.github/workflows/release.yml` 负责构建与发布。推送 `v*` 语义版本标签（如 `v0.5.0`）或通过 `workflow_dispatch` 手动指定 `release_tag` 时，它原生构建并测试 Linux x86_64，使用 Clang + CMake 工具链文件分组并行构建其余 11 个 Linux 目标、2 个 Windows 目标与 4 个 Android 目标（NDK），在 `macos-15-intel`/`macos-latest` runner 上构建 2 个 macOS 目标，生成 `SHA256SUMS`，将全部 20 个归档上传为工作流产物，并发布为 GitHub Release（使用 `.github/release.yml` 配置的分类自动生成发行说明）。
-
-发行二进制是 `li` 编译器自身的宿主构建。M4 的 `li build` 后端生成静态 x86_64 Linux ELF 二进制；完整交叉目标代码生成属于后续里程碑。
+- `.github/workflows/release.yml` 负责构建与发布。推送 `v*` 语义版本标签（如 `v1.0.0`）或通过 `workflow_dispatch` 手动指定 `release_tag` 时，构建并测试 Linux x86_64，按工具链文件分组并行构建其余 Linux/Windows/Android 目标与 macOS 目标，生成 `SHA256SUMS`，上传 20 个归档并发布 GitHub Release。
 
 ## 许可证
 
 - 编译器与核心工具链：Apache-2.0（见 [`LICENSE`](LICENSE)）。
-- 标准库：宽松许可（Apache-2.0 OR MIT，双许可）。
+- 官方库：宽松许可（Apache-2.0 OR MIT，双许可）。
 
 包签名与供应链审计不设付费墙。
 
 ## 参与
 
-先读 `AGENTS.md` 与 `笔记.md`。所有文档改动必须同步修改相同相对路径下的中文与英文文件。
+先读 [`AGENTS.md`](AGENTS.md) 与 [`笔记.md`](笔记.md)。所有文档改动必须同步修改相同相对路径下的中文与英文文件，并在提交前运行 `python3 scripts/check_docs.py` 与 `li bilingual-check --root .`。

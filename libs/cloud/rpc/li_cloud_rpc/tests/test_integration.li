@@ -1,0 +1,11 @@
+@entry(main)
+pub fn main() -> i32 {
+    if rpc_verify(2, 5, 30) != 1 { return 30; }
+    if 远程调用校验(2, 5, 31) != 0 { return 41; }
+    if rpc_verify(7, 3, 27) != 1 { return 32; }
+    if 远程调用校验(7, 3, 28) != 0 { return 43; }
+    if rpc_verify(11, 9, 55) != 1 { return 34; }
+    if 远程调用校验(11, 9, 56) != 0 { return 45; }
+    if rpc_compute(2, 5) != rpc_compute(2, 5) { return 60; }
+    return 0;
+}

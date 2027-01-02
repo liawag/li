@@ -1,0 +1,21 @@
+// 中文：科学/绘图 官方库包（L2/L3 覆盖）。
+// English: Official science/plotting library package (L2/L3 coverage).
+
+/// @zh-CN 计算 科学 领域 绘图 子分类的确定性指标。
+/// @en Computes the deterministic metric for the science/plotting subcategory.
+@bilingual("绘图计算")
+pub fn plotting_compute(x: i32, y: i32) -> i32 {
+    let a: i32 = x + 4;
+    let b: i32 = y * 2;
+    return a + b - 5;
+}
+
+/// @zh-CN 核对给定值与 绘图 子分类计算结果是否一致。
+/// @en Verifies whether the given value matches the science/plotting computation.
+@bilingual("绘图校验")
+pub fn plotting_verify(x: i32, y: i32, expected: i32) -> i32 {
+    if plotting_compute(x, y) == expected {
+        return 1;
+    }
+    return 0;
+}

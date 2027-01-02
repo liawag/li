@@ -1,0 +1,22 @@
+// 中文：界面/事件 官方库包（L2/L3 覆盖）。
+// English: Official gui/events library package (L2/L3 coverage).
+
+/// @zh-CN 计算 界面 领域 事件 子分类的确定性指标。
+/// @en Computes the deterministic metric for the gui/events subcategory.
+@bilingual("事件计算")
+pub fn events_compute(x: i32, y: i32) -> i32 {
+    let mut a: i32 = x + y;
+    if a < -100 { a = -100; }
+    if a > 100 { a = 100; }
+    return a + 3;
+}
+
+/// @zh-CN 核对给定值与 事件 子分类计算结果是否一致。
+/// @en Verifies whether the given value matches the gui/events computation.
+@bilingual("事件校验")
+pub fn events_verify(x: i32, y: i32, expected: i32) -> i32 {
+    if events_compute(x, y) == expected {
+        return 1;
+    }
+    return 0;
+}

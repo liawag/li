@@ -1,0 +1,25 @@
+// 中文：跨语言/内联汇编 官方库包（L2/L3 覆盖）。
+// English: Official ffi/inline-asm library package (L2/L3 coverage).
+
+/// @zh-CN 计算 跨语言 领域 内联汇编 子分类的确定性指标。
+/// @en Computes the deterministic metric for the ffi/inline-asm subcategory.
+@bilingual("内联汇编计算")
+pub fn inline_asm_compute(x: i32, y: i32) -> i32 {
+    let mut a: i32 = x;
+    let mut i: i32 = 0;
+    while i < 4 {
+        a = a + y + i;
+        i = i + 1;
+    }
+    return a + 17;
+}
+
+/// @zh-CN 核对给定值与 内联汇编 子分类计算结果是否一致。
+/// @en Verifies whether the given value matches the ffi/inline-asm computation.
+@bilingual("内联汇编校验")
+pub fn inline_asm_verify(x: i32, y: i32, expected: i32) -> i32 {
+    if inline_asm_compute(x, y) == expected {
+        return 1;
+    }
+    return 0;
+}

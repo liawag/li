@@ -128,13 +128,17 @@ M0 里程碑记录见 [`docs/zh-CN/README.md`](../../docs/zh-CN/README.md)。
 - 新增规范文档**必须**在本索引登记文档 ID、主题、中英文链接与状态。
 - 中文版与英文版位于同一相对路径，语义逐条对等；跨语言链接指向另一语言树的同一相对路径（`AGENTS.md` R2）。
 
-## 9. 尚未定稿的规范（由后续里程碑补充）
+## 9. 后续里程碑补充情况（M10 状态）
 
-| 计划文档 | 里程碑 | 说明 |
+原计划由后续里程碑补充的规范项，其 M10 交付形式如下（非规范说明；实现记录见 [`docs/zh-CN/m8.md`](../../docs/zh-CN/m8.md)、[`docs/zh-CN/m9.md`](../../docs/zh-CN/m9.md)、[`docs/zh-CN/m10.md`](../../docs/zh-CN/m10.md)）：
+
+| 原计划文档 | 里程碑 | M10 状态 |
 |---|---|---|
-| 目标描述格式（`targets/database` 机器可读清单） | M6 | 与 Tier 矩阵配套 |
-| 包索引协议与绑定生成规范 | M8–M9 | 跨语言封装、签名与审计 |
-| 工具协议与格式规范（LSP/DAP、格式化、文档注释） | M8–M10 | 自研实现，兼容标准协议 |
+| 目标描述格式（`targets/database` 机器可读清单） | M6 | 目标描述由 `include/li/target_desc.h` 与 M6 目标描述管线实现，见 [`docs/zh-CN/m6.md`](../../docs/zh-CN/m6.md) |
+| 包索引协议与绑定生成规范 | M8–M9 | 清单、锁文件、内容寻址包管理与本地可插拔索引按 [`manifest/`](manifest/README.md) 实现，见 [`docs/zh-CN/m8.md`](../../docs/zh-CN/m8.md) 与 [`docs/zh-CN/m9.md`](../../docs/zh-CN/m9.md)；跨语言绑定由语言规格 08 与 FFI 测试覆盖 |
+| 工具协议与格式规范（LSP/DAP、格式化、文档注释） | M8–M10 | 工具链已实现 `li-lsp`、`li-dap`、`li-fmt`、`li-lint`、`li-doc`，见 [`docs/zh-CN/m8.md`](../../docs/zh-CN/m8.md) |
+
+上述三项均以既有规范（语言、清单、权限、双语、诊断）的条款加里程碑实现记录为准，未另行冻结独立规范文档。
 
 ## 10. 一致性检查与相关文档（非规范说明）
 

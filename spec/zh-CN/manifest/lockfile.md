@@ -76,6 +76,7 @@ target = "x86_64-unknown-linux-gnu"
 target-desc-hash = "sha256:..."
 profile = "release"
 features = ["default", "std"]
+permissions = ["read"]
 
 [[package]]
 name = "codec"
@@ -93,6 +94,8 @@ checksum = "sha256:..."
 
 [metadata]
 lock-signer = "li-dev"
+lock-pubkey = "<64 位十六进制 Ed25519 公钥>"
+lock-signature = "<128 位十六进制 Ed25519 签名>"
 ```
 
 ### 2.4 排序与规范化
@@ -120,6 +123,7 @@ lock-signer = "li-dev"
 ### 3.2 显式更新
 
 - 只有显式更新命令（`li update`，M9 实现）可以改写锁文件；未变更依赖时**不得**改动内容。新增依赖、启用新特性或修改目标**必须**产生锁差异并在审计中显示。
+- 已签名锁文件（含 `lock-signature`）在未提供 `--key` 时**不得**被静默改写：解析结果与现有锁文件 `[metadata]` 之前的正文逐字节一致时保持原文件并输出 `unchanged: <lockpath>`；不一致时以 `LI-LOCK-0003` 拒绝并要求提供 `--key` 重新签名。
 
 ### 3.3 发布
 

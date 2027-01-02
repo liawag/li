@@ -1,0 +1,15 @@
+lock-version = 1
+
+[[root]]
+name = "li_ffi_inline_asm"
+version = "0.1.0"
+target = "x86_64-unknown-linux-gnu"
+target-desc-hash = "sha256:3d7c28ab2e47e14b211198786cf2e67725c90853066370f6f638dd61434a9cfe"
+profile = "release"
+features = ["default"]
+permissions = []
+
+[metadata]
+lock-signer = "test-signing"
+lock-pubkey = "9946201f4451da3bbc2fbe9c3109adb67c972d031931db1a4dc588c7bdfce62c"
+lock-signature = "6fc3c033b64d09f14c15203467bf412dc327e5471f65188648afe0c2de1d76903ff90108e6f40f718bd93e92d55e305111e4e93849343a8cef170285ea073607"

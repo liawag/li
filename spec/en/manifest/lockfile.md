@@ -76,6 +76,7 @@ target = "x86_64-unknown-linux-gnu"
 target-desc-hash = "sha256:..."
 profile = "release"
 features = ["default", "std"]
+permissions = ["read"]
 
 [[package]]
 name = "codec"
@@ -93,6 +94,8 @@ checksum = "sha256:..."
 
 [metadata]
 lock-signer = "li-dev"
+lock-pubkey = "<64-hex-digit Ed25519 public key>"
+lock-signature = "<128-hex-digit Ed25519 signature>"
 ```
 
 ### 2.4 Ordering and Normalization
@@ -120,6 +123,7 @@ lock-signer = "li-dev"
 ### 3.2 Explicit Updates
 
 - Only an explicit update command (`li update`, implemented in M9) may rewrite the lockfile; content **MUST NOT** change when dependencies are unchanged. Adding dependencies, enabling new features, or changing targets **MUST** produce a lock diff shown in the audit.
+- A signed lockfile (carrying `lock-signature`) **MUST NOT** be silently rewritten without `--key`: when the resolved result is byte-identical to the existing lockfile body before `[metadata]`, the original file is kept and `unchanged: <lockpath>` is printed; otherwise the update is rejected with `LI-LOCK-0003` and re-signing requires `--key`.
 
 ### 3.3 Publication
 

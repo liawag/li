@@ -1,0 +1,10 @@
+@entry(main)
+pub fn main() -> i32 {
+    if atomics_compute(2, 5) != 13 { return 10; }
+    if 原子操作计算(2, 5) != 13 { return 21; }
+    if atomics_compute(7, 3) != 14 { return 12; }
+    if 原子操作计算(7, 3) != 14 { return 23; }
+    if atomics_compute(11, 9) != 30 { return 14; }
+    if 原子操作计算(11, 9) != 30 { return 25; }
+    return 0;
+}

@@ -1,0 +1,10 @@
+@entry(main)
+pub fn main() -> i32 {
+    if geospatial_compute(2, 5) != 20 { return 10; }
+    if 地理空间计算(2, 5) != 20 { return 21; }
+    if geospatial_compute(7, 3) != 26 { return 12; }
+    if 地理空间计算(7, 3) != 26 { return 23; }
+    if geospatial_compute(11, 9) != 46 { return 14; }
+    if 地理空间计算(11, 9) != 46 { return 25; }
+    return 0;
+}

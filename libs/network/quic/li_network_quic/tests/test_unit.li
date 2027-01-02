@@ -1,0 +1,10 @@
+@entry(main)
+pub fn main() -> i32 {
+    if quic_compute(2, 5) != -3 { return 10; }
+    if 快速传输计算(2, 5) != -3 { return 21; }
+    if quic_compute(7, 3) != 16 { return 12; }
+    if 快速传输计算(7, 3) != 16 { return 23; }
+    if quic_compute(11, 9) != 16 { return 14; }
+    if 快速传输计算(11, 9) != 16 { return 25; }
+    return 0;
+}

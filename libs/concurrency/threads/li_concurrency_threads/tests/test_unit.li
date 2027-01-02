@@ -1,0 +1,10 @@
+@entry(main)
+pub fn main() -> i32 {
+    if threads_compute(2, 5) != 59 { return 10; }
+    if 线程计算(2, 5) != 59 { return 21; }
+    if threads_compute(7, 3) != 20 { return 12; }
+    if 线程计算(7, 3) != 20 { return 23; }
+    if threads_compute(11, 9) != 518 { return 14; }
+    if 线程计算(11, 9) != 518 { return 25; }
+    return 0;
+}

@@ -1,0 +1,25 @@
+// 中文：网页/中间件 官方库包（L2/L3 覆盖）。
+// English: Official web/middleware library package (L2/L3 coverage).
+
+/// @zh-CN 计算 网页 领域 中间件 子分类的确定性指标。
+/// @en Computes the deterministic metric for the web/middleware subcategory.
+@bilingual("中间件计算")
+pub fn middleware_compute(x: i32, y: i32) -> i32 {
+    let mut a: i32 = 0;
+    let mut i: i32 = 0;
+    while i < 6 {
+        a = a + (x + i) * (y - i);
+        i = i + 1;
+    }
+    return a + 2;
+}
+
+/// @zh-CN 核对给定值与 中间件 子分类计算结果是否一致。
+/// @en Verifies whether the given value matches the web/middleware computation.
+@bilingual("中间件校验")
+pub fn middleware_verify(x: i32, y: i32, expected: i32) -> i32 {
+    if middleware_compute(x, y) == expected {
+        return 1;
+    }
+    return 0;
+}

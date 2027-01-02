@@ -1,0 +1,14 @@
+{
+  "name": "li_concurrency_channels",
+  "version": "0.1.0",
+  "path": "libs/concurrency/channels/li_concurrency_channels",
+  "unsafe": 0,
+  "ffi_boundary": 0,
+  "public_api": 2,
+  "bilingual_aliases": 2,
+  "docs_zh": true,
+  "docs_en": true,
+  "lock_present": true,
+  "lock_signed": true,
+  "status": "ok"
+}

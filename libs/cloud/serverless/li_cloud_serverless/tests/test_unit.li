@@ -1,0 +1,10 @@
+@entry(main)
+pub fn main() -> i32 {
+    if serverless_compute(2, 5) != 10 { return 10; }
+    if 无服务器计算(2, 5) != 10 { return 21; }
+    if serverless_compute(7, 3) != 13 { return 12; }
+    if 无服务器计算(7, 3) != 13 { return 23; }
+    if serverless_compute(11, 9) != 23 { return 14; }
+    if 无服务器计算(11, 9) != 23 { return 25; }
+    return 0;
+}

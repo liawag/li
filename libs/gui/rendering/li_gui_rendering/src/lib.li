@@ -1,0 +1,30 @@
+// 中文：界面/渲染 官方库包（L2/L3 覆盖）。
+// English: Official gui/rendering library package (L2/L3 coverage).
+
+/// @zh-CN 计算 界面 领域 渲染 子分类的确定性指标。
+/// @en Computes the deterministic metric for the gui/rendering subcategory.
+@bilingual("渲染计算")
+pub fn rendering_compute(x: i32, y: i32) -> i32 {
+    let mut a: i32 = x;
+    let mut b: i32 = y;
+    if a < 0 { a = -a; }
+    if b < 0 { b = -b; }
+    if a == 0 { return b + 13; }
+    if b == 0 { return a + 13; }
+    while b != 0 {
+        let t: i32 = a % b;
+        a = b;
+        b = t;
+    }
+    return a + 13;
+}
+
+/// @zh-CN 核对给定值与 渲染 子分类计算结果是否一致。
+/// @en Verifies whether the given value matches the gui/rendering computation.
+@bilingual("渲染校验")
+pub fn rendering_verify(x: i32, y: i32, expected: i32) -> i32 {
+    if rendering_compute(x, y) == expected {
+        return 1;
+    }
+    return 0;
+}

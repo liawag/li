@@ -1,0 +1,25 @@
+// 中文：智能/训练 官方库包（L2/L3 覆盖）。
+// English: Official ai/training library package (L2/L3 coverage).
+
+/// @zh-CN 计算 智能 领域 训练 子分类的确定性指标。
+/// @en Computes the deterministic metric for the ai/training subcategory.
+@bilingual("训练计算")
+pub fn training_compute(x: i32, y: i32) -> i32 {
+    let mut a: i32 = x + y;
+    if y > 0 {
+        a = a * 2;
+    } else {
+        a = a - y;
+    }
+    return a + 7;
+}
+
+/// @zh-CN 核对给定值与 训练 子分类计算结果是否一致。
+/// @en Verifies whether the given value matches the ai/training computation.
+@bilingual("训练校验")
+pub fn training_verify(x: i32, y: i32, expected: i32) -> i32 {
+    if training_compute(x, y) == expected {
+        return 1;
+    }
+    return 0;
+}

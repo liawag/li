@@ -1,0 +1,30 @@
+manifest-version = 1
+edition = "2026"
+
+[package]
+name = "li_automation_cli"
+version = "0.1.0"
+license = "Apache-2.0 OR MIT"
+description = "Official automation/cli package"
+description-zh = "官方 自动化/命令行 库包"
+authors = ["li project <li@example.invalid>"]
+keywords = ["automation", "cli"]
+categories = ["automation"]
+
+[lib]
+name = "li_automation_cli"
+path = "src/lib.li"
+crate-type = ["rlib"]
+
+[permissions]
+read = false
+write = false
+network = false
+exec = false
+env = false
+
+[profile.release]
+opt = 3
+lto = "thin"
+panic = "abort"
+debug-info = false

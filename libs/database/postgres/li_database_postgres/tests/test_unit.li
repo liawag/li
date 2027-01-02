@@ -1,0 +1,10 @@
+@entry(main)
+pub fn main() -> i32 {
+    if postgres_compute(2, 5) != 7 { return 10; }
+    if 关系数据库计算(2, 5) != 7 { return 21; }
+    if postgres_compute(7, 3) != 26 { return 12; }
+    if 关系数据库计算(7, 3) != 26 { return 23; }
+    if postgres_compute(11, 9) != 26 { return 14; }
+    if 关系数据库计算(11, 9) != 26 { return 25; }
+    return 0;
+}

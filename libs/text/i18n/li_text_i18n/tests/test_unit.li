@@ -1,0 +1,10 @@
+@entry(main)
+pub fn main() -> i32 {
+    if i18n_compute(2, 5) != 3 { return 10; }
+    if 国际化计算(2, 5) != 3 { return 21; }
+    if i18n_compute(7, 3) != 22 { return 12; }
+    if 国际化计算(7, 3) != 22 { return 23; }
+    if i18n_compute(11, 9) != 22 { return 14; }
+    if 国际化计算(11, 9) != 22 { return 25; }
+    return 0;
+}

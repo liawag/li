@@ -1,0 +1,10 @@
+@entry(main)
+pub fn main() -> i32 {
+    if training_compute(2, 5) != 21 { return 10; }
+    if 训练计算(2, 5) != 21 { return 21; }
+    if training_compute(7, 3) != 27 { return 12; }
+    if 训练计算(7, 3) != 27 { return 23; }
+    if training_compute(11, 9) != 47 { return 14; }
+    if 训练计算(11, 9) != 47 { return 25; }
+    return 0;
+}

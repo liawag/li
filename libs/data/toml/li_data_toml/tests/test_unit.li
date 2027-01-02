@@ -1,0 +1,10 @@
+@entry(main)
+pub fn main() -> i32 {
+    if toml_compute(2, 5) != 3 { return 10; }
+    if 清单文本计算(2, 5) != 3 { return 21; }
+    if toml_compute(7, 3) != 4 { return 12; }
+    if 清单文本计算(7, 3) != 4 { return 23; }
+    if toml_compute(11, 9) != 20 { return 14; }
+    if 清单文本计算(11, 9) != 20 { return 25; }
+    return 0;
+}

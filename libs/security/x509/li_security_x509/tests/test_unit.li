@@ -1,0 +1,10 @@
+@entry(main)
+pub fn main() -> i32 {
+    if x509_compute(2, 5) != -2 { return 10; }
+    if 证书计算(2, 5) != -2 { return 21; }
+    if x509_compute(7, 3) != 17 { return 12; }
+    if 证书计算(7, 3) != 17 { return 23; }
+    if x509_compute(11, 9) != 17 { return 14; }
+    if 证书计算(11, 9) != 17 { return 25; }
+    return 0;
+}

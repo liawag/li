@@ -1,0 +1,10 @@
+@entry(main)
+pub fn main() -> i32 {
+    if lsp_compute(2, 5) != 17 { return 10; }
+    if 语言服务计算(2, 5) != 17 { return 21; }
+    if lsp_compute(7, 3) != 17 { return 12; }
+    if 语言服务计算(7, 3) != 17 { return 23; }
+    if lsp_compute(11, 9) != 17 { return 14; }
+    if 语言服务计算(11, 9) != 17 { return 25; }
+    return 0;
+}

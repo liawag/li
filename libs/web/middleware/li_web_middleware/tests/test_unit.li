@@ -1,0 +1,10 @@
+@entry(main)
+pub fn main() -> i32 {
+    if middleware_compute(2, 5) != 52 { return 10; }
+    if 中间件计算(2, 5) != 52 { return 21; }
+    if middleware_compute(7, 3) != 13 { return 12; }
+    if 中间件计算(7, 3) != 13 { return 23; }
+    if middleware_compute(11, 9) != 511 { return 14; }
+    if 中间件计算(11, 9) != 511 { return 25; }
+    return 0;
+}

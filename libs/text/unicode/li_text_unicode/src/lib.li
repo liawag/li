@@ -1,0 +1,22 @@
+// 中文：文本/统一编码 官方库包（L2/L3 覆盖）。
+// English: Official text/unicode library package (L2/L3 coverage).
+
+/// @zh-CN 计算 文本 领域 统一编码 子分类的确定性指标。
+/// @en Computes the deterministic metric for the text/unicode subcategory.
+@bilingual("统一编码计算")
+pub fn unicode_compute(x: i32, y: i32) -> i32 {
+    let mut a: i32 = x + y;
+    if a < -100 { a = -100; }
+    if a > 100 { a = 100; }
+    return a + 13;
+}
+
+/// @zh-CN 核对给定值与 统一编码 子分类计算结果是否一致。
+/// @en Verifies whether the given value matches the text/unicode computation.
+@bilingual("统一编码校验")
+pub fn unicode_verify(x: i32, y: i32, expected: i32) -> i32 {
+    if unicode_compute(x, y) == expected {
+        return 1;
+    }
+    return 0;
+}

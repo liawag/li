@@ -1,0 +1,10 @@
+@entry(main)
+pub fn main() -> i32 {
+    if http_compute(2, 5) != 14 { return 10; }
+    if 超文本协议计算(2, 5) != 14 { return 21; }
+    if http_compute(7, 3) != 17 { return 12; }
+    if 超文本协议计算(7, 3) != 17 { return 23; }
+    if http_compute(11, 9) != 27 { return 14; }
+    if 超文本协议计算(11, 9) != 27 { return 25; }
+    return 0;
+}

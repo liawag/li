@@ -1,0 +1,15 @@
+lock-version = 1
+
+[[root]]
+name = "li_web_middleware"
+version = "0.1.0"
+target = "x86_64-unknown-linux-gnu"
+target-desc-hash = "sha256:3d7c28ab2e47e14b211198786cf2e67725c90853066370f6f638dd61434a9cfe"
+profile = "release"
+features = ["default"]
+permissions = []
+
+[metadata]
+lock-signer = "test-signing"
+lock-pubkey = "9946201f4451da3bbc2fbe9c3109adb67c972d031931db1a4dc588c7bdfce62c"
+lock-signature = "ac785e589dcfbd179161960b0b8b248da51513f2622bd09f5fc21f97da5b2940aa9c1ad4af28720f01ce90807df2253e86c76409398133653b902605641fd10d"

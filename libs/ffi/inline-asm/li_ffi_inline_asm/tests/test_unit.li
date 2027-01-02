@@ -1,0 +1,10 @@
+@entry(main)
+pub fn main() -> i32 {
+    if inline_asm_compute(2, 5) != 45 { return 10; }
+    if 内联汇编计算(2, 5) != 45 { return 21; }
+    if inline_asm_compute(7, 3) != 42 { return 12; }
+    if 内联汇编计算(7, 3) != 42 { return 23; }
+    if inline_asm_compute(11, 9) != 70 { return 14; }
+    if 内联汇编计算(11, 9) != 70 { return 25; }
+    return 0;
+}

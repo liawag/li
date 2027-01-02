@@ -1,0 +1,11 @@
+@entry(main)
+pub fn main() -> i32 {
+    if integration_verify(2, 5, 5) != 1 { return 30; }
+    if 集成测试校验(2, 5, 6) != 0 { return 41; }
+    if integration_verify(7, 3, 5) != 1 { return 32; }
+    if 集成测试校验(7, 3, 6) != 0 { return 43; }
+    if integration_verify(11, 9, 5) != 1 { return 34; }
+    if 集成测试校验(11, 9, 6) != 0 { return 45; }
+    if integration_compute(2, 5) != integration_compute(2, 5) { return 60; }
+    return 0;
+}

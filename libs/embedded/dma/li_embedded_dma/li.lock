@@ -1,0 +1,15 @@
+lock-version = 1
+
+[[root]]
+name = "li_embedded_dma"
+version = "0.1.0"
+target = "x86_64-unknown-linux-gnu"
+target-desc-hash = "sha256:3d7c28ab2e47e14b211198786cf2e67725c90853066370f6f638dd61434a9cfe"
+profile = "release"
+features = ["default"]
+permissions = []
+
+[metadata]
+lock-signer = "test-signing"
+lock-pubkey = "9946201f4451da3bbc2fbe9c3109adb67c972d031931db1a4dc588c7bdfce62c"
+lock-signature = "eca7ffc8df0b480c7b510d3048850bdc2cdf932b936c4a85e9364c0349ce30805726d42ce304e9c81007798add73392f3bacd43485a392caf223ad5828d83105"

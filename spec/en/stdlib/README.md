@@ -61,6 +61,9 @@ The following functions **MUST** behave per the corresponding ISO/IEC 9899 integ
 | `<stdlib.h>` | `malloc`, `calloc`, `realloc`, `free` | Aligned heap blocks; `calloc` zero-fills; `realloc` preserves `min(old,new)` bytes; `free` may be a no-op |
 | `<stdlib.h>` | `qsort` | Sort a contiguous array with a C ABI comparator callback using insertion sort; the comparator is called through a function pointer |
 | `<stdlib.h>` | `exit`, `_exit` | Terminate the process with the given status via `exit_group`, without running atexit handlers |
+| `<stdlib.h>` | `atol`, `atoll`, `strtol`, `strtoll`, `strtoul`, `strtoull`, `bsearch`, `abort` | 64-bit long integer parsing (bases 2..36, `endptr`, saturation with `ERANGE` on overflow); binary search; `abort` terminates with status 134 |
+| `<string.h>` | `strnlen` | bounded string length (POSIX/safety extension) |
+| `<unistd.h>`/`<sys/stat.h>` | `access`, `dup2`, `fsync`, `ftruncate`, `getcwd`, `chdir`, `rename`, `mkdir`, `rmdir` | file and directory syscall wrappers returning `-1` with `errno` on failure |
 | `<string.h>` | `memchr`, `memcmp`, `memcpy`, `memmove`, `memset` | Byte operations; `memmove` supports overlapping regions |
 | `<string.h>` | `strlen`, `strcmp`, `strncmp` | Length and comparison of NUL-terminated strings |
 | `<string.h>` | `strcpy`, `strncpy`, `strcat`, `strncat` | Copy and concatenation; `strncpy` zero-pads per the standard |

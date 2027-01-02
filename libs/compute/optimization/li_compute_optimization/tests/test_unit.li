@@ -1,0 +1,10 @@
+@entry(main)
+pub fn main() -> i32 {
+    if optimization_compute(2, 5) != 41 { return 10; }
+    if 优化计算(2, 5) != 41 { return 21; }
+    if optimization_compute(7, 3) != 38 { return 12; }
+    if 优化计算(7, 3) != 38 { return 23; }
+    if optimization_compute(11, 9) != 66 { return 14; }
+    if 优化计算(11, 9) != 66 { return 25; }
+    return 0;
+}

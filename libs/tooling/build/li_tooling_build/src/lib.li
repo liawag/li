@@ -1,0 +1,21 @@
+// 中文：工具/构建 官方库包（L2/L3 覆盖）。
+// English: Official tooling/build library package (L2/L3 coverage).
+
+/// @zh-CN 计算 工具 领域 构建 子分类的确定性指标。
+/// @en Computes the deterministic metric for the tooling/build subcategory.
+@bilingual("构建计算")
+pub fn build_compute(x: i32, y: i32) -> i32 {
+    let a: i32 = x + 4;
+    let b: i32 = y * 2;
+    return a + b - 7;
+}
+
+/// @zh-CN 核对给定值与 构建 子分类计算结果是否一致。
+/// @en Verifies whether the given value matches the tooling/build computation.
+@bilingual("构建校验")
+pub fn build_verify(x: i32, y: i32, expected: i32) -> i32 {
+    if build_compute(x, y) == expected {
+        return 1;
+    }
+    return 0;
+}

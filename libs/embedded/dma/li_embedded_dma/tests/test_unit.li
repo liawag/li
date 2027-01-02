@@ -1,0 +1,10 @@
+@entry(main)
+pub fn main() -> i32 {
+    if dma_compute(2, 5) != 9 { return 10; }
+    if 直接内存计算(2, 5) != 9 { return 21; }
+    if dma_compute(7, 3) != 12 { return 12; }
+    if 直接内存计算(7, 3) != 12 { return 23; }
+    if dma_compute(11, 9) != 22 { return 14; }
+    if 直接内存计算(11, 9) != 22 { return 25; }
+    return 0;
+}

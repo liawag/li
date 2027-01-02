@@ -84,6 +84,7 @@ run_diag() {
 run_ok ffi_core 42 "$FFI_DIR/ffi_core.li"
 run_ok ffi_cabi 42 "$FFI_DIR/ffi_cabi.li"
 run_ok ffi_unwind 42 "$FFI_DIR/ffi_unwind.li"
+run_ok ffi_std 42 "$FFI_DIR/ffi_std.li"
 
 run_diag ffi_abi LI-FFI-0001 "$CASES/ffi_err_abi.li"
 run_diag ffi_target LI-FFI-0001 "$CASES/ffi_err_target.li" --target aarch64-unknown-linux-gnu

@@ -1,0 +1,10 @@
+@entry(main)
+pub fn main() -> i32 {
+    if numeric_compute(2, 5) != 16 { return 10; }
+    if 数值计算计算(2, 5) != 16 { return 21; }
+    if numeric_compute(7, 3) != 19 { return 12; }
+    if 数值计算计算(7, 3) != 19 { return 23; }
+    if numeric_compute(11, 9) != 29 { return 14; }
+    if 数值计算计算(11, 9) != 29 { return 25; }
+    return 0;
+}

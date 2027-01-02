@@ -1,0 +1,10 @@
+@entry(main)
+pub fn main() -> i32 {
+    if cpp_via_c_compute(2, 5) != 8 { return 10; }
+    if 跨语言桥接计算(2, 5) != 8 { return 21; }
+    if cpp_via_c_compute(7, 3) != 8 { return 12; }
+    if 跨语言桥接计算(7, 3) != 8 { return 23; }
+    if cpp_via_c_compute(11, 9) != 8 { return 14; }
+    if 跨语言桥接计算(11, 9) != 8 { return 25; }
+    return 0;
+}

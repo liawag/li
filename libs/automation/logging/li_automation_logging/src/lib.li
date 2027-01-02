@@ -1,0 +1,25 @@
+// 中文：自动化/日志 官方库包（L2/L3 覆盖）。
+// English: Official automation/logging library package (L2/L3 coverage).
+
+/// @zh-CN 计算 自动化 领域 日志 子分类的确定性指标。
+/// @en Computes the deterministic metric for the automation/logging subcategory.
+@bilingual("日志计算")
+pub fn logging_compute(x: i32, y: i32) -> i32 {
+    let mut a: i32 = 0;
+    let mut i: i32 = 0;
+    while i < 6 {
+        a = a + (x + i) * (y - i);
+        i = i + 1;
+    }
+    return a + 8;
+}
+
+/// @zh-CN 核对给定值与 日志 子分类计算结果是否一致。
+/// @en Verifies whether the given value matches the automation/logging computation.
+@bilingual("日志校验")
+pub fn logging_verify(x: i32, y: i32, expected: i32) -> i32 {
+    if logging_compute(x, y) == expected {
+        return 1;
+    }
+    return 0;
+}

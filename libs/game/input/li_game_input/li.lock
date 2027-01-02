@@ -1,0 +1,15 @@
+lock-version = 1
+
+[[root]]
+name = "li_game_input"
+version = "0.1.0"
+target = "x86_64-unknown-linux-gnu"
+target-desc-hash = "sha256:3d7c28ab2e47e14b211198786cf2e67725c90853066370f6f638dd61434a9cfe"
+profile = "release"
+features = ["default"]
+permissions = []
+
+[metadata]
+lock-signer = "test-signing"
+lock-pubkey = "9946201f4451da3bbc2fbe9c3109adb67c972d031931db1a4dc588c7bdfce62c"
+lock-signature = "0a1f33ae9a058d4cf80f7d1ca65bb1d17ca78727fe01308929c3967f49cd89cc5cfd91fa4322fcd10df03ac0254b212da818da25b0e44d7279530380a0e61c08"

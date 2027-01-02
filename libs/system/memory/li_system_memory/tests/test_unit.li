@@ -1,0 +1,10 @@
+@entry(main)
+pub fn main() -> i32 {
+    if memory_compute(2, 5) != 33 { return 10; }
+    if 内存计算(2, 5) != 33 { return 21; }
+    if memory_compute(7, 3) != 30 { return 12; }
+    if 内存计算(7, 3) != 30 { return 23; }
+    if memory_compute(11, 9) != 58 { return 14; }
+    if 内存计算(11, 9) != 58 { return 25; }
+    return 0;
+}

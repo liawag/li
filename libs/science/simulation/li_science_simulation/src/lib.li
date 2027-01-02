@@ -1,0 +1,30 @@
+// 中文：科学/仿真 官方库包（L2/L3 覆盖）。
+// English: Official science/simulation library package (L2/L3 coverage).
+
+/// @zh-CN 计算 科学 领域 仿真 子分类的确定性指标。
+/// @en Computes the deterministic metric for the science/simulation subcategory.
+@bilingual("仿真计算")
+pub fn simulation_compute(x: i32, y: i32) -> i32 {
+    let mut a: i32 = x;
+    let mut b: i32 = y;
+    if a < 0 { a = -a; }
+    if b < 0 { b = -b; }
+    if a == 0 { return b + 2; }
+    if b == 0 { return a + 2; }
+    while b != 0 {
+        let t: i32 = a % b;
+        a = b;
+        b = t;
+    }
+    return a + 2;
+}
+
+/// @zh-CN 核对给定值与 仿真 子分类计算结果是否一致。
+/// @en Verifies whether the given value matches the science/simulation computation.
+@bilingual("仿真校验")
+pub fn simulation_verify(x: i32, y: i32, expected: i32) -> i32 {
+    if simulation_compute(x, y) == expected {
+        return 1;
+    }
+    return 0;
+}

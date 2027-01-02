@@ -1,0 +1,10 @@
+@entry(main)
+pub fn main() -> i32 {
+    if codecs_compute(2, 5) != 12 { return 10; }
+    if 编解码计算(2, 5) != 12 { return 21; }
+    if codecs_compute(7, 3) != 13 { return 12; }
+    if 编解码计算(7, 3) != 13 { return 23; }
+    if codecs_compute(11, 9) != 29 { return 14; }
+    if 编解码计算(11, 9) != 29 { return 25; }
+    return 0;
+}

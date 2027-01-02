@@ -1,0 +1,30 @@
+manifest-version = 1
+edition = "2026"
+
+[package]
+name = "li_ai_inference"
+version = "0.1.0"
+license = "Apache-2.0 OR MIT"
+description = "Official ai/inference package"
+description-zh = "官方 智能/推理 库包"
+authors = ["li project <li@example.invalid>"]
+keywords = ["ai", "inference"]
+categories = ["ai"]
+
+[lib]
+name = "li_ai_inference"
+path = "src/lib.li"
+crate-type = ["rlib"]
+
+[permissions]
+read = false
+write = false
+network = false
+exec = false
+env = false
+
+[profile.release]
+opt = 3
+lto = "thin"
+panic = "abort"
+debug-info = false

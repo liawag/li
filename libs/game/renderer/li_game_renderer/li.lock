@@ -1,0 +1,15 @@
+lock-version = 1
+
+[[root]]
+name = "li_game_renderer"
+version = "0.1.0"
+target = "x86_64-unknown-linux-gnu"
+target-desc-hash = "sha256:3d7c28ab2e47e14b211198786cf2e67725c90853066370f6f638dd61434a9cfe"
+profile = "release"
+features = ["default"]
+permissions = []
+
+[metadata]
+lock-signer = "test-signing"
+lock-pubkey = "9946201f4451da3bbc2fbe9c3109adb67c972d031931db1a4dc588c7bdfce62c"
+lock-signature = "4a7edaf87ba5cb8e22d85d77c061d85277cd15dae0e34a4671e1af71473e6e3a495829546a3f50ebf5122173df9d083ea46d00d4bb7a2f77475cbc4a89fdf901"

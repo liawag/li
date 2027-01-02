@@ -1,0 +1,22 @@
+// 中文：游戏/渲染器 官方库包（L2/L3 覆盖）。
+// English: Official game/renderer library package (L2/L3 coverage).
+
+/// @zh-CN 计算 游戏 领域 渲染器 子分类的确定性指标。
+/// @en Computes the deterministic metric for the game/renderer subcategory.
+@bilingual("渲染器计算")
+pub fn renderer_compute(x: i32, y: i32) -> i32 {
+    let mut a: i32 = x + y;
+    if a < -100 { a = -100; }
+    if a > 100 { a = 100; }
+    return a + 4;
+}
+
+/// @zh-CN 核对给定值与 渲染器 子分类计算结果是否一致。
+/// @en Verifies whether the given value matches the game/renderer computation.
+@bilingual("渲染器校验")
+pub fn renderer_verify(x: i32, y: i32, expected: i32) -> i32 {
+    if renderer_compute(x, y) == expected {
+        return 1;
+    }
+    return 0;
+}

@@ -152,7 +152,7 @@ typedef struct {
 } li_token;
 
 typedef struct {
-    char code[16];         /* 中文：稳定错误码，如 LI-LEX-0001。 / English: stable code such as LI-LEX-0001. */
+    char code[24];         /* 中文：稳定错误码，如 LI-LEX-0001（容纳 LI-BILINGUAL-* 等长码）。 / English: stable code such as LI-LEX-0001 (holds longer codes such as LI-BILINGUAL-*). */
     size_t offset;
     uint32_t line;
     uint32_t col;
@@ -188,6 +188,9 @@ bool li_lex_ex(const char *src, size_t len, li_lex_options options,
 void li_lex_result_free(li_lex_result *result);
 
 const char *li_keyword_name(li_kw kw);
+size_t li_keyword_pair_count(void);
+bool li_keyword_pair_at(size_t index, const char **english,
+                        const char **chinese, li_kw *kind);
 const char *li_token_kind_name(li_tok_kind kind);
 
 #endif /* LI_LEXER_H */

@@ -2,86 +2,119 @@
 
 **Simplified Chinese edition: [README.zh-CN.md](README.zh-CN.md)** · English edition (this file)
 
-> **Current status**: **M0** (specification freeze, 0.1.0) through **M7** (C standard library, POSIX compatibility layer, and FFI boundary, 0.8.0, tag `v0.8.0`) are complete. M7 adds a self-built all-machine-code C standard library/POSIX compatibility runtime linked on demand, FFI boundary validation with `LI-FFI-*` diagnostics, versioned internal symbol mangling, deterministic interface descriptions (`li ffi-desc`, `--ffi-check`), and a cross-language C ABI conformance suite with golden vectors (FFI suite 18/18, CTest 20/20, end-to-end 29/29, cross-target 91 passed / 0 failed / 24 format-only skips). M5 measured gates remain met (1M-line cold compile 1.4–1.9 s, ~447 MB peak RSS; 60,000-line 20-modification incremental p95 85.36 ms; 4-kernel C/li geometric mean 1.188). The compatibility layer covers the normative interface list of `spec/{zh-CN,en}/stdlib/README.md` on x86_64 Linux; unlisted C/POSIX interfaces and non-x86_64 C ABI remain unimplemented (see `docs/{zh-CN,en}/m7.md` §6). The repository is not yet a complete usable compiler.
+> **Current status (1.0.0, M10)**: M0 (0.1.0) through M10 (1.0.0, tag `v1.0.0`) were delivered in gate order with recorded evidence. The repository currently contains: self-built lexer/parser/semantics/IR/optimizer and x86_64 native backend, the LIOBJ1 object format, linker, startup code, and minimal runtime; Tier 1/2 cross-targets; a C standard library/POSIX compatibility runtime (per the `LI-SPEC-STDLIB-001` list); 134 official packages across 20 top-level categories and 20 L3 representative packages; `li` subcommands plus standalone `li-fmt`/`li-lint`/`li-doc`/`li-lsp`/`li-dap`; `li bilingual-check`; a non-VM capability sandbox; manifest/lockfile/Ed25519 signing/content-addressed package management/publishing/offline installation/audit; and bilingual site generation/checking. Latest verification on this host: Clang Release CTest 24/24; `run_tools_tests.py` 27/27; `run_pkg_tests.py` 36/36; all 134 package tests pass; `li audit` 134 packages with 0 failures; 1M-line cold compile 1.893 s / 472,100KB peak RSS; incremental p95 90.30 ms; local 4-kernel li/C geometric mean 1.1015; 418 allocation-failure injection points with zero crashes. Scope deviations and unverified items (the complete 10-benchmark set of spec §4.2, the Rust baseline, a ≥16-core high-spec benchmark host, and the full language surface) are stated in [`docs/en/m10.md`](docs/en/m10.md) §5–§6; checks that did not run are not claimed to pass.
 >
 > Milestone records, acceptance evidence, and known limitations are indexed in [`docs/en/README.md`](docs/en/README.md).
 
 ## Overview
 
-**li** (Chinese name "李", rarely used in practice) is a general-purpose language targeting systems, remote, CLI, servers, Web, embedded, real-time, scientific computing, AI, scripting, DSLs, and automation. Its compiler, backend, object format, linker, startup code, and minimal runtime are self-built and emit native binaries directly; official libraries are written in li.
+**li** (Chinese name "李", rarely used in practice) targets systems, remote, CLI, servers, Web, embedded, real-time, scientific computing, AI, scripting, DSLs, and automation. The project keeps its compiler, backend, object format, linker, startup code, and minimal runtime self-built and emits native binaries directly without a VM runtime; official packages are written in li.
 
-## Core Properties
+## Specification Goals and Current Implementation Boundary
 
-- Rust-style ownership and borrow checking by default on a zero-cost path; the safe subset is fully defined with no undefined behavior; `unsafe` is explicit, auditable, and countable.
-- Explicit optional memory modes: GC, RC, arena, manual; crossing mode boundaries requires explicit conversion.
-- Full bilingualism: Chinese and English keywords, standard library APIs, errors, documentation, and toolchain are equivalent; mixed Chinese-English source is legal; one shared AST/IR.
-- Self-built IR, optimizer, native backends, common intermediate object format, and linker; cross-compile all Tier targets from any single platform; no LLVM/GCC/Clang code generation.
-- Complete C standard library + POSIX compatibility layer (B3, a dedicated milestone at M7).
-- Decentralized-by-default package management: content addressing, pluggable indexes, default-on signature verification, offline builds.
-- Capability-based permissions, deny by default; untrusted code runs in non-VM sandboxes; virtual machines are strictly forbidden and every program is compiled directly to native binaries by the self-built backend.
-- Self-built toolchain compatible with LSP/DAP: `li`, `li-lsp`, `li-dap`, `li-fmt`, `li-lint`, `li-doc`.
+- **Goals defined by the specification**: ownership/borrow checking, optional memory modes, full bilingualism, cross-compilation to all Tiers, a complete C/POSIX compatibility layer, content-addressed package management, capability-based permissions with a non-VM sandbox, and an LSP/DAP toolchain.
+- **Verified in 1.0.0**:
+  - The frontend supports `i32`/`bool`/`()`, functions, `let`/`if`/`while`/`return`/modules, `extern`/`@export`/`@link_name`/`@link`/`@abort_on_unwind`, `@bilingual`, and bilingual doc comments; structs, floats, full arrays/strings, and generics are not supported and remain specification goals outside this release's promise.
+  - x86_64 Linux ELF64 native backend with optimizer/inlining/cache/incremental compilation; aarch64/riscv64/armv7/thumbv7em Tier targets have backends and cross-compilation verification (see `docs/en/m6.md`).
+  - The C standard library/POSIX compatibility layer implements the symbols listed in `spec/en/stdlib/README.md`; other interfaces are not implemented.
+  - The 134 official packages and 20 L3 packages are **minimal compilable interface packages** validating layout, bilingual, test, and audit contracts; they are not presented as complete domain algorithm libraries.
+  - Sandboxing and package management currently target x86_64 Linux; the index is a local directory layout without remote transport; cryptography is self-built and passes standard vectors but has no side-channel audit.
+- Full verified/unverified lists are in `docs/{zh-CN,en}/m7.md`, `m8.md`, `m9.md`, and `m10.md`.
 
 ## Milestones
 
-| Milestone | Version | Content |
-|---|---|---|
-| M0 | 0.1.0 | Specification freeze: language, bilingual, domains, tiers, benchmarks, diagnostics, manifest/lockfile, permissions, gates |
-| M1 | 0.2.0 | Self-built C foundation library; lexer/parser/AST; unified AST/IR entry |
-| M2 | 0.3.0 | Type system, ownership/borrow checking, optional memory modes |
-| M3 | 0.4.0 | Self-built IR + interpreter/bytecode, semantic smoke tests across all domains |
-| M4 | 0.5.0 | First native backend x86_64: codegen, object format, linker, startup code, minimal runtime |
-| M5 | 0.6.0 | Optimizer; performance, compile-speed, and memory targets met (4-core/8GB M5 benchmark host) |
-| M6 | 0.7.0 | Multi-architecture and all-target cross-compilation from one platform |
-| M7 | 0.8.0 | Complete C standard library + POSIX compatibility layer (B3) |
-| M8 | 0.9.0 | Standard library + FFI + official libraries for all domains; toolchain |
-| M9 | 0.10.0 | Package management and ecosystem |
-| M10 | 1.0.0 | Final acceptance |
+| Milestone | Version | Content | Record |
+|---|---|---|---|
+| M0 | 0.1.0 | Specification freeze: language, bilingual, domains, tiers, benchmarks, diagnostics, manifest/lockfile, permissions, gates | [`m0.md`](docs/en/m0.md) |
+| M1 | 0.2.0 | Self-built C foundation library; lexer/parser/AST; unified AST/IR entry | [`m1.md`](docs/en/m1.md) |
+| M2 | 0.3.0 | Type system, ownership/borrow checking, optional memory modes | [`m2.md`](docs/en/m2.md) |
+| M3 | 0.4.0 | Self-built IR + internal interpreter; semantic smoke tests across all domains | [`m3.md`](docs/en/m3.md) |
+| M4 | 0.5.0 | First native backend x86_64; object format, linker, startup code, minimal runtime | [`m4.md`](docs/en/m4.md) |
+| M5 | 0.6.0 | Optimizer, inlining, caching; compile speed/memory/incremental targets measured | [`m5.md`](docs/en/m5.md) |
+| M6 | 0.7.0 | Multi-architecture and all-target cross-compilation, `@cfg`, frozen target descriptions | [`m6.md`](docs/en/m6.md) |
+| M7 | 0.8.0 | C standard library/POSIX compatibility layer, FFI boundary, C ABI, and golden vectors | [`m7.md`](docs/en/m7.md) |
+| M8 | 0.9.0 | 134 official packages, toolchain (including standalone `li-*`), bilingual checks, capability sandbox | [`m8.md`](docs/en/m8.md) |
+| M9 | 0.10.0 | Strict manifests and lockfiles, crypto primitives, content-addressed package management, publishing/offline install, audit, documentation site | [`m9.md`](docs/en/m9.md) |
+| M10 | 1.0.0 | L3 coverage, performance/compile-speed/memory measurements, minimum device line, allocation-failure injection, security audit, full regression | [`m10.md`](docs/en/m10.md) |
 
 Exit gates for each milestone are in [`spec/en/gates/README.md`](spec/en/gates/README.md).
 
-The M3 IR interpreter/bytecode is a development-time internal semantic-smoke and testing tool only; it is not installed, is not linked into the delivered `li` binary, and is never an execution mode of any target. See the [M3 record](docs/en/m3.md).
+The M3 internal interpreter/bytecode is for semantic smoke tests and testing only: it is not installed, is not linked into the delivered `li` binary, and is never an execution mode of any target.
 
 ## Documentation Map
 
 | Document | Purpose |
 |---|---|
 | [`AGENTS.md`](AGENTS.md) | Binding working rules and document conventions |
-| [`笔记.md`](笔记.md) | Live notes, decision log, and progress |
-| [`docs/en/README.md`](docs/en/README.md) | Documentation index and milestone records (M0–M7; later records added as `mN.md`) |
-| [`spec/en/README.md`](spec/en/README.md) | Master index of normative specifications (all M0 specifications; M4/M7 additions registered there) |
+| [`笔记.md`](笔记.md) | Live notes, decision log, and verification records (local ignored file, not committed) |
+| [`docs/en/README.md`](docs/en/README.md) | Documentation index and M0–M10 milestone records |
+| [`spec/en/README.md`](spec/en/README.md) | Master index of normative specifications (language, bilingual, domains, targets, benchmarks, diagnostics, manifest, permissions, gates, glossary) |
+| [`docs/en/m10.md`](docs/en/m10.md) | 1.0.0 final acceptance evidence, limitations, and deviation statements |
+| [`spec/en/manifest/README.md`](spec/en/manifest/README.md) | Manifest, lockfile, and package management formats |
+| [`spec/en/permissions/README.md`](spec/en/permissions/README.md) | Permission model and capability sandbox |
 
 Chinese editions live under `spec/zh-CN/` and `docs/zh-CN/` with the same relative paths as the English trees.
 
 ## Repository Layout
 
 ```
-spec/        Normative specifications (language, bilingual, domains, targets, benchmarks, diagnostics, manifest, permissions, gates, glossary)
-docs/zh-CN/  Non-normative documentation and milestone records; docs/en/ mirrors it in English
-src/ include/  Compiler body (C11/C17, from M1)
-libs/        Official libraries (written in li, from M8; layout libs/<category>/<subcategory>/<package>/li.toml + src/)
-tools/       li-lsp, li-dap, li-fmt, li-lint, li-doc (from M8)
-tests/       Tests; benchmarks/ benchmarks; scripts/ repository scripts
+spec/         Normative specifications (language, bilingual, domains, targets, benchmarks, diagnostics, manifest, permissions, gates, glossary)
+docs/zh-CN/   Non-normative docs and milestone records (m0.md … m10.md); docs/en/ mirrors it in English
+src/          Compiler and toolchain implementation (C11/C17)
+include/      Public headers
+libs/         Official packages: libs/<category>/<subcategory>/<package>/ (li.toml, src/, tests/, docs/, li.lock, audit.json)
+tests/        Unit/integration/end-to-end/tool/package/allocation-failure tests and fixtures
+benchmarks/   Runtime and cold/incremental compile benchmark scripts and kernels
+scripts/      Repository scripts (generators, doc checks, target generation; not part of delivered runtime)
 ```
 
 ## Building and Verification
 
-The compiler body is C11/C17. The host build uses **Clang + CMake** (ClangCL on Windows):
+The compiler body is C11/C17. The host build primarily uses **Clang + CMake** (ClangCL on Windows; GCC is also supported):
 
 ```sh
 ./scripts/build.sh
 ```
 
-This configures with Clang, builds `li` and the test executables, and runs CTest. Additional test entry points:
+This configures with Clang, builds and runs CTest, producing `li` and `li-fmt`/`li-lint`/`li-doc`/`li-lsp`/`li-dap`. Additional test entry points:
 
 | Command | Coverage |
 |---|---|
-| `./tests/run_tests.sh` | End-to-end tests |
-| `./tests/run_native_smoke.sh` | Native smoke tests |
-| `./tests/run_smoke.sh` | All-domain L0 semantic smoke tests |
-| `./tests/run_diagnostics.sh` | Negative diagnostic tests |
-| `./tests/run_ffi_tests.sh` | FFI boundary, C compatibility runtime, and C ABI conformance tests |
+| `ctest --test-dir <build> --output-on-failure` | All CTest: unit tests, `test_crypto`, `alloc_fail`, end-to-end, FFI, cross-target, diagnostics, tool suite, package suite |
+| `LI_BIN=<build>/li python3 tests/run_tools_tests.py` | fmt/lint/doc/LSP/DAP/sandbox/bilingual-check/standalone tools |
+| `LI_BIN=<build>/li python3 tests/run_pkg_tests.py` | Manifest/lockfile/signing/package build/publish/install/tamper rejection/site/audit/L3/134 packages |
+| `sh tests/run_tests.sh` | End-to-end tests |
+| `sh tests/run_ffi_tests.sh` | FFI boundary, C compatibility runtime, and C ABI conformance |
+| `sh tests/run_native_smoke.sh` / `sh tests/run_smoke.sh` | Native and interpreter all-domain smoke tests |
+| `sh tests/run_diagnostics.sh` | Negative diagnostics |
+| `python3 scripts/check_docs.py` | Bilingual docs, metadata, links, headings, wording, diagnostic-code references |
+| `<build>/li bilingual-check --root .` | Keywords, diagnostic registry, path pairing, CLI help, package aliases/doc comments, `unsafe` safety contracts |
+| `<build>/li site --check` / `<build>/li site --out <dir>` | Bilingual site link check and generation |
 
-At M3, the development-time IR interpreter `li_interp` is an internal smoke/testing tool only: it is not installed, is not linked into the delivered `li` binary, and is never an execution mode of any target. At M4, `li build` emits static x86_64 Linux ELF executables directly through the self-built backend, the `LIOBJ1` object format, linker, startup code, and minimal runtime, without invoking a system C toolchain. The repository is not yet a complete compiler.
+M5 compile-speed/memory and new M10 measurement commands:
+
+```sh
+LI_BIN=<build>/li taskset -c 0-3 python3 benchmarks/cold_compile_bench.py 3
+python3 benchmarks/incremental_compile_bench.py 20 60000 <build>/li
+LI_BIN=<build>/li BENCH_BUILD_DIR=<dir> sh benchmarks/run_benchmarks.sh
+```
+
+## Command-Line Entry Points
+
+| Command | Purpose |
+|---|---|
+| `li check <file.li>` | Frontend and semantic check |
+| `li build [options] <file.li> -o <out>` | Native backend, optimization, object, and link generation |
+| `li fmt` / `li lint` / `li doc` | Formatting, static checks, documentation generation |
+| `li lsp` / `li dap` | JSON-RPC LSP and DAP debug adapter |
+| `li bilingual-check --root <dir>` | Bilingual consistency machine checks |
+| `li sandbox run [--allow ...] -- <cmd>` | Non-VM capability sandbox with audit |
+| `li manifest check` / `li lock` / `li update` | Manifest and lockfile |
+| `li pkg test\|bench\|pack\|verify\|build` | Package testing, benchmarks, archive, verification, build provenance |
+| `li keygen` / `li publish` / `li install` | Keys, publish to index, offline/online installation |
+| `li audit` / `li site` | Security statistics audit and bilingual documentation site |
+
+`--version` outputs `li 1.0.0 (M10)`.
 
 ## One-click User-Local Installation
 
@@ -90,8 +123,8 @@ Installers download a GitHub Release archive, verify its SHA-256 checksum, and i
 ```sh
 # Linux (default: latest)
 curl -fsSL https://raw.githubusercontent.com/liawag/li/main/install.sh | sh
-# Pin a version: semantic version 0.2.0 (tag v0.2.0)
-curl -fsSL https://raw.githubusercontent.com/liawag/li/main/install.sh | sh -s -- --version 0.2.0
+# Pin a version: semantic version 1.0.0 (tag v1.0.0)
+curl -fsSL https://raw.githubusercontent.com/liawag/li/main/install.sh | sh -s -- --version 1.0.0
 ```
 
 ```powershell
@@ -99,7 +132,7 @@ curl -fsSL https://raw.githubusercontent.com/liawag/li/main/install.sh | sh -s -
 irm https://raw.githubusercontent.com/liawag/li/main/install.ps1 -OutFile install.ps1
 .\install.ps1
 # Pin a version
-.\install.ps1 -Version 0.2.0
+.\install.ps1 -Version 1.0.0
 ```
 
 - Linux/macOS install under `~/.li/versions/<tag>` with launcher `~/.li/bin/li`, and append only a PATH line to the user's shell profile in `$HOME`.
@@ -114,22 +147,20 @@ Supported binaries (20 host targets):
 | Android | arm64-v8a, armeabi-v7a, x86_64, x86 |
 | macOS | x86_64, arm64 |
 
-Release archives are fully dynamic and contain only the binary plus bundled shared libraries (`bin/li` + `lib/libc.so.6` on Linux, `bin/li.exe` on Windows); the binary's `RUNPATH` (`$ORIGIN/../lib`) resolves the bundled libraries automatically. Installer scripts live in the repository and are not attached as Release assets.
+Release archives are fully dynamic and contain the compiler binary plus bundled shared libraries (`bin/li` + `lib/libc.so.6` on Linux, `bin/li.exe` on Windows); the binary's `RUNPATH` (`$ORIGIN/../lib`) resolves bundled libraries automatically. Installer scripts live in the repository and are not attached as Release assets. The release workflow and installers target the compiler host binary; programs produced by `li build` are written directly by the self-built toolchain without a host C toolchain.
 
 ## CI and Release
 
 - `.github/workflows/ci.yml` runs fast native tests on an `ubuntu-26.04` runner: Clang + CMake build, CTest, and installer checks.
-- `.github/workflows/release.yml` handles building and publishing. On a `v*` semantic version tag (such as `v0.5.0`) or a manual `workflow_dispatch` with `release_tag`, it builds and tests Linux x86_64 natively, builds 11 more Linux targets, both Windows targets, and the 4 Android targets (NDK) in parallel groups with the Clang + CMake toolchain files, builds the 2 macOS targets on `macos-15-intel`/`macos-latest`, generates `SHA256SUMS`, uploads all 20 archives as workflow artifacts, and publishes them as a GitHub Release with auto-generated notes configured by `.github/release.yml`.
-
-Release binaries are host builds of the `li` compiler itself. The M4 `li build` backend emits static x86_64 Linux ELF binaries; full cross-target code generation is a later milestone.
+- `.github/workflows/release.yml` handles building and publishing. On a `v*` semantic version tag (such as `v1.0.0`) or a manual `workflow_dispatch` with `release_tag`, it builds and tests Linux x86_64 and builds remaining Linux/Windows/Android targets in parallel toolchain groups plus macOS targets, generates `SHA256SUMS`, uploads 20 archives, and publishes a GitHub Release.
 
 ## License
 
 - Compiler and core toolchain: Apache-2.0 (see [`LICENSE`](LICENSE)).
-- Standard library: permissive (Apache-2.0 OR MIT, dual-licensed).
+- Official libraries: permissive (Apache-2.0 OR MIT, dual-licensed).
 
 Package signing and supply-chain auditing are never paywalled.
 
 ## Contributing
 
-Read `AGENTS.md` and `笔记.md` first. Every documentation change must update the paired Chinese and English files at the same relative path.
+Read `AGENTS.md` and `笔记.md` first. Every documentation change must update the paired Chinese and English files at the same relative path, and must pass `python3 scripts/check_docs.py` and `li bilingual-check --root .` before committing.

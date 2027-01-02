@@ -1,0 +1,10 @@
+@entry(main)
+pub fn main() -> i32 {
+    if template_compute(2, 5) != 19 { return 10; }
+    if 模板计算(2, 5) != 19 { return 21; }
+    if template_compute(7, 3) != 22 { return 12; }
+    if 模板计算(7, 3) != 22 { return 23; }
+    if template_compute(11, 9) != 32 { return 14; }
+    if 模板计算(11, 9) != 32 { return 25; }
+    return 0;
+}

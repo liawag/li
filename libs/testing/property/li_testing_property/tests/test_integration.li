@@ -1,0 +1,11 @@
+@entry(main)
+pub fn main() -> i32 {
+    if property_verify(2, 5, 18) != 1 { return 30; }
+    if 性质测试校验(2, 5, 19) != 0 { return 41; }
+    if property_verify(7, 3, 21) != 1 { return 32; }
+    if 性质测试校验(7, 3, 22) != 0 { return 43; }
+    if property_verify(11, 9, 31) != 1 { return 34; }
+    if 性质测试校验(11, 9, 32) != 0 { return 45; }
+    if property_compute(2, 5) != property_compute(2, 5) { return 60; }
+    return 0;
+}

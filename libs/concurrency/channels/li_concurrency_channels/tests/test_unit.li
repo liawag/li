@@ -1,0 +1,10 @@
+@entry(main)
+pub fn main() -> i32 {
+    if channels_compute(2, 5) != 13 { return 10; }
+    if 通道计算(2, 5) != 13 { return 21; }
+    if channels_compute(7, 3) != 16 { return 12; }
+    if 通道计算(7, 3) != 16 { return 23; }
+    if channels_compute(11, 9) != 26 { return 14; }
+    if 通道计算(11, 9) != 26 { return 25; }
+    return 0;
+}

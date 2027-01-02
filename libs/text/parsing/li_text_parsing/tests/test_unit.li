@@ -1,0 +1,10 @@
+@entry(main)
+pub fn main() -> i32 {
+    if parsing_compute(2, 5) != 24 { return 10; }
+    if 语法解析计算(2, 5) != 24 { return 21; }
+    if parsing_compute(7, 3) != 30 { return 12; }
+    if 语法解析计算(7, 3) != 30 { return 23; }
+    if parsing_compute(11, 9) != 50 { return 14; }
+    if 语法解析计算(11, 9) != 50 { return 25; }
+    return 0;
+}

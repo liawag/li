@@ -1,0 +1,11 @@
+@entry(main)
+pub fn main() -> i32 {
+    if simulation_verify(2, 5, 3) != 1 { return 30; }
+    if 仿真校验(2, 5, 4) != 0 { return 41; }
+    if simulation_verify(7, 3, 3) != 1 { return 32; }
+    if 仿真校验(7, 3, 4) != 0 { return 43; }
+    if simulation_verify(11, 9, 3) != 1 { return 34; }
+    if 仿真校验(11, 9, 4) != 0 { return 45; }
+    if simulation_compute(2, 5) != simulation_compute(2, 5) { return 60; }
+    return 0;
+}

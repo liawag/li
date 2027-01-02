@@ -1,0 +1,10 @@
+@entry(main)
+pub fn main() -> i32 {
+    if signals_compute(2, 5) != 1 { return 10; }
+    if 信号计算(2, 5) != 1 { return 21; }
+    if signals_compute(7, 3) != 2 { return 12; }
+    if 信号计算(7, 3) != 2 { return 23; }
+    if signals_compute(11, 9) != 18 { return 14; }
+    if 信号计算(11, 9) != 18 { return 25; }
+    return 0;
+}

@@ -1,0 +1,30 @@
+manifest-version = 1
+edition = "2026"
+
+[package]
+name = "li_embedded_hal"
+version = "0.1.0"
+license = "Apache-2.0 OR MIT"
+description = "Official embedded/hal package"
+description-zh = "官方 嵌入式/硬件抽象 库包"
+authors = ["li project <li@example.invalid>"]
+keywords = ["embedded", "hal"]
+categories = ["embedded"]
+
+[lib]
+name = "li_embedded_hal"
+path = "src/lib.li"
+crate-type = ["rlib"]
+
+[permissions]
+read = false
+write = false
+network = false
+exec = false
+env = false
+
+[profile.release]
+opt = 3
+lto = "thin"
+panic = "abort"
+debug-info = false

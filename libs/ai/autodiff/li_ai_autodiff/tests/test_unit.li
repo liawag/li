@@ -1,0 +1,10 @@
+@entry(main)
+pub fn main() -> i32 {
+    if autodiff_compute(2, 5) != 17 { return 10; }
+    if 自动微分计算(2, 5) != 17 { return 21; }
+    if autodiff_compute(7, 3) != 20 { return 12; }
+    if 自动微分计算(7, 3) != 20 { return 23; }
+    if autodiff_compute(11, 9) != 30 { return 14; }
+    if 自动微分计算(11, 9) != 30 { return 25; }
+    return 0;
+}

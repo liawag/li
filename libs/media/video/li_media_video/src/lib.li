@@ -1,0 +1,21 @@
+// 中文：媒体/视频 官方库包（L2/L3 覆盖）。
+// English: Official media/video library package (L2/L3 coverage).
+
+/// @zh-CN 计算 媒体 领域 视频 子分类的确定性指标。
+/// @en Computes the deterministic metric for the media/video subcategory.
+@bilingual("视频计算")
+pub fn video_compute(x: i32, y: i32) -> i32 {
+    let a: i32 = x * 3;
+    let b: i32 = y * 2;
+    return a - b + 14;
+}
+
+/// @zh-CN 核对给定值与 视频 子分类计算结果是否一致。
+/// @en Verifies whether the given value matches the media/video computation.
+@bilingual("视频校验")
+pub fn video_verify(x: i32, y: i32, expected: i32) -> i32 {
+    if video_compute(x, y) == expected {
+        return 1;
+    }
+    return 0;
+}

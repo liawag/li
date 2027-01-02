@@ -1,0 +1,30 @@
+manifest-version = 1
+edition = "2026"
+
+[package]
+name = "li_automation_process_runner"
+version = "0.1.0"
+license = "Apache-2.0 OR MIT"
+description = "Official automation/process-runner package"
+description-zh = "官方 自动化/进程运行器 库包"
+authors = ["li project <li@example.invalid>"]
+keywords = ["automation", "process-runner"]
+categories = ["automation"]
+
+[lib]
+name = "li_automation_process_runner"
+path = "src/lib.li"
+crate-type = ["rlib"]
+
+[permissions]
+read = false
+write = false
+network = false
+exec = false
+env = false
+
+[profile.release]
+opt = 3
+lto = "thin"
+panic = "abort"
+debug-info = false

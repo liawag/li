@@ -1,0 +1,10 @@
+@entry(main)
+pub fn main() -> i32 {
+    if sql_compute(2, 5) != 28 { return 10; }
+    if 查询语言计算(2, 5) != 28 { return 21; }
+    if sql_compute(7, 3) != 34 { return 12; }
+    if 查询语言计算(7, 3) != 34 { return 23; }
+    if sql_compute(11, 9) != 54 { return 14; }
+    if 查询语言计算(11, 9) != 54 { return 25; }
+    return 0;
+}

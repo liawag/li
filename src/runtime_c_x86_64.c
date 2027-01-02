@@ -315,6 +315,7 @@ static void em_add_ri(em_t *em, int w, int dst, int32_t imm) { em_alu_ri(em, w, 
 static void em_sub_ri(em_t *em, int w, int dst, int32_t imm) { em_alu_ri(em, w, 5, dst, imm); }
 static void em_and_ri(em_t *em, int w, int dst, int32_t imm) { em_alu_ri(em, w, 4, dst, imm); }
 static void em_cmp_ri(em_t *em, int w, int reg, int32_t imm) { em_alu_ri(em, w, 7, reg, imm); }
+static void em_or_ri(em_t *em, int w, int dst, int32_t imm) { em_alu_ri(em, w, 1, dst, imm); }
 
 static void em_shift_ri(em_t *em, int w, int ext, int dst, uint8_t imm)
 {
@@ -1869,6 +1870,415 @@ static void add_data(em_t *em, const char *name, const char *s, size_t len)
     e8(em, 0);
 }
 
+/* 中文：生成 strtol/strtoul 系列整数解析函数（64 位 long，支持 2..36 进制、endptr、溢出 ERANGE）。 */
+/* English: emit the strtol/strtoul family of integer parsers (64-bit long, bases 2..36, endptr, ERANGE on overflow). */
+static void emit_strtox(em_t *em, const char *name, bool is_signed)
+{
+    int sym = declare_sym(em, name, false);
+    em_begin(em, sym, 128);
+    /* 局部槽：-8 nptr, -16 endptr, -24 base, -32 neg, -40 overflow, -48 acc,
+     * -56 cutoff, -64 cutlim, -72 digits_start, -80 cur, -88 digit, -96 initial */
+    em_mov_mr(em, 1, RBP, -8, RDI);
+    em_mov_mr(em, 1, RBP, -16, RSI);
+    em_mov_rr(em, 0, RAX, RDX);
+    em_mov_mr(em, 1, RBP, -24, RAX);
+    em_mov_mr(em, 1, RBP, -96, RDI);
+
+    /* base == 0 时按 C 规则推导：0x 前缀为 16，前导 0 为 8，否则 10。 */
+    int base_zero_skip = new_label(em);
+    em_cmp_ri(em, 1, RAX, 0);
+    em_jnz(em, base_zero_skip);
+    em_movzx_r32_m8(em, RCX, RDI, 0);
+    em_cmp_ri(em, 0, RCX, 48);
+    int bz_not0 = new_label(em);
+    int bz_oct2 = new_label(em);
+    em_jnz(em, bz_not0);
+    em_movzx_r32_m8(em, RCX, RDI, 1);
+    em_cmp_ri(em, 0, RCX, 120); /* 'x' */
+    int bz_chkX = new_label(em);
+    int bz_oct = new_label(em);
+    em_jz(em, bz_chkX);
+    em_cmp_ri(em, 0, RCX, 88);  /* 'X' */
+    em_jnz(em, bz_oct);
+    bind_label(em, bz_chkX);
+    /* 检查 0x 后是否至少有一个十六进制数字；否则按前导 0（八进制）处理。 */
+    em_movzx_r32_m8(em, RCX, RDI, 2);
+    em_mov_rr(em, 0, RDX, RCX);
+    em_sub_ri(em, 0, RDX, 48);
+    int hx_ok = new_label(em);
+    em_cmp_ri(em, 0, RDX, 9);
+    em_jbe(em, hx_ok);
+    /* 大小写十六进制字母 */
+    em_mov_rr(em, 0, RDX, RCX);
+    em_or_ri(em, 0, RDX, 32);
+    em_sub_ri(em, 0, RDX, 97);
+    em_cmp_ri(em, 0, RDX, 5);
+    em_ja(em, bz_oct2);
+    bind_label(em, hx_ok);
+    em_mov_ri64(em, RCX, 16);
+    em_mov_mr(em, 1, RBP, -24, RCX);
+    em_add_ri(em, 1, RDI, 2);
+    em_mov_mr(em, 1, RBP, -8, RDI);
+    em_jmp(em, base_zero_skip);
+    bind_label(em, bz_oct);
+    bind_label(em, bz_oct2);
+    em_mov_ri64(em, RCX, 8);
+    em_mov_mr(em, 1, RBP, -24, RCX);
+    em_jmp(em, base_zero_skip);
+    bind_label(em, bz_not0);
+    em_mov_ri64(em, RCX, 10);
+    em_mov_mr(em, 1, RBP, -24, RCX);
+    bind_label(em, base_zero_skip);
+
+    /* base 合法性：2..36。 */
+    em_mov_rm(em, 1, RCX, RBP, -24);
+    int base_ok = new_label(em);
+    em_cmp_ri(em, 1, RCX, 2);
+    int base_bad = new_label(em);
+    em_jl(em, base_bad);
+    em_cmp_ri(em, 1, RCX, 36);
+    em_jle(em, base_ok);
+    bind_label(em, base_bad);
+    em_call_sym(em, "li_rt_globals");
+    em_mov_ri32(em, RCX, 22);
+    em_mov_mr(em, 0, RAX, 0, RCX);
+    em_mov_rm(em, 1, RAX, RBP, -16);
+    em_test_rr(em, 1, RAX, RAX);
+    int bad_no_end = new_label(em);
+    em_jz(em, bad_no_end);
+    em_mov_rm(em, 1, RCX, RBP, -8);
+    em_mov_mr(em, 1, RAX, 0, RCX);
+    bind_label(em, bad_no_end);
+    em_mov_ri64(em, RAX, 0);
+    em_end(em);
+    bind_label(em, base_ok);
+
+    /* 跳过前导空白。 */
+    em_mov_rm(em, 1, RCX, RBP, -8);
+    int skip = new_label(em);
+    int skip_done = new_label(em);
+    bind_label(em, skip);
+    em_movzx_r32_m8(em, RAX, RCX, 0);
+    em_cmp_ri(em, 0, RAX, 32);
+    int skip_adv = new_label(em);
+    em_jz(em, skip_adv);
+    em_cmp_ri(em, 0, RAX, 9);
+    em_jl(em, skip_done);
+    em_cmp_ri(em, 0, RAX, 13);
+    em_jg(em, skip_done);
+    bind_label(em, skip_adv);
+    em_add_ri(em, 1, RCX, 1);
+    em_jmp(em, skip);
+    bind_label(em, skip_done);
+    em_mov_mr(em, 1, RBP, -80, RCX);
+
+    /* 符号位。 */
+    em_mov_ri64(em, R8, 0);
+    em_mov_mr(em, 1, RBP, -32, R8);
+    em_movzx_r32_m8(em, RAX, RCX, 0);
+    em_cmp_ri(em, 0, RAX, 45); /* '-' */
+    int sign_plus = new_label(em);
+    int sign_done = new_label(em);
+    em_jnz(em, sign_plus);
+    em_mov_ri64(em, R8, 1);
+    em_mov_mr(em, 1, RBP, -32, R8);
+    em_add_ri(em, 1, RCX, 1);
+    em_jmp(em, sign_done);
+    bind_label(em, sign_plus);
+    em_cmp_ri(em, 0, RAX, 43); /* '+' */
+    em_jnz(em, sign_done);
+    em_add_ri(em, 1, RCX, 1);
+    bind_label(em, sign_done);
+    em_mov_mr(em, 1, RBP, -72, RCX);
+    em_mov_mr(em, 1, RBP, -80, RCX);
+
+    /* cutoff = UINT64_MAX / base, cutlim = UINT64_MAX % base。 */
+    em_mov_ri64(em, RAX, (uint64_t)-1);
+    em_mov_ri32(em, RDX, 0);
+    em_mov_rm(em, 1, RCX, RBP, -24);
+    em_div_r(em, 1, RCX);
+    em_mov_mr(em, 1, RBP, -56, RAX);
+    em_mov_mr(em, 1, RBP, -64, RDX);
+
+    em_mov_ri64(em, RAX, 0);
+    em_mov_mr(em, 1, RBP, -48, RAX);
+    em_mov_ri64(em, RAX, 0);
+    em_mov_mr(em, 1, RBP, -40, RAX);
+
+    /* 数字循环。 */
+    int dloop = new_label(em);
+    int ddone = new_label(em);
+    bind_label(em, dloop);
+    em_mov_rm(em, 1, RCX, RBP, -80);
+    em_movzx_r32_m8(em, RAX, RCX, 0);
+    /* digit = -1 默认；'0'..'9'、'a'..'z'、'A'..'Z' */
+    em_mov_ri64(em, R8, (uint64_t)-1);
+    int got_digit = new_label(em);
+    em_mov_rr(em, 0, RDX, RAX);
+    em_sub_ri(em, 0, RDX, 48);
+    int chk_alpha = new_label(em);
+    em_cmp_ri(em, 0, RDX, 9);
+    em_ja(em, chk_alpha);
+    em_mov_rr(em, 0, R8, RDX);
+    em_jmp(em, got_digit);
+    bind_label(em, chk_alpha);
+    em_mov_rr(em, 0, RDX, RAX);
+    em_or_ri(em, 0, RDX, 32);
+    em_mov_rr(em, 0, R9, RDX);
+    em_sub_ri(em, 0, R9, 97);
+    int chk_upper = new_label(em);
+    em_cmp_ri(em, 0, R9, 0);
+    em_jl(em, chk_upper);
+    em_cmp_ri(em, 0, R9, 25);
+    em_jg(em, chk_upper);
+    em_mov_rr(em, 0, R8, R9);
+    em_add_ri(em, 0, R8, 10);
+    em_jmp(em, got_digit);
+    bind_label(em, chk_upper);
+    em_mov_rr(em, 0, RDX, RAX);
+    int gd_done = new_label(em);
+    em_cmp_ri(em, 0, RDX, 65);
+    em_jl(em, ddone);
+    em_cmp_ri(em, 0, RDX, 90);
+    em_jg(em, ddone);
+    em_sub_ri(em, 0, RDX, 65);
+    em_mov_rr(em, 0, R8, RDX);
+    em_add_ri(em, 0, R8, 10);
+    bind_label(em, got_digit);
+    em_mov_rm(em, 1, R9, RBP, -24);
+    em_cmp_rr(em, 1, R8, R9);
+    em_jae(em, ddone);
+    em_mov_mr(em, 1, RBP, -88, R8);
+    /* 已溢出则仅消耗剩余数字。 */
+    em_mov_rm(em, 1, RAX, RBP, -40);
+    int acc_ok = new_label(em);
+    em_test_rr(em, 1, RAX, RAX);
+    em_jnz(em, acc_ok);
+    em_mov_rm(em, 1, RAX, RBP, -48);
+    em_mov_rm(em, 1, RCX, RBP, -56);
+    em_cmp_rr(em, 1, RAX, RCX);
+    int do_mul = new_label(em);
+    em_jb(em, do_mul);
+    int check_eq = new_label(em);
+    em_ja(em, check_eq);
+    int mark_ovf = new_label(em);
+    em_jmp(em, check_eq);
+    bind_label(em, do_mul);
+    em_imul_rr(em, 1, RAX, R9);
+    em_mov_rm(em, 1, RCX, RBP, -88);
+    em_add_rr(em, 1, RAX, RCX);
+    em_mov_mr(em, 1, RBP, -48, RAX);
+    em_jmp(em, acc_ok);
+    bind_label(em, check_eq);
+    em_cmp_rr(em, 1, RAX, RCX);
+    em_jnz(em, mark_ovf);
+    em_mov_rm(em, 1, RDX, RBP, -64);
+    em_mov_rm(em, 1, R8, RBP, -88);
+    em_cmp_rr(em, 1, R8, RDX);
+    em_jbe(em, do_mul);
+    bind_label(em, mark_ovf);
+    em_mov_ri64(em, RAX, 1);
+    em_mov_mr(em, 1, RBP, -40, RAX);
+    bind_label(em, acc_ok);
+    em_mov_rm(em, 1, RCX, RBP, -80);
+    em_add_ri(em, 1, RCX, 1);
+    em_mov_mr(em, 1, RBP, -80, RCX);
+    em_jmp(em, dloop);
+    bind_label(em, gd_done);
+    bind_label(em, ddone);
+
+    /* endptr：未读入数字时回填 nptr（即初始 nptr）。 */
+    em_mov_rm(em, 1, RAX, RBP, -16);
+    em_test_rr(em, 1, RAX, RAX);
+    int no_endp = new_label(em);
+    em_jz(em, no_endp);
+    em_mov_rm(em, 1, RCX, RBP, -80);
+    em_mov_rm(em, 1, RDX, RBP, -72);
+    int use_cur = new_label(em);
+    em_cmp_rr(em, 1, RCX, RDX);
+    em_jnz(em, use_cur);
+    em_mov_rm(em, 1, RDX, RBP, -96);
+    em_mov_mr(em, 1, RAX, 0, RDX);
+    em_jmp(em, no_endp);
+    bind_label(em, use_cur);
+    em_mov_mr(em, 1, RAX, 0, RCX);
+    bind_label(em, no_endp);
+
+    /* 溢出处理。 */
+    em_mov_rm(em, 1, RAX, RBP, -40);
+    int no_ovf = new_label(em);
+    em_test_rr(em, 1, RAX, RAX);
+    em_jz(em, no_ovf);
+    em_call_sym(em, "li_rt_globals");
+    em_mov_ri32(em, RCX, 34);
+    em_mov_mr(em, 0, RAX, 0, RCX);
+    if (is_signed) {
+        em_mov_rm(em, 1, RCX, RBP, -32);
+        em_test_rr(em, 1, RCX, RCX);
+        int ovf_pos = new_label(em);
+        em_jz(em, ovf_pos);
+        em_mov_ri64(em, RAX, 0x8000000000000000ULL);
+        em_end(em);
+        bind_label(em, ovf_pos);
+        em_mov_ri64(em, RAX, 0x7FFFFFFFFFFFFFFFULL);
+        em_end(em);
+    } else {
+        em_mov_ri64(em, RAX, (uint64_t)-1);
+        em_end(em);
+    }
+    bind_label(em, no_ovf);
+
+    em_mov_rm(em, 1, RAX, RBP, -48);
+    if (is_signed) {
+        em_mov_rm(em, 1, RCX, RBP, -32);
+        em_test_rr(em, 1, RCX, RCX);
+        int pos_sign = new_label(em);
+        em_jz(em, pos_sign);
+        /* 负号：绝对值 > 2^63 视为 ERANGE。 */
+        em_mov_ri64(em, R9, 0x8000000000000000ULL);
+        em_cmp_rr(em, 1, RAX, R9);
+        int neg_ovf = new_label(em);
+        em_ja(em, neg_ovf);
+        em_neg_r(em, 1, RAX);
+        em_end(em);
+        bind_label(em, neg_ovf);
+        em_call_sym(em, "li_rt_globals");
+        em_mov_ri32(em, RCX, 34);
+        em_mov_mr(em, 0, RAX, 0, RCX);
+        em_mov_ri64(em, RAX, 0x8000000000000000ULL);
+        em_end(em);
+        bind_label(em, pos_sign);
+        em_mov_ri64(em, R9, 0x7FFFFFFFFFFFFFFFULL);
+        em_cmp_rr(em, 1, RAX, R9);
+        int pos_ovf = new_label(em);
+        em_ja(em, pos_ovf);
+        em_end(em);
+        bind_label(em, pos_ovf);
+        em_call_sym(em, "li_rt_globals");
+        em_mov_ri32(em, RCX, 34);
+        em_mov_mr(em, 0, RAX, 0, RCX);
+        em_mov_ri64(em, RAX, 0x7FFFFFFFFFFFFFFFULL);
+        em_end(em);
+    } else {
+        em_mov_rm(em, 1, RCX, RBP, -32);
+        em_test_rr(em, 1, RCX, RCX);
+        int u_pos = new_label(em);
+        em_jz(em, u_pos);
+        em_neg_r(em, 1, RAX);
+        em_end(em);
+        bind_label(em, u_pos);
+        em_end(em);
+    }
+}
+
+static void emit_atol_like(em_t *em, const char *name)
+{
+    int sym = declare_sym(em, name, false);
+    em_begin(em, sym, 0);
+    em_mov_ri64(em, RSI, 0);
+    em_mov_ri64(em, RDX, 10);
+    em_call_sym(em, "strtol");
+    em_end(em);
+}
+
+/* 中文：生成 bsearch：有符号 32 位比较器返回值的二分查找。 */
+/* English: emit bsearch: binary search over a signed 32-bit comparator result. */
+static void emit_bsearch(em_t *em)
+{
+    int sym = declare_sym(em, "bsearch", false);
+    em_begin(em, sym, 96);
+    int push_regs = 1;
+    em_push(em, RBX);
+    em_push(em, R12);
+    em_push(em, R13);
+    em_sub_ri(em, 1, RSP, 8);
+    (void)push_regs;
+    em_mov_rr(em, 1, RBX, RDI); /* key */
+    em_mov_rr(em, 1, R12, RSI); /* base */
+    em_mov_mr(em, 1, RBP, -56, RDX); /* nmemb (hi) */
+    em_mov_rr(em, 1, R13, RCX); /* size */
+    em_mov_mr(em, 1, RBP, -48, R8);  /* compar */
+    em_mov_ri64(em, RAX, 0);
+    em_mov_mr(em, 1, RBP, -64, RAX); /* lo */
+    int loop = new_label(em);
+    int not_found = new_label(em);
+    int found = new_label(em);
+    bind_label(em, loop);
+    em_mov_rm(em, 1, RAX, RBP, -64);
+    em_mov_rm(em, 1, RCX, RBP, -56);
+    em_cmp_rr(em, 1, RAX, RCX);
+    em_jae(em, not_found);
+    em_mov_rr(em, 1, RDX, RCX);
+    em_sub_rr(em, 1, RDX, RAX);
+    em_shift_ri(em, 1, 5, RDX, 1); /* hi-lo >> 1 */
+    em_add_rr(em, 1, RAX, RDX);    /* mid */
+    em_mov_mr(em, 1, RBP, -72, RAX);
+    em_imul_rr(em, 1, RAX, R13);
+    em_add_rr(em, 1, RAX, R12);
+    em_mov_mr(em, 1, RBP, -80, RAX); /* elem */
+    em_mov_rr(em, 1, RDI, RBX);
+    em_mov_rr(em, 1, RSI, RAX);
+    em_mov_rm(em, 1, RCX, RBP, -48);
+    em_call_reg(em, RCX);
+    em_movsxd(em, RAX, RAX);
+    em_test_rr(em, 0, RAX, RAX);
+    int go_left = new_label(em);
+    int go_right = new_label(em);
+    em_js(em, go_left);
+    em_jnz(em, go_right);
+    em_mov_rm(em, 1, RAX, RBP, -80);
+    em_jmp(em, found);
+    bind_label(em, go_left);
+    em_mov_rm(em, 1, RAX, RBP, -72);
+    em_mov_mr(em, 1, RBP, -56, RAX);
+    em_jmp(em, loop);
+    bind_label(em, go_right);
+    em_mov_rm(em, 1, RAX, RBP, -72);
+    em_add_ri(em, 1, RAX, 1);
+    em_mov_mr(em, 1, RBP, -64, RAX);
+    em_jmp(em, loop);
+    bind_label(em, not_found);
+    em_mov_ri64(em, RAX, 0);
+    bind_label(em, found);
+    em_add_ri(em, 1, RSP, 8);
+    em_pop(em, R13);
+    em_pop(em, R12);
+    em_pop(em, RBX);
+    em_end(em);
+}
+
+static void emit_strnlen(em_t *em)
+{
+    int sym = declare_sym(em, "strnlen", false);
+    em_begin(em, sym, 0);
+    em_mov_ri64(em, RAX, 0);
+    int loop = new_label(em);
+    int done = new_label(em);
+    bind_label(em, loop);
+    em_cmp_rr(em, 1, RAX, RSI);
+    em_jae(em, done);
+    em_movzx_r32_m8(em, RCX, RDI, 0);
+    em_test_rr(em, 0, RCX, RCX);
+    em_jz(em, done);
+    em_add_ri(em, 1, RDI, 1);
+    em_add_ri(em, 1, RAX, 1);
+    em_jmp(em, loop);
+    bind_label(em, done);
+    em_end(em);
+}
+
+static void emit_abort(em_t *em)
+{
+    int sym = declare_sym(em, "abort", false);
+    em_begin(em, sym, 0);
+    em_mov_ri32(em, RDI, 134);
+    em_mov_ri32(em, RAX, 231);
+    em_syscall(em);
+    e8(em, 0x0F);
+    e8(em, 0x0B);
+    em_end(em);
+}
+
 /* 中文：生成 C/POSIX 测试钩子函数（返回 0 通过，非零失败点编号）。 */
 /* English: emit C/POSIX test hook functions (return 0 on pass, nonzero failure-point id). */
 static void emit_selftests(em_t *em)
@@ -2328,6 +2738,248 @@ static void emit_selftests(em_t *em)
     bind_label(em, fail);
     bind_label(em, ok_end);
     em_end(em);
+
+    /* li_c_test_more：strtol 系列、bsearch、strnlen 与扩展 POSIX 接口。 */
+    sym = declare_sym(em, "li_c_test_more", false);
+    em_begin(em, sym, 160);
+    fail = new_label(em);
+    ok_end = new_label(em);
+    /* 1. strtol("  -123x", &end, 10) == -123 且 end 指向 'x' */
+    em_lea_sym(em, RDI, "_li_c_neg");
+    em_lea(em, RSI, RBP, -8);
+    em_mov_ri64(em, RDX, 10);
+    em_call_sym(em, "strtol");
+    em_cmp_ri(em, 1, RAX, (int32_t)-123);
+    int mm1 = new_label(em);
+    em_jz(em, mm1);
+    em_mov_ri32(em, RAX, 101);
+    em_jmp(em, fail);
+    bind_label(em, mm1);
+    em_mov_rm(em, 1, RAX, RBP, -8);
+    em_movzx_r32_m8(em, RAX, RAX, 0);
+    em_cmp_ri(em, 0, RAX, 120);
+    int mm1b = new_label(em);
+    em_jz(em, mm1b);
+    em_mov_ri32(em, RAX, 102);
+    em_jmp(em, fail);
+    bind_label(em, mm1b);
+    /* 2. 进制自动推导：0xff -> 255，0755 -> 493 */
+    em_lea_sym(em, RDI, "_li_c_hex");
+    em_mov_ri64(em, RSI, 0);
+    em_mov_ri64(em, RDX, 0);
+    em_call_sym(em, "strtol");
+    em_cmp_ri(em, 1, RAX, 255);
+    int mm2 = new_label(em);
+    em_jz(em, mm2);
+    em_mov_ri32(em, RAX, 103);
+    em_jmp(em, fail);
+    bind_label(em, mm2);
+    em_lea_sym(em, RDI, "_li_c_oct");
+    em_mov_ri64(em, RSI, 0);
+    em_mov_ri64(em, RDX, 0);
+    em_call_sym(em, "strtol");
+    em_cmp_ri(em, 1, RAX, 493);
+    int mm3 = new_label(em);
+    em_jz(em, mm3);
+    em_mov_ri32(em, RAX, 104);
+    em_jmp(em, fail);
+    bind_label(em, mm3);
+    /* 3. 36 进制与自定义基数 */
+    em_lea_sym(em, RDI, "_li_c_b36");
+    em_mov_ri64(em, RSI, 0);
+    em_mov_ri64(em, RDX, 36);
+    em_call_sym(em, "strtol");
+    em_cmp_ri(em, 1, RAX, 1295);
+    int mm4 = new_label(em);
+    em_jz(em, mm4);
+    em_mov_ri32(em, RAX, 105);
+    em_jmp(em, fail);
+    bind_label(em, mm4);
+    /* 4. 溢出一律返回 INT64_MAX 并置 errno=ERANGE */
+    em_lea_sym(em, RDI, "_li_c_big");
+    em_mov_ri64(em, RSI, 0);
+    em_mov_ri64(em, RDX, 10);
+    em_call_sym(em, "strtol");
+    em_mov_ri64(em, RCX, 0x7FFFFFFFFFFFFFFFULL);
+    em_cmp_rr(em, 1, RAX, RCX);
+    int mm5 = new_label(em);
+    em_jz(em, mm5);
+    em_mov_ri32(em, RAX, 106);
+    em_jmp(em, fail);
+    bind_label(em, mm5);
+    em_call_sym(em, "__errno_location");
+    em_mov_rm(em, 0, RAX, RAX, 0);
+    em_cmp_ri(em, 0, RAX, 34);
+    int mm5b = new_label(em);
+    em_jz(em, mm5b);
+    em_mov_ri32(em, RAX, 107);
+    em_jmp(em, fail);
+    bind_label(em, mm5b);
+    /* atol / atoll */
+    em_lea_sym(em, RDI, "_li_c_neg2");
+    em_call_sym(em, "atol");
+    em_cmp_ri(em, 1, RAX, (int32_t)-77);
+    int mm6 = new_label(em);
+    em_jz(em, mm6);
+    em_mov_ri32(em, RAX, 108);
+    em_jmp(em, fail);
+    bind_label(em, mm6);
+    em_lea_sym(em, RDI, "_li_c_neg2");
+    em_call_sym(em, "atoll");
+    em_cmp_ri(em, 1, RAX, (int32_t)-77);
+    int mm6b = new_label(em);
+    em_jz(em, mm6b);
+    em_mov_ri32(em, RAX, 109);
+    em_jmp(em, fail);
+    bind_label(em, mm6b);
+    /* 5. strnlen */
+    em_lea_sym(em, RDI, "_li_c_hello");
+    em_mov_ri64(em, RSI, 3);
+    em_call_sym(em, "strnlen");
+    em_cmp_ri(em, 1, RAX, 3);
+    int mm7 = new_label(em);
+    em_jz(em, mm7);
+    em_mov_ri32(em, RAX, 110);
+    em_jmp(em, fail);
+    bind_label(em, mm7);
+    em_lea_sym(em, RDI, "_li_c_hello");
+    em_mov_ri64(em, RSI, 50);
+    em_call_sym(em, "strnlen");
+    em_cmp_ri(em, 1, RAX, 5);
+    int mm8 = new_label(em);
+    em_jz(em, mm8);
+    em_mov_ri32(em, RAX, 111);
+    em_jmp(em, fail);
+    bind_label(em, mm8);
+    /* 6. bsearch：5 元素升序表 {1,3,5,7,9} */
+    em_lea(em, RDI, RBP, -48);
+    em_mov_ri32(em, RAX, 1);
+    em_mov_mr(em, 0, RDI, 0, RAX);
+    em_mov_ri32(em, RAX, 3);
+    em_mov_mr(em, 0, RDI, 4, RAX);
+    em_mov_ri32(em, RAX, 5);
+    em_mov_mr(em, 0, RDI, 8, RAX);
+    em_mov_ri32(em, RAX, 7);
+    em_mov_mr(em, 0, RDI, 12, RAX);
+    em_mov_ri32(em, RAX, 9);
+    em_mov_mr(em, 0, RDI, 16, RAX);
+    em_mov_ri32(em, RDX, 7);
+    em_mov_mr(em, 0, RBP, -56, RDX);
+    em_lea(em, RDI, RBP, -56);
+    em_lea(em, RSI, RBP, -48);
+    em_mov_ri64(em, RDX, 5);
+    em_mov_ri64(em, RCX, 4);
+    em_lea_sym(em, R8, "li_rt_cmp_int");
+    em_call_sym(em, "bsearch");
+    em_test_rr(em, 1, RAX, RAX);
+    int mm9 = new_label(em);
+    em_jnz(em, mm9);
+    em_mov_ri32(em, RAX, 112);
+    em_jmp(em, fail);
+    bind_label(em, mm9);
+    em_mov_rm(em, 0, RCX, RAX, 0);
+    em_cmp_ri(em, 0, RCX, 7);
+    int mm9b = new_label(em);
+    em_jz(em, mm9b);
+    em_mov_ri32(em, RAX, 113);
+    em_jmp(em, fail);
+    bind_label(em, mm9b);
+    em_mov_ri32(em, RAX, 4);
+    em_mov_mr(em, 0, RBP, -56, RAX);
+    em_lea(em, RDI, RBP, -56);
+    em_lea(em, RSI, RBP, -48);
+    em_mov_ri64(em, RDX, 5);
+    em_mov_ri64(em, RCX, 4);
+    em_lea_sym(em, R8, "li_rt_cmp_int");
+    em_call_sym(em, "bsearch");
+    em_test_rr(em, 1, RAX, RAX);
+    int mm10 = new_label(em);
+    em_jz(em, mm10);
+    em_mov_ri32(em, RAX, 114);
+    em_jmp(em, fail);
+    bind_label(em, mm10);
+    /* 7. POSIX：access/mkdir/rmdir/rename/fsync/ftruncate/getcwd */
+    em_lea_sym(em, RDI, "_li_c_more_dir");
+    em_mov_ri64(em, RSI, 0);
+    em_call_sym(em, "access");
+    em_test_rr(em, 0, RAX, RAX);
+    int mm11 = new_label(em);
+    em_jnz(em, mm11);
+    em_mov_ri32(em, RAX, 115);
+    em_jmp(em, fail);
+    bind_label(em, mm11);
+    em_lea_sym(em, RDI, "_li_c_more_dir");
+    em_mov_ri64(em, RSI, 448); /* 0700 */
+    em_call_sym(em, "mkdir");
+    em_test_rr(em, 0, RAX, RAX);
+    int mm12 = new_label(em);
+    em_jz(em, mm12);
+    em_mov_ri32(em, RAX, 116);
+    em_jmp(em, fail);
+    bind_label(em, mm12);
+    em_lea_sym(em, RDI, "_li_c_more_dir");
+    em_mov_ri64(em, RSI, 0);
+    em_call_sym(em, "access");
+    em_test_rr(em, 0, RAX, RAX);
+    int mm13 = new_label(em);
+    em_jz(em, mm13);
+    em_mov_ri32(em, RAX, 117);
+    em_jmp(em, fail);
+    bind_label(em, mm13);
+    em_lea_sym(em, RDI, "_li_c_more_dir");
+    em_call_sym(em, "rmdir");
+    em_test_rr(em, 0, RAX, RAX);
+    int mm14 = new_label(em);
+    em_jz(em, mm14);
+    em_mov_ri32(em, RAX, 118);
+    em_jmp(em, fail);
+    bind_label(em, mm14);
+    /* getcwd 返回非空且 errno 未置错 */
+    em_lea(em, RDI, RBP, -144);
+    em_mov_ri64(em, RSI, 64);
+    em_call_sym(em, "getcwd");
+    em_test_rr(em, 1, RAX, RAX);
+    int mm15 = new_label(em);
+    em_jnz(em, mm15);
+    em_mov_ri32(em, RAX, 119);
+    em_jmp(em, fail);
+    bind_label(em, mm15);
+    /* ftruncate/fsync/fstat via open+write */
+    em_lea_sym(em, RDI, "_li_c_tmp2");
+    em_mov_ri32(em, RSI, 0x241);
+    em_mov_ri32(em, RDX, 420);
+    em_call_sym(em, "open");
+    em_cmp_ri(em, 0, RAX, 0);
+    int mm16 = new_label(em);
+    em_jge(em, mm16);
+    em_mov_ri32(em, RAX, 120);
+    em_jmp(em, fail);
+    bind_label(em, mm16);
+    em_mov_mr(em, 0, RBP, -64, RAX);
+    em_mov_rr(em, 0, RDI, RAX);
+    em_lea_sym(em, RSI, "_li_c_hello");
+    em_mov_ri64(em, RDX, 5);
+    em_call_sym(em, "write");
+    em_mov_rm(em, 0, RDI, RBP, -64);
+    em_mov_ri64(em, RSI, 0);
+    em_call_sym(em, "ftruncate");
+    em_test_rr(em, 0, RAX, RAX);
+    int mm17 = new_label(em);
+    em_jz(em, mm17);
+    em_mov_ri32(em, RAX, 121);
+    em_jmp(em, fail);
+    bind_label(em, mm17);
+    em_mov_rm(em, 0, RDI, RBP, -64);
+    em_call_sym(em, "fsync");
+    em_mov_rm(em, 0, RDI, RBP, -64);
+    em_call_sym(em, "close");
+    em_lea_sym(em, RDI, "_li_c_tmp2");
+    em_call_sym(em, "unlink");
+    em_mov_ri32(em, RAX, 0);
+    em_jmp(em, ok_end);
+    bind_label(em, fail);
+    bind_label(em, ok_end);
+    em_end(em);
 }
 
 bool li_x86_64_c_runtime_object(li_object *out)
@@ -2392,6 +3044,24 @@ bool li_x86_64_c_runtime_object(li_object *out)
     emit_exit_like(&em, "exit");
     emit_exit_like(&em, "_exit");
     emit_qsort(&em);
+    emit_strtox(&em, "strtol", true);
+    emit_strtox(&em, "strtoll", true);
+    emit_strtox(&em, "strtoul", false);
+    emit_strtox(&em, "strtoull", false);
+    emit_atol_like(&em, "atol");
+    emit_atol_like(&em, "atoll");
+    emit_bsearch(&em);
+    emit_strnlen(&em);
+    emit_abort(&em);
+    emit_syscall_wrapper(&em, "access", 21, true, 0);
+    emit_syscall_wrapper(&em, "dup2", 33, true, 0);
+    emit_syscall_wrapper(&em, "fsync", 74, true, 0);
+    emit_syscall_wrapper(&em, "ftruncate", 77, true, 0);
+    emit_syscall_wrapper(&em, "getcwd", 79, false, 0);
+    emit_syscall_wrapper(&em, "chdir", 80, true, 0);
+    emit_syscall_wrapper(&em, "rename", 82, true, 0);
+    emit_syscall_wrapper(&em, "mkdir", 83, true, 0);
+    emit_syscall_wrapper(&em, "rmdir", 84, true, 0);
     emit_selftests(&em);
 
     /* 只读数据常量 */
@@ -2410,6 +3080,14 @@ bool li_x86_64_c_runtime_object(li_object *out)
     add_data(&em, "_li_c_tmpfile", "/tmp/li_c_selftest.tmp", 22);
     add_data(&em, "_li_c_missing", "/tmp/li_c_no_such_file", 22);
     add_data(&em, "_li_c_null", "(null)", 6);
+    add_data(&em, "_li_c_neg", "  -123x", 7);
+    add_data(&em, "_li_c_neg2", "-77", 3);
+    add_data(&em, "_li_c_hex", "0xff", 4);
+    add_data(&em, "_li_c_oct", "0755", 4);
+    add_data(&em, "_li_c_b36", "zz", 2);
+    add_data(&em, "_li_c_big", "99999999999999999999999", 23);
+    add_data(&em, "_li_c_more_dir", "/tmp/li_c_more_dir", 17);
+    add_data(&em, "_li_c_tmp2", "/tmp/li_c_selftest2.tmp", 23);
     {
         int idx = declare_sym(&em, "_li_c_qdata", true);
         em.syms[idx].offset = (uint32_t)em.len;

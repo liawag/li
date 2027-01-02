@@ -1,0 +1,30 @@
+manifest-version = 1
+edition = "2026"
+
+[package]
+name = "li_embedded_dma"
+version = "0.1.0"
+license = "Apache-2.0 OR MIT"
+description = "Official embedded/dma package"
+description-zh = "官方 嵌入式/直接内存 库包"
+authors = ["li project <li@example.invalid>"]
+keywords = ["embedded", "dma"]
+categories = ["embedded"]
+
+[lib]
+name = "li_embedded_dma"
+path = "src/lib.li"
+crate-type = ["rlib"]
+
+[permissions]
+read = false
+write = false
+network = false
+exec = false
+env = false
+
+[profile.release]
+opt = 3
+lto = "thin"
+panic = "abort"
+debug-info = false

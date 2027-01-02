@@ -1,0 +1,15 @@
+lock-version = 1
+
+[[root]]
+name = "li_text_formatting"
+version = "0.1.0"
+target = "x86_64-unknown-linux-gnu"
+target-desc-hash = "sha256:3d7c28ab2e47e14b211198786cf2e67725c90853066370f6f638dd61434a9cfe"
+profile = "release"
+features = ["default"]
+permissions = []
+
+[metadata]
+lock-signer = "test-signing"
+lock-pubkey = "9946201f4451da3bbc2fbe9c3109adb67c972d031931db1a4dc588c7bdfce62c"
+lock-signature = "949763e2a04177f1b6b3f1948747a6550554d21e5c951e805c552e0c647ef2fd0ead69fcae4e96255407b94a3485d8a6f8769b9312ac0214b4cca6d888d04006"

@@ -1,0 +1,10 @@
+@entry(main)
+pub fn main() -> i32 {
+    if async_compute(2, 5) != 9 { return 10; }
+    if 异步计算(2, 5) != 9 { return 21; }
+    if async_compute(7, 3) != 28 { return 12; }
+    if 异步计算(7, 3) != 28 { return 23; }
+    if async_compute(11, 9) != 28 { return 14; }
+    if 异步计算(11, 9) != 28 { return 25; }
+    return 0;
+}

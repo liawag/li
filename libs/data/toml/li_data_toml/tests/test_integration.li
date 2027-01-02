@@ -1,0 +1,11 @@
+@entry(main)
+pub fn main() -> i32 {
+    if toml_verify(2, 5, 3) != 1 { return 30; }
+    if 清单文本校验(2, 5, 4) != 0 { return 41; }
+    if toml_verify(7, 3, 4) != 1 { return 32; }
+    if 清单文本校验(7, 3, 5) != 0 { return 43; }
+    if toml_verify(11, 9, 20) != 1 { return 34; }
+    if 清单文本校验(11, 9, 21) != 0 { return 45; }
+    if toml_compute(2, 5) != toml_compute(2, 5) { return 60; }
+    return 0;
+}

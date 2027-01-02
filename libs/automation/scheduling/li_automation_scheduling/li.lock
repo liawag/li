@@ -1,0 +1,15 @@
+lock-version = 1
+
+[[root]]
+name = "li_automation_scheduling"
+version = "0.1.0"
+target = "x86_64-unknown-linux-gnu"
+target-desc-hash = "sha256:3d7c28ab2e47e14b211198786cf2e67725c90853066370f6f638dd61434a9cfe"
+profile = "release"
+features = ["default"]
+permissions = []
+
+[metadata]
+lock-signer = "test-signing"
+lock-pubkey = "9946201f4451da3bbc2fbe9c3109adb67c972d031931db1a4dc588c7bdfce62c"
+lock-signature = "4731a130e65a9baa46808ec3582452eeebd75de68161731f9ee06fb1d76532c467ca82c5453ab9b8c5dd4724c39fa0340fe06ff25f0f347f62660d437c4f170e"

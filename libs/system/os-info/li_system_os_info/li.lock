@@ -1,0 +1,15 @@
+lock-version = 1
+
+[[root]]
+name = "li_system_os_info"
+version = "0.1.0"
+target = "x86_64-unknown-linux-gnu"
+target-desc-hash = "sha256:3d7c28ab2e47e14b211198786cf2e67725c90853066370f6f638dd61434a9cfe"
+profile = "release"
+features = ["default"]
+permissions = []
+
+[metadata]
+lock-signer = "test-signing"
+lock-pubkey = "9946201f4451da3bbc2fbe9c3109adb67c972d031931db1a4dc588c7bdfce62c"
+lock-signature = "aebc08672de079dde850dcd515e3827a0e069503d18595476015307e1d2478a71ddfa02d4528dde50ff15cbb73ac4d1e0732294539022b83c6aea39d73dc6908"

@@ -46,6 +46,8 @@ typedef struct {
     /* English: function-name hash table (open addressing; slot holds fn_index + 1, 0 means empty) to remove quadratic linear scans over functions. */
     int *fn_slots;
     size_t fn_slot_cap;
+    int *alias_slots;
+    size_t alias_slot_cap;
     /* 中文：调用点类型参数推断表：键为类型参数（名字），值为具体类型。 / English: call-site type parameter inference table: keys are type parameters (names), values are concrete types. */
 } sema;
 
@@ -104,10 +106,29 @@ static int fn_lookup(const sema *s, const char *name, size_t len)
     for (;;) {
         int v = s->fn_slots[i];
         if (v == 0) {
-            return -1;
+            break;
         }
         const li_fn *f = &s->program->fns[v - 1];
         if (name_eq(f->name, f->len, name, len)) {
+            return v - 1;
+        }
+        i = (i + 1) & mask;
+    }
+    /* 中文：未命中规范名时查 @bilingual 别名表；别名解析到同一函数身份。 */
+    /* English: On a canonical miss, search the @bilingual alias table; aliases resolve to the same function identity. */
+    if (s->alias_slot_cap == 0 || s->alias_slots == NULL) {
+        return -1;
+    }
+    mask = s->alias_slot_cap - 1;
+    i = (size_t)hash_name(name, len) & mask;
+    for (;;) {
+        int v = s->alias_slots[i];
+        if (v == 0) {
+            return -1;
+        }
+        const li_fn *f = &s->program->fns[v - 1];
+        if (f->bilingual_name != NULL &&
+            name_eq(f->bilingual_name, f->bilingual_len, name, len)) {
             return v - 1;
         }
         i = (i + 1) & mask;
@@ -142,6 +163,8 @@ static bool fn_table_init(sema *s, size_t fn_count)
     if (fn_count == 0) {
         s->fn_slots = NULL;
         s->fn_slot_cap = 0;
+        s->alias_slots = NULL;
+        s->alias_slot_cap = 0;
         return true;
     }
     size_t cap = 16;
@@ -152,11 +175,43 @@ static bool fn_table_init(sema *s, size_t fn_count)
         cap *= 2;
     }
     s->fn_slots = (int *)calloc(cap, sizeof(int));
-    if (s->fn_slots == NULL) {
+    s->alias_slots = (int *)calloc(cap, sizeof(int));
+    if (s->fn_slots == NULL || s->alias_slots == NULL) {
+        free(s->fn_slots);
+        free(s->alias_slots);
+        s->fn_slots = NULL;
+        s->alias_slots = NULL;
         return false;
     }
     s->fn_slot_cap = cap;
+    s->alias_slot_cap = cap;
     return true;
+}
+
+/* 中文：插入 @bilingual 别名并检查与规范名/既有别名冲突（LI-BILINGUAL-0001）。 */
+/* English: Insert a @bilingual alias and reject conflicts with canonical names or earlier aliases (LI-BILINGUAL-0001). */
+static bool alias_insert(sema *s, size_t index)
+{
+    const li_fn *f = &s->program->fns[index];
+    if (f->bilingual_name == NULL || f->bilingual_len == 0) {
+        return true;
+    }
+    if (fn_lookup(s, f->bilingual_name, f->bilingual_len) >= 0) {
+        return false;
+    }
+    size_t mask = s->alias_slot_cap - 1;
+    size_t i = (size_t)hash_name(f->bilingual_name, f->bilingual_len) & mask;
+    for (;;) {
+        int v = s->alias_slots[i];
+        if (v == 0) {
+            s->alias_slots[i] = (int)index + 1;
+            return true;
+        }
+        if (v == (int)index + 1) {
+            return true;
+        }
+        i = (i + 1) & mask;
+    }
 }
 
 static int find_local(sema *s, const char *name, size_t len)
@@ -1045,16 +1100,24 @@ static bool block_always_returns(const li_block *b)
     if (b == NULL || b->stmt_count == 0) {
         return false;
     }
-    const li_stmt *last = b->stmts[b->stmt_count - 1];
-    if (last->kind == LI_STMT_RETURN) {
-        return true;
-    }
-    if (last->kind == LI_STMT_IF && last->u.if_stmt.else_block != NULL) {
-        return block_always_returns(last->u.if_stmt.then_block) &&
-               block_always_returns(last->u.if_stmt.else_block);
-    }
-    if (last->kind == LI_STMT_LOOP) {
-        return !block_contains_break(last->u.loop_stmt.body);
+    /* 中文：块内任一语句若在所有路径上返回/发散，则后续语句不可达，块不会落到末尾。 */
+    /* English: if any statement returns/diverges on all paths, following statements are unreachable and the block cannot fall through. */
+    for (size_t i = 0; i < b->stmt_count; i++) {
+        const li_stmt *st = b->stmts[i];
+        if (st->kind == LI_STMT_RETURN) {
+            return true;
+        }
+        if (st->kind == LI_STMT_IF && st->u.if_stmt.else_block != NULL) {
+            if (block_always_returns(st->u.if_stmt.then_block) &&
+                block_always_returns(st->u.if_stmt.else_block)) {
+                return true;
+            }
+        }
+        if (st->kind == LI_STMT_LOOP) {
+            if (!block_contains_break(st->u.loop_stmt.body)) {
+                return true;
+            }
+        }
     }
     return false;
 }
@@ -1284,6 +1347,15 @@ bool li_sema(li_program *program, li_sema_result *out)
 
     for (size_t i = 0; i < program->fn_count; i++) {
         li_fn *f = &program->fns[i];
+        if (f->bilingual_name != NULL && f->bilingual_len != 0 &&
+            !alias_insert(&s, i)) {
+            sema_error(&s, f->line, f->col, "LI-BILINGUAL-0001",
+                       "bilingual alias '%.*s' conflicts with an existing name",
+                       (int)f->bilingual_len, f->bilingual_name);
+        }
+    }
+    for (size_t i = 0; i < program->fn_count; i++) {
+        li_fn *f = &program->fns[i];
         if (li_fn_is_extern(f)) {
             s.fn = f;
             for (size_t j = 0; j < f->param_count; j++) {
@@ -1325,6 +1397,7 @@ bool li_sema(li_program *program, li_sema_result *out)
         f->local_count = s.slot_high;
     }
     free(s.fn_slots);
+    free(s.alias_slots);
     return !out->oom;
 }
 

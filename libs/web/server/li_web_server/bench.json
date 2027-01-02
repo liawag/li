@@ -1,0 +1,7 @@
+{
+  "tool": "li pkg bench",
+  "benchmark": "benches/bench_core.li",
+  "iterations": 20000,
+  "time_ms": 2,
+  "status": "passed"
+}

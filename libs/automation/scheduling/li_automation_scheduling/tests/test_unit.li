@@ -1,0 +1,10 @@
+@entry(main)
+pub fn main() -> i32 {
+    if scheduling_compute(2, 5) != 29 { return 10; }
+    if 调度计算(2, 5) != 29 { return 21; }
+    if scheduling_compute(7, 3) != 35 { return 12; }
+    if 调度计算(7, 3) != 35 { return 23; }
+    if scheduling_compute(11, 9) != 55 { return 14; }
+    if 调度计算(11, 9) != 55 { return 25; }
+    return 0;
+}

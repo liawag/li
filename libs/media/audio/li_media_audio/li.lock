@@ -1,0 +1,15 @@
+lock-version = 1
+
+[[root]]
+name = "li_media_audio"
+version = "0.1.0"
+target = "x86_64-unknown-linux-gnu"
+target-desc-hash = "sha256:3d7c28ab2e47e14b211198786cf2e67725c90853066370f6f638dd61434a9cfe"
+profile = "release"
+features = ["default"]
+permissions = []
+
+[metadata]
+lock-signer = "test-signing"
+lock-pubkey = "9946201f4451da3bbc2fbe9c3109adb67c972d031931db1a4dc588c7bdfce62c"
+lock-signature = "da4bfe29c753b09e10aeb344b61c6f7dfe445c05f7c2ee9465d0265375fc34b7e63aeafa0310ed3ea8f981287fe352cf49557b85799ae57d00065a752d1e2903"

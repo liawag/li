@@ -1,0 +1,15 @@
+lock-version = 1
+
+[[root]]
+name = "li_gui_rendering"
+version = "0.1.0"
+target = "x86_64-unknown-linux-gnu"
+target-desc-hash = "sha256:3d7c28ab2e47e14b211198786cf2e67725c90853066370f6f638dd61434a9cfe"
+profile = "release"
+features = ["default"]
+permissions = []
+
+[metadata]
+lock-signer = "test-signing"
+lock-pubkey = "9946201f4451da3bbc2fbe9c3109adb67c972d031931db1a4dc588c7bdfce62c"
+lock-signature = "f0da251f97cc1077284cc030e1a6febbf635b9e6333a541817cbe0db874e565d9d626c1aea7cc8461a2c53418a4b7fa7cd8285550c6b1c656d0da8e3bf838f0c"

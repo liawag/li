@@ -71,11 +71,14 @@ language: zh-CN
 
 - 普通 li 程序默认拥有其所在进程被操作系统授予的能力（由运行时与用户启动方式决定）；本模型的强制约束重点是**编译期与不受信任执行**（构建脚本、过程宏、插件、包钩子、测试执行器、模糊目标）。
 - 构建脚本 `build.li`、过程宏与包钩子默认权限为空集；出版物**必须**显示其声明权限，签名者确认后方可发布。
+- 沙箱启动器与清单权限目前使用的能力名为 `read`、`write`、`exec`、`network`、`env`，分别对应上表的文件读、文件写、进程派生、网络访问与环境变量类能力；`[permissions]` 与 `[permissions.build]` 的表字段与之一一对应（见 [`spec/manifest/li-toml.md`](../manifest/li-toml.md)）。
 
 ## 4. 执行与强制
 
 - 编译器与工具链自身的 IO/进程能力**必须**在实现中逐项声明并受测试覆盖（R12）；新增能力同时更新本规范与测试。
 - 当前 `li build` 的 IO 声明：读入 `<file.li>` 源码；写出 `-o` 指定的输出文件；在**同一输出目录**内读写增量编译缓存 `<output>.liinc`（属 `fs.write` 输出目录能力范围，含临时文件 `<output>.liinc.tmp` 与原子重命名）；除上述路径外不得读写其他文件、不得访问网络或派生进程。缓存缺席或损坏时静默回退冷编译，不得因缓存失败使构建失败。测试覆盖：`tests/test_cache.c` 与端到端 `build_cache`。
+- 当前已实现的非虚拟机能力沙箱为 `li sandbox run`（M8 实现）：`--allow read,write,exec,network,env` 按需授予能力（省略即空集、默认拒绝，未知能力名以 `LI-PERM-0001` 拒绝），`--timeout <sec>` 设置墙钟上限，`--audit <file>` 追加记录能力授予/拒绝/超限的审计事件；拒绝与超限以 `LI-PERM-0001` 报告，不使用虚拟机。资源上限由 `RLIMIT_CPU`、`RLIMIT_AS`、`RLIMIT_FSIZE`、`RLIMIT_NOFILE` 执行，系统调用裁剪由 seccomp-BPF 执行。
+- 工具链自身 IO/进程能力的实现声明（R12，M8–M10）：`li fmt`/`li lint`/`li doc`/`li lsp`/`li dap` 只读调用方指定的源码并写调用方指定的输出；`li manifest check`、`li lock`、`li pkg`、`li update`、`li publish`、`li keygen` 读写包目录、索引目录与锁文件；`li site` 读写文档树与输出目录；`li audit` 只读仓库树；`li bilingual-check` 只读仓库树与 `libs/`；上述工具均不访问网络、不派生进程。测试覆盖：`tests/run_tools_tests.py` 与 `tests/run_pkg_tests.py`。
 - 沙箱实现使用受限进程 + 系统调用过滤/能力裁剪 + 资源上限（不含虚拟机）；每次授权、拒绝与超限都记录审计事件（时间可省略以保证复现，事件含能力、目标与结果）。
 - 路径解析在沙箱内使用虚拟根；符号链接、挂载点与 `..` **不得**逃逸授权根。网络访问**必须**解析并校验目标主机，禁止通过重定向/DNS 绕过。
 - 权限拒绝是**可诊断错误**（稳定错误码，`LI-PERM-*`；M8 注册），**不得**崩溃、**不得**静默降级为允许；被拒绝的操作**不得**产生副作用。

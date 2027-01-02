@@ -1,0 +1,25 @@
+// 中文：文本/语法解析 官方库包（L2/L3 覆盖）。
+// English: Official text/parsing library package (L2/L3 coverage).
+
+/// @zh-CN 计算 文本 领域 语法解析 子分类的确定性指标。
+/// @en Computes the deterministic metric for the text/parsing subcategory.
+@bilingual("语法解析计算")
+pub fn parsing_compute(x: i32, y: i32) -> i32 {
+    let mut a: i32 = x + y;
+    if y > 0 {
+        a = a * 2;
+    } else {
+        a = a - y;
+    }
+    return a + 10;
+}
+
+/// @zh-CN 核对给定值与 语法解析 子分类计算结果是否一致。
+/// @en Verifies whether the given value matches the text/parsing computation.
+@bilingual("语法解析校验")
+pub fn parsing_verify(x: i32, y: i32, expected: i32) -> i32 {
+    if parsing_compute(x, y) == expected {
+        return 1;
+    }
+    return 0;
+}

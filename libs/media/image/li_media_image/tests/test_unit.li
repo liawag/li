@@ -1,0 +1,10 @@
+@entry(main)
+pub fn main() -> i32 {
+    if image_compute(2, 5) != 31 { return 10; }
+    if 图像计算(2, 5) != 31 { return 21; }
+    if image_compute(7, 3) != 37 { return 12; }
+    if 图像计算(7, 3) != 37 { return 23; }
+    if image_compute(11, 9) != 57 { return 14; }
+    if 图像计算(11, 9) != 57 { return 25; }
+    return 0;
+}

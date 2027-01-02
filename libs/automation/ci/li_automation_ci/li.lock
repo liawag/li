@@ -1,0 +1,15 @@
+lock-version = 1
+
+[[root]]
+name = "li_automation_ci"
+version = "0.1.0"
+target = "x86_64-unknown-linux-gnu"
+target-desc-hash = "sha256:3d7c28ab2e47e14b211198786cf2e67725c90853066370f6f638dd61434a9cfe"
+profile = "release"
+features = ["default"]
+permissions = []
+
+[metadata]
+lock-signer = "test-signing"
+lock-pubkey = "9946201f4451da3bbc2fbe9c3109adb67c972d031931db1a4dc588c7bdfce62c"
+lock-signature = "fb0b882b9eb82fb3b0d82c237ac6f7bf6ba7e2bd829d2e4402e7953eed1107b79513e3f71e81bbd10786bc740464c4a6d6e1934b0557e736d2bc4a7494420e00"

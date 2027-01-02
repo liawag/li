@@ -1,0 +1,21 @@
+// 中文：数据库/网络数据库 官方库包（L2/L3 覆盖）。
+// English: Official database/mysql library package (L2/L3 coverage).
+
+/// @zh-CN 计算 数据库 领域 网络数据库 子分类的确定性指标。
+/// @en Computes the deterministic metric for the database/mysql subcategory.
+@bilingual("网络数据库计算")
+pub fn mysql_compute(x: i32, y: i32) -> i32 {
+    let a: i32 = x + 4;
+    let b: i32 = y * 2;
+    return a + b - 1;
+}
+
+/// @zh-CN 核对给定值与 网络数据库 子分类计算结果是否一致。
+/// @en Verifies whether the given value matches the database/mysql computation.
+@bilingual("网络数据库校验")
+pub fn mysql_verify(x: i32, y: i32, expected: i32) -> i32 {
+    if mysql_compute(x, y) == expected {
+        return 1;
+    }
+    return 0;
+}

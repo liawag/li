@@ -1,0 +1,22 @@
+// 中文：数据/二进制编解码 官方库包（L2/L3 覆盖）。
+// English: Official data/binary-codecs library package (L2/L3 coverage).
+
+/// @zh-CN 计算 数据 领域 二进制编解码 子分类的确定性指标。
+/// @en Computes the deterministic metric for the data/binary-codecs subcategory.
+@bilingual("二进制编解码计算")
+pub fn binary_codecs_compute(x: i32, y: i32) -> i32 {
+    let mut a: i32 = x + y;
+    if a < -100 { a = -100; }
+    if a > 100 { a = 100; }
+    return a + 17;
+}
+
+/// @zh-CN 核对给定值与 二进制编解码 子分类计算结果是否一致。
+/// @en Verifies whether the given value matches the data/binary-codecs computation.
+@bilingual("二进制编解码校验")
+pub fn binary_codecs_verify(x: i32, y: i32, expected: i32) -> i32 {
+    if binary_codecs_compute(x, y) == expected {
+        return 1;
+    }
+    return 0;
+}

@@ -12,7 +12,7 @@
 #include <stddef.h>
 
 typedef struct {
-    char code[16];
+    char code[24];
     uint32_t line;
     uint32_t col;
     char message[160];

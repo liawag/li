@@ -1,0 +1,15 @@
+lock-version = 1
+
+[[root]]
+name = "li_security_sandbox"
+version = "0.1.0"
+target = "x86_64-unknown-linux-gnu"
+target-desc-hash = "sha256:3d7c28ab2e47e14b211198786cf2e67725c90853066370f6f638dd61434a9cfe"
+profile = "release"
+features = ["default"]
+permissions = []
+
+[metadata]
+lock-signer = "test-signing"
+lock-pubkey = "9946201f4451da3bbc2fbe9c3109adb67c972d031931db1a4dc588c7bdfce62c"
+lock-signature = "cd427cdad65f5b027ab9c898225fda2941b5b00043233ac0ebb5adebebb2cefaa269f667497a53ea5ea2d2e1e6b28d9782b2c657b8f9d50ac0ec44e1880c6e09"

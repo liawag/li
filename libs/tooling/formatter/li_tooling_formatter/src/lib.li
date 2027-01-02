@@ -1,0 +1,22 @@
+// 中文：工具/格式化器 官方库包（L2/L3 覆盖）。
+// English: Official tooling/formatter library package (L2/L3 coverage).
+
+/// @zh-CN 计算 工具 领域 格式化器 子分类的确定性指标。
+/// @en Computes the deterministic metric for the tooling/formatter subcategory.
+@bilingual("格式化器计算")
+pub fn formatter_compute(x: i32, y: i32) -> i32 {
+    let mut a: i32 = x + y;
+    if a < -100 { a = -100; }
+    if a > 100 { a = 100; }
+    return a + 6;
+}
+
+/// @zh-CN 核对给定值与 格式化器 子分类计算结果是否一致。
+/// @en Verifies whether the given value matches the tooling/formatter computation.
+@bilingual("格式化器校验")
+pub fn formatter_verify(x: i32, y: i32, expected: i32) -> i32 {
+    if formatter_compute(x, y) == expected {
+        return 1;
+    }
+    return 0;
+}

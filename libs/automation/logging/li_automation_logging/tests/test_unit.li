@@ -1,0 +1,10 @@
+@entry(main)
+pub fn main() -> i32 {
+    if logging_compute(2, 5) != 58 { return 10; }
+    if 日志计算(2, 5) != 58 { return 21; }
+    if logging_compute(7, 3) != 19 { return 12; }
+    if 日志计算(7, 3) != 19 { return 23; }
+    if logging_compute(11, 9) != 517 { return 14; }
+    if 日志计算(11, 9) != 517 { return 25; }
+    return 0;
+}

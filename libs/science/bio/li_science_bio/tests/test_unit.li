@@ -1,0 +1,10 @@
+@entry(main)
+pub fn main() -> i32 {
+    if bio_compute(2, 5) != 16 { return 10; }
+    if 生物计算(2, 5) != 16 { return 21; }
+    if bio_compute(7, 3) != 19 { return 12; }
+    if 生物计算(7, 3) != 19 { return 23; }
+    if bio_compute(11, 9) != 29 { return 14; }
+    if 生物计算(11, 9) != 29 { return 25; }
+    return 0;
+}

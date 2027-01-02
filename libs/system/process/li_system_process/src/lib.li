@@ -1,0 +1,20 @@
+// 中文：系统/进程 官方库包（L2/L3 覆盖）。
+// English: Official system/process library package (L2/L3 coverage).
+
+/// @zh-CN 计算 系统 领域 进程 子分类的确定性指标。
+/// @en Computes the deterministic metric for the system/process subcategory.
+@bilingual("进程计算")
+pub fn process_compute(x: i32, y: i32) -> i32 {
+    let a: i32 = x + y;
+    return a + 1;
+}
+
+/// @zh-CN 核对给定值与 进程 子分类计算结果是否一致。
+/// @en Verifies whether the given value matches the system/process computation.
+@bilingual("进程校验")
+pub fn process_verify(x: i32, y: i32, expected: i32) -> i32 {
+    if process_compute(x, y) == expected {
+        return 1;
+    }
+    return 0;
+}

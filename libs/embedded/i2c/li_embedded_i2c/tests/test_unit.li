@@ -1,0 +1,10 @@
+@entry(main)
+pub fn main() -> i32 {
+    if i2c_compute(2, 5) != 55 { return 10; }
+    if 集成电路总线计算(2, 5) != 55 { return 21; }
+    if i2c_compute(7, 3) != 16 { return 12; }
+    if 集成电路总线计算(7, 3) != 16 { return 23; }
+    if i2c_compute(11, 9) != 514 { return 14; }
+    if 集成电路总线计算(11, 9) != 514 { return 25; }
+    return 0;
+}

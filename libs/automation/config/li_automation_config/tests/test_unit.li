@@ -1,0 +1,10 @@
+@entry(main)
+pub fn main() -> i32 {
+    if config_compute(2, 5) != 8 { return 10; }
+    if 配置计算(2, 5) != 8 { return 21; }
+    if config_compute(7, 3) != 11 { return 12; }
+    if 配置计算(7, 3) != 11 { return 23; }
+    if config_compute(11, 9) != 21 { return 14; }
+    if 配置计算(11, 9) != 21 { return 25; }
+    return 0;
+}

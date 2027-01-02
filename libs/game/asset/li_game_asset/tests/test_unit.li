@@ -1,0 +1,10 @@
+@entry(main)
+pub fn main() -> i32 {
+    if asset_compute(2, 5) != 15 { return 10; }
+    if 资源计算(2, 5) != 15 { return 21; }
+    if asset_compute(7, 3) != 21 { return 12; }
+    if 资源计算(7, 3) != 21 { return 23; }
+    if asset_compute(11, 9) != 41 { return 14; }
+    if 资源计算(11, 9) != 41 { return 25; }
+    return 0;
+}

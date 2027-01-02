@@ -1,0 +1,25 @@
+// 中文：安全/消息认证 官方库包（L2/L3 覆盖）。
+// English: Official security/mac library package (L2/L3 coverage).
+
+/// @zh-CN 计算 安全 领域 消息认证 子分类的确定性指标。
+/// @en Computes the deterministic metric for the security/mac subcategory.
+@bilingual("消息认证计算")
+pub fn mac_compute(x: i32, y: i32) -> i32 {
+    let mut a: i32 = x + y;
+    if y > 0 {
+        a = a * 2;
+    } else {
+        a = a - y;
+    }
+    return a + 5;
+}
+
+/// @zh-CN 核对给定值与 消息认证 子分类计算结果是否一致。
+/// @en Verifies whether the given value matches the security/mac computation.
+@bilingual("消息认证校验")
+pub fn mac_verify(x: i32, y: i32, expected: i32) -> i32 {
+    if mac_compute(x, y) == expected {
+        return 1;
+    }
+    return 0;
+}

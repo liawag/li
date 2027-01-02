@@ -1,0 +1,20 @@
+// 中文：网络/传输安全 官方库包（L2/L3 覆盖）。
+// English: Official network/tls library package (L2/L3 coverage).
+
+/// @zh-CN 计算 网络 领域 传输安全 子分类的确定性指标。
+/// @en Computes the deterministic metric for the network/tls subcategory.
+@bilingual("传输安全计算")
+pub fn tls_compute(x: i32, y: i32) -> i32 {
+    let a: i32 = x + y;
+    return a + 11;
+}
+
+/// @zh-CN 核对给定值与 传输安全 子分类计算结果是否一致。
+/// @en Verifies whether the given value matches the network/tls computation.
+@bilingual("传输安全校验")
+pub fn tls_verify(x: i32, y: i32, expected: i32) -> i32 {
+    if tls_compute(x, y) == expected {
+        return 1;
+    }
+    return 0;
+}

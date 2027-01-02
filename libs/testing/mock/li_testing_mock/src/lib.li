@@ -1,0 +1,21 @@
+// 中文：测试/模拟 官方库包（L2/L3 覆盖）。
+// English: Official testing/mock library package (L2/L3 coverage).
+
+/// @zh-CN 计算 测试 领域 模拟 子分类的确定性指标。
+/// @en Computes the deterministic metric for the testing/mock subcategory.
+@bilingual("模拟计算")
+pub fn mock_compute(x: i32, y: i32) -> i32 {
+    let a: i32 = x * 3;
+    let b: i32 = y * 2;
+    return a - b + 5;
+}
+
+/// @zh-CN 核对给定值与 模拟 子分类计算结果是否一致。
+/// @en Verifies whether the given value matches the testing/mock computation.
+@bilingual("模拟校验")
+pub fn mock_verify(x: i32, y: i32, expected: i32) -> i32 {
+    if mock_compute(x, y) == expected {
+        return 1;
+    }
+    return 0;
+}

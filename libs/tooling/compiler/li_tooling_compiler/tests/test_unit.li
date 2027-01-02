@@ -1,0 +1,10 @@
+@entry(main)
+pub fn main() -> i32 {
+    if compiler_compute(2, 5) != 37 { return 10; }
+    if 编译器计算(2, 5) != 37 { return 21; }
+    if compiler_compute(7, 3) != 34 { return 12; }
+    if 编译器计算(7, 3) != 34 { return 23; }
+    if compiler_compute(11, 9) != 62 { return 14; }
+    if 编译器计算(11, 9) != 62 { return 25; }
+    return 0;
+}

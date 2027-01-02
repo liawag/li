@@ -1,0 +1,11 @@
+@entry(main)
+pub fn main() -> i32 {
+    if chem_verify(2, 5, 66) != 1 { return 30; }
+    if 化学校验(2, 5, 67) != 0 { return 41; }
+    if chem_verify(7, 3, 27) != 1 { return 32; }
+    if 化学校验(7, 3, 28) != 0 { return 43; }
+    if chem_verify(11, 9, 525) != 1 { return 34; }
+    if 化学校验(11, 9, 526) != 0 { return 45; }
+    if chem_compute(2, 5) != chem_compute(2, 5) { return 60; }
+    return 0;
+}

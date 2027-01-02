@@ -1,0 +1,10 @@
+@entry(main)
+pub fn main() -> i32 {
+    if hash_compute(2, 5) != 65 { return 10; }
+    if 哈希计算(2, 5) != 65 { return 21; }
+    if hash_compute(7, 3) != 26 { return 12; }
+    if 哈希计算(7, 3) != 26 { return 23; }
+    if hash_compute(11, 9) != 524 { return 14; }
+    if 哈希计算(11, 9) != 524 { return 25; }
+    return 0;
+}

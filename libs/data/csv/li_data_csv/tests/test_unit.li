@@ -1,0 +1,10 @@
+@entry(main)
+pub fn main() -> i32 {
+    if csv_compute(2, 5) != 31 { return 10; }
+    if 表格文本计算(2, 5) != 31 { return 21; }
+    if csv_compute(7, 3) != 28 { return 12; }
+    if 表格文本计算(7, 3) != 28 { return 23; }
+    if csv_compute(11, 9) != 56 { return 14; }
+    if 表格文本计算(11, 9) != 56 { return 25; }
+    return 0;
+}

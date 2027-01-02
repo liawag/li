@@ -1,0 +1,10 @@
+@entry(main)
+pub fn main() -> i32 {
+    if math_compute(2, 5) != 6 { return 10; }
+    if 数学计算(2, 5) != 6 { return 21; }
+    if math_compute(7, 3) != 25 { return 12; }
+    if 数学计算(7, 3) != 25 { return 23; }
+    if math_compute(11, 9) != 25 { return 14; }
+    if 数学计算(11, 9) != 25 { return 25; }
+    return 0;
+}

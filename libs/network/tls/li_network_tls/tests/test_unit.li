@@ -1,0 +1,10 @@
+@entry(main)
+pub fn main() -> i32 {
+    if tls_compute(2, 5) != 18 { return 10; }
+    if 传输安全计算(2, 5) != 18 { return 21; }
+    if tls_compute(7, 3) != 21 { return 12; }
+    if 传输安全计算(7, 3) != 21 { return 23; }
+    if tls_compute(11, 9) != 31 { return 14; }
+    if 传输安全计算(11, 9) != 31 { return 25; }
+    return 0;
+}

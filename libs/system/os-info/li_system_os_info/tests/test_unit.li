@@ -1,0 +1,10 @@
+@entry(main)
+pub fn main() -> i32 {
+    if os_info_compute(2, 5) != 13 { return 10; }
+    if 系统信息计算(2, 5) != 13 { return 21; }
+    if os_info_compute(7, 3) != 13 { return 12; }
+    if 系统信息计算(7, 3) != 13 { return 23; }
+    if os_info_compute(11, 9) != 13 { return 14; }
+    if 系统信息计算(11, 9) != 13 { return 25; }
+    return 0;
+}

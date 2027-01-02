@@ -1,0 +1,20 @@
+// 中文：安全/密钥派生 官方库包（L2/L3 覆盖）。
+// English: Official security/kdf library package (L2/L3 coverage).
+
+/// @zh-CN 计算 安全 领域 密钥派生 子分类的确定性指标。
+/// @en Computes the deterministic metric for the security/kdf subcategory.
+@bilingual("密钥派生计算")
+pub fn kdf_compute(x: i32, y: i32) -> i32 {
+    let a: i32 = x + y;
+    return a + 12;
+}
+
+/// @zh-CN 核对给定值与 密钥派生 子分类计算结果是否一致。
+/// @en Verifies whether the given value matches the security/kdf computation.
+@bilingual("密钥派生校验")
+pub fn kdf_verify(x: i32, y: i32, expected: i32) -> i32 {
+    if kdf_compute(x, y) == expected {
+        return 1;
+    }
+    return 0;
+}

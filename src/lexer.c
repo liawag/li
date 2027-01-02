@@ -1452,6 +1452,24 @@ void li_lex_result_free(li_lex_result *result)
     memset(result, 0, sizeof(*result));
 }
 
+size_t li_keyword_pair_count(void)
+{
+    return sizeof(KEYWORDS) / sizeof(KEYWORDS[0]) / 2;
+}
+
+bool li_keyword_pair_at(size_t index, const char **english,
+                        const char **chinese, li_kw *kind)
+{
+    size_t n = li_keyword_pair_count();
+    if (index >= n || english == NULL || chinese == NULL || kind == NULL) {
+        return false;
+    }
+    *english = KEYWORDS[index * 2].text;
+    *chinese = KEYWORDS[index * 2 + 1].text;
+    *kind = KEYWORDS[index * 2].kw;
+    return true;
+}
+
 const char *li_keyword_name(li_kw kw)
 {
     size_t index = (size_t)kw;

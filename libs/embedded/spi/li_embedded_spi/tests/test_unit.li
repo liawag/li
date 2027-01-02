@@ -1,0 +1,10 @@
+@entry(main)
+pub fn main() -> i32 {
+    if spi_compute(2, 5) != 22 { return 10; }
+    if 串行外设计算(2, 5) != 22 { return 21; }
+    if spi_compute(7, 3) != 25 { return 12; }
+    if 串行外设计算(7, 3) != 25 { return 23; }
+    if spi_compute(11, 9) != 35 { return 14; }
+    if 串行外设计算(11, 9) != 35 { return 25; }
+    return 0;
+}

@@ -1,0 +1,11 @@
+@entry(main)
+pub fn main() -> i32 {
+    if math_verify(2, 5, 6) != 1 { return 30; }
+    if 数学校验(2, 5, 7) != 0 { return 41; }
+    if math_verify(7, 3, 25) != 1 { return 32; }
+    if 数学校验(7, 3, 26) != 0 { return 43; }
+    if math_verify(11, 9, 25) != 1 { return 34; }
+    if 数学校验(11, 9, 26) != 0 { return 45; }
+    if math_compute(2, 5) != math_compute(2, 5) { return 60; }
+    return 0;
+}

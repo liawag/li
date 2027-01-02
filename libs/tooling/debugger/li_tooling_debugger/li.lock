@@ -1,0 +1,15 @@
+lock-version = 1
+
+[[root]]
+name = "li_tooling_debugger"
+version = "0.1.0"
+target = "x86_64-unknown-linux-gnu"
+target-desc-hash = "sha256:3d7c28ab2e47e14b211198786cf2e67725c90853066370f6f638dd61434a9cfe"
+profile = "release"
+features = ["default"]
+permissions = []
+
+[metadata]
+lock-signer = "test-signing"
+lock-pubkey = "9946201f4451da3bbc2fbe9c3109adb67c972d031931db1a4dc588c7bdfce62c"
+lock-signature = "e4f74ea85c89c04e237fd395f85f889b8dd653e9a1b791fc6148558c79364d7bd9d2f70000d472a115fc6b5222d4962dd0bb8781154b62b2c1a47f40a001680d"

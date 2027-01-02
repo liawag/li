@@ -1,0 +1,10 @@
+@entry(main)
+pub fn main() -> i32 {
+    if chem_compute(2, 5) != 66 { return 10; }
+    if 化学计算(2, 5) != 66 { return 21; }
+    if chem_compute(7, 3) != 27 { return 12; }
+    if 化学计算(7, 3) != 27 { return 23; }
+    if chem_compute(11, 9) != 525 { return 14; }
+    if 化学计算(11, 9) != 525 { return 25; }
+    return 0;
+}

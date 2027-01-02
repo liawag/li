@@ -1,0 +1,10 @@
+@entry(main)
+pub fn main() -> i32 {
+    if fonts_compute(2, 5) != 2 { return 10; }
+    if 字体计算(2, 5) != 2 { return 21; }
+    if fonts_compute(7, 3) != 2 { return 12; }
+    if 字体计算(7, 3) != 2 { return 23; }
+    if fonts_compute(11, 9) != 2 { return 14; }
+    if 字体计算(11, 9) != 2 { return 25; }
+    return 0;
+}

@@ -1,0 +1,10 @@
+@entry(main)
+pub fn main() -> i32 {
+    if layout_compute(2, 5) != 34 { return 10; }
+    if 布局计算(2, 5) != 34 { return 21; }
+    if layout_compute(7, 3) != 31 { return 12; }
+    if 布局计算(7, 3) != 31 { return 23; }
+    if layout_compute(11, 9) != 59 { return 14; }
+    if 布局计算(11, 9) != 59 { return 25; }
+    return 0;
+}

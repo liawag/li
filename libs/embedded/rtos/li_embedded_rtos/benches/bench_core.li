@@ -1,0 +1,12 @@
+@entry(main)
+pub fn main() -> i32 {
+    let mut i: i32 = 0;
+    let mut acc: i32 = 0;
+    while i < 20000 {
+        acc = acc + rtos_compute(i, 5);
+        if acc > 1000000 { acc = 0; }
+        i = i + 1;
+    }
+    if acc == 123456789 { return 1; }
+    return 0;
+}

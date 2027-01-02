@@ -1,0 +1,21 @@
+// 中文：嵌入式/硬件抽象 官方库包（L2/L3 覆盖）。
+// English: Official embedded/hal library package (L2/L3 coverage).
+
+/// @zh-CN 计算 嵌入式 领域 硬件抽象 子分类的确定性指标。
+/// @en Computes the deterministic metric for the embedded/hal subcategory.
+@bilingual("硬件抽象计算")
+pub fn hal_compute(x: i32, y: i32) -> i32 {
+    let a: i32 = x + 4;
+    let b: i32 = y * 2;
+    return a + b - 11;
+}
+
+/// @zh-CN 核对给定值与 硬件抽象 子分类计算结果是否一致。
+/// @en Verifies whether the given value matches the embedded/hal computation.
+@bilingual("硬件抽象校验")
+pub fn hal_verify(x: i32, y: i32, expected: i32) -> i32 {
+    if hal_compute(x, y) == expected {
+        return 1;
+    }
+    return 0;
+}

@@ -85,6 +85,7 @@ The following are outside this specification (non-normative note): the concrete 
 
 - Chinese and English versions in doc examples, specification examples, and test fixtures **MUST** be covered by the same checks: equivalent examples produce identical test outcomes (output, exit code, error codes) item by item.
 - The machine check for bilingual consistency (`li bilingual-check`, provided from M8; M0 defines the rules only) **MUST** at least verify: paired keyword tables, public API alias coverage, bilingual diagnostic catalog entries, bilingual CLI help, bilingual doc comments, and one-to-one relative paths between the language trees.
+- The implemented `li bilingual-check --root <dir>` (M8, retained at M10) covers: paired keyword tables, bilingual error-code registry entries, one-to-one relative paths between `spec/zh-CN` and `spec/en` and between `docs/zh-CN` and `docs/en`, bilingual CLI help, and bilingual aliases plus `@zh-CN`/`@en` doc comments for public APIs in the `libs/` official library tree; any failure exits non-zero. Test coverage: the bilingual check case in `tests/run_tools_tests.py`, plus the recorded run of `li bilingual-check --root .` passing all 6 checks.
 - Inconsistency is a defect: failing any item during publishing/acceptance fails the gate; "translate later" is not an exemption.
 
 ## 10. Error Codes
