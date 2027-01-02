@@ -2,6 +2,7 @@
 /* English: li command-line entry: lexing, frontend checks, and native ELF build (M4 x86_64 backend). */
 #include "li/base.h"
 #include "li/codegen.h"
+#include "li/inline.h"
 #include "li/ir.h"
 #include "li/lexer.h"
 #include "li/linker.h"
@@ -370,8 +371,19 @@ static int cmd_build(int argc, char **argv)
         frontend_free(&fe);
         return 2;
     }
-    /* 中文：M5 默认优化档位：在代码生成前执行常量传播/折叠、分支化简、不可达与安全死代码消除。 */
-    /* English: M5 default optimization level: run constant propagation/folding, branch simplification, and unreachable/safe dead-code elimination before code generation. */
+    /* 中文：M5 默认优化顺序：先保守内联小函数，再做常量传播/折叠、分支化简与安全死代码消除。 */
+    /* English: M5 default optimization order: conservatively inline small functions, then run constant propagation/folding, branch simplification, and safe dead-code elimination. */
+    li_inline_options inline_opts;
+    li_inline_options_default(&inline_opts);
+    li_ir_module inlined;
+    memset(&inlined, 0, sizeof(inlined));
+    if (!li_inline_module(&fe.parse.program, &module, &fe.arena, &inline_opts,
+                          &inlined, NULL)) {
+        fprintf(stderr, "%s\n", zh ? "内联优化失败" : "inlining failed");
+        frontend_free(&fe);
+        return 2;
+    }
+    module = inlined;
     if (!li_opt_module_inplace(&module, &fe.arena, NULL)) {
         fprintf(stderr, "%s\n", zh ? "优化失败" : "optimization failed");
         frontend_free(&fe);

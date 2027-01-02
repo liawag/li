@@ -21,6 +21,7 @@ add_library(li_core STATIC
     src/sema.c
     src/ir.c
     src/opt.c
+    src/inline.c
     src/ast_dump.c
     src/codegen_aarch64.c
     src/object.c
@@ -67,6 +68,10 @@ add_test(NAME test_interp COMMAND test_interp)
 add_executable(test_opt tests/test_opt.c)
 target_link_libraries(test_opt PRIVATE li_interp_lib)
 add_test(NAME test_opt COMMAND test_opt)
+
+add_executable(test_inline tests/test_inline.c)
+target_link_libraries(test_inline PRIVATE li_interp_lib)
+add_test(NAME test_inline COMMAND test_inline)
 
 add_executable(test_x86_64 tests/test_x86_64.c)
 target_link_libraries(test_x86_64 PRIVATE li_core)

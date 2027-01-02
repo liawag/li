@@ -95,6 +95,7 @@ run_ok equiv_en 16 equiv_en.li
 run_ok equiv_zh 16 equiv_zh.li
 run_ok m4_arith 42 m4_arith.li
 run_ok m5_regalloc 187 m5_regalloc.li
+run_ok m5_inline 42 m5_inline.li
 
 run_err type_mismatch LI-TYPE-0001 err_type.li
 run_err undeclared LI-NAME-0001 err_name.li

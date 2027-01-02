@@ -1,0 +1,18 @@
+// 中文：M5 内联端到端回归用例：小函数多返回点被内联并经优化后生成原生 ELF，期望入口返回 42。
+// English: M5 inlining end-to-end regression case: a small function with multiple returns is inlined and optimized before native ELF generation, expected entry return 42.
+@entry(main)
+pub fn main() -> i32 {
+    let a: i32 = choose(20);
+    let b: i32 = choose(0);
+    if a == 21 && b == -1 {
+        return 42;
+    }
+    return 1;
+}
+
+priv fn choose(x: i32) -> i32 {
+    if x > 0 {
+        return x + 1;
+    }
+    return x - 1;
+}
