@@ -43,11 +43,11 @@ static bool write_file_mkdir(const char *path, const void *data, size_t len)
         for (char *p = tmp + 1; *p; p++) {
             if (*p == '/') {
                 *p = '\0';
-                mkdir(tmp, 0755);
+                li_mkdir(tmp);
                 *p = '/';
             }
         }
-        mkdir(tmp, 0755);
+        li_mkdir(tmp);
     }
     return li_tool_write_file(path, data, len);
 }
@@ -328,11 +328,11 @@ static bool generate_page(const char *src, const char *outdir,
         for (char *q = html_dir + 1; *q; q++) {
             if (*q == '/') {
                 *q = '\0';
-                mkdir(html_dir, 0755);
+                li_mkdir(html_dir);
                 *q = '/';
             }
         }
-        mkdir(html_dir, 0755);
+        li_mkdir(html_dir);
     }
     char tmp[1024];
     snprintf(tmp, sizeof(tmp), "%s/%s.html.tmp", outdir, lang);

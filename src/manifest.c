@@ -13,9 +13,15 @@
 #include <string.h>
 #include <sys/stat.h>
 #include <sys/types.h>
+#ifndef _WIN32
 #include <sys/wait.h>
+#endif
 #include <time.h>
 #include <unistd.h>
+#ifdef _WIN32
+#include <process.h>
+#include <io.h>
+#endif
 
 #include "li/crypto.h"
 #include "li/sandbox.h"
@@ -282,11 +288,13 @@ static bool val_parse_table(val_parser *vp, mf_val *v)
             return false;
         }
         v->vals = grownv;
-        char *key_copy = strndup(ks, klen);
+        char *key_copy = (char *)malloc(klen + 1);
         if (key_copy == NULL) {
             val_free(sub);
             return false;
         }
+        memcpy(key_copy, ks, klen);
+        key_copy[klen] = '\0';
         v->keys[v->item_count] = key_copy;
         v->vals[v->item_count] = sub;
         v->item_count++;
@@ -696,7 +704,7 @@ static bool join_safe(const char *root, const char *rel, char *out,
                       size_t cap)
 {
     char root_real[PATH_MAX];
-    if (realpath(root, root_real) == NULL) {
+    if (li_realpath(root, root_real) == NULL) {
         fmt_buf(out, cap, "%s/%s", root, rel);
         return true;
     }
@@ -704,7 +712,7 @@ static bool join_safe(const char *root, const char *rel, char *out,
     char joined[PATH_MAX];
     fmt_buf(joined, sizeof(joined), "%s/%s", root_real, rel);
     char check[PATH_MAX];
-    if (realpath(joined, check) != NULL) {
+    if (li_realpath(joined, check) != NULL) {
         size_t rl = strlen(root_real);
         if (strncmp(check, root_real, rl) != 0 ||
             (check[rl] != '/' && check[rl] != '\0')) {
@@ -1652,11 +1660,11 @@ static bool write_file_mkdirs(const char *path, const void *data, size_t len)
         for (char *p = tmp + 1; *p; p++) {
             if (*p == '/') {
                 *p = '\0';
-                mkdir(tmp, 0755);
+                li_mkdir(tmp);
                 *p = '/';
             }
         }
-        mkdir(tmp, 0755);
+        li_mkdir(tmp);
     }
     return li_tool_write_file(path, data, len);
 }
@@ -1785,7 +1793,7 @@ static bool lock_resolve_dir(lock_resolver *r, const char *pkgdir,
     char full[2048];
     snprintf(full, sizeof(full), "%s/%s", pkgdir, rel_source);
     char real[PATH_MAX];
-    if (realpath(full, real) == NULL) {
+    if (li_realpath(full, real) == NULL) {
         snprintf(r->error_code, sizeof(r->error_code), "LI-LOCK-0001");
         snprintf(r->error_msg, sizeof(r->error_msg),
                  "dependency path not found: %s", rel_source);
@@ -2612,6 +2620,21 @@ static bool extract_archive_to(const char *path, const char *dest_dir,
     return true;
 }
 
+#ifdef _WIN32
+static int self_build(const char *src, const char *out, bool check_only)
+{
+    const char *exe = _pgmptr;
+    if (exe == NULL) {
+        return -1;
+    }
+    if (check_only) {
+        const char *argv[] = {exe, "check", src, NULL};
+        return (int)_spawnv(_P_WAIT, exe, argv);
+    }
+    const char *argv[] = {exe, "build", "--no-cache", src, "-o", out, NULL};
+    return (int)_spawnv(_P_WAIT, exe, argv);
+}
+#else
 static int self_build(const char *src, const char *out, bool check_only)
 {
     char exe[1024];
@@ -2637,6 +2660,7 @@ static int self_build(const char *src, const char *out, bool check_only)
     if (WIFEXITED(status)) return WEXITSTATUS(status);
     return 1;
 }
+#endif
 
 static bool make_caps_for_build(const manifest *m, li_sandbox_caps *caps)
 {
@@ -2672,7 +2696,7 @@ static bool run_package_test(const char *pkgdir, const manifest *m,
     }
     char tmpdir[256];
     snprintf(tmpdir, sizeof(tmpdir), "/tmp/li_pkg_%d", (int)getpid());
-    mkdir(tmpdir, 0755);
+    li_mkdir(tmpdir);
     char srcpath[512];
     char binpath[512];
     fmt_buf(srcpath, sizeof(srcpath), "%s/%s_%d.li", tmpdir, label,
@@ -2704,12 +2728,10 @@ static bool run_package_test(const char *pkgdir, const manifest *m,
     li_sandbox_caps caps;
     memset(&caps, 0, sizeof(caps));
     li_sandbox_result res;
-    struct timespec t0, t1;
-    clock_gettime(CLOCK_MONOTONIC, &t0);
+    double t0 = li_monotonic_ms();
     int run_ok = li_sandbox_run(argv, &caps, 15, NULL, &res);
-    clock_gettime(CLOCK_MONOTONIC, &t1);
-    long ms = (t1.tv_sec - t0.tv_sec) * 1000 +
-              (t1.tv_nsec - t0.tv_nsec) / 1000000;
+    double t1 = li_monotonic_ms();
+    long ms = (long)(t1 - t0);
     unlink(binpath);
     if (run_ok != 0 || res.timed_out || res.denied || res.term_signal != 0 ||
         res.exit_code != 0) {
@@ -2921,7 +2943,7 @@ int li_cmd_pkg(int argc, char **argv)
             }
             char targetdir[2048];
             snprintf(targetdir, sizeof(targetdir), "%s/target", dir);
-            mkdir(targetdir, 0755);
+            li_mkdir(targetdir);
             char audit[2048];
             fmt_buf(audit, sizeof(audit), "%s/build-audit.jsonl", targetdir);
             li_sandbox_caps caps;
@@ -3060,8 +3082,8 @@ int li_cmd_publish(int argc, char **argv)
     snprintf(checksum, sizeof(checksum), "sha256:%s", hex);
     char store_dir[1600];
     snprintf(store_dir, sizeof(store_dir), "%s/store", index_dir);
-    mkdir(index_dir, 0755);
-    mkdir(store_dir, 0755);
+    li_mkdir(index_dir);
+    li_mkdir(store_dir);
     char archive_name[256];
     snprintf(archive_name, sizeof(archive_name), "store/%s.liar", hex);
     char archive_path[2048];
@@ -3226,8 +3248,8 @@ int li_cmd_install(int argc, char **argv)
     }
     char objdir[2048];
     snprintf(objdir, sizeof(objdir), "%s/objects", store_dir);
-    mkdir(store_dir, 0755);
-    mkdir(objdir, 0755);
+    li_mkdir(store_dir);
+    li_mkdir(objdir);
     char objpath[2048];
     fmt_buf(objpath, sizeof(objpath), "%s/%s", objdir, hex);
     char *arcode = NULL;
@@ -3296,7 +3318,11 @@ int li_cmd_keygen(int argc, char **argv)
         fprintf(stderr, "error LI-LOCK-0001: cannot write key file\n");
         return 1;
     }
+#ifdef _WIN32
+    _chmod(keypath, 0600);
+#else
     chmod(keypath, 0600);
+#endif
     sb_free(&sb);
     sb_init(&sb);
     sb_addf(&sb, "%s\n", pkhex);

@@ -166,7 +166,9 @@ if(Python3_Interpreter_FOUND)
         COMMAND ${Python3_EXECUTABLE} ${CMAKE_CURRENT_SOURCE_DIR}/tests/run_cross_tests.py $<TARGET_FILE:li>)
 endif()
 
-if(UNIX)
+# 中文：这些端到端/工具/包测试依赖 Linux 原生执行与能力沙箱，在 macOS 上跳过。
+# English: These end-to-end/tool/package tests depend on native Linux execution and the capability sandbox, so skip them on macOS.
+if(UNIX AND NOT APPLE)
     # 中文：测试专用分配失败注入共享库（不安装，不进入交付物）。
     # English: Test-only allocation failure injection shared library (not installed, not a deliverable).
     add_library(li_alloc_fail SHARED tests/alloc_fail.c)

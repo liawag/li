@@ -98,7 +98,7 @@ language: en
 
 ### 7.4 Benchmark Host Basis
 
-- Formal performance and compile-speed gates run directly only on the ≥16-core/32GB/NVMe high-spec benchmark host; local and CI results are regression records only.
+- Formal performance and compile-speed gates run directly only on the 4-core/8GB benchmark host; local and CI results are regression records only.
 
 ## 8. Conformance, Failure Modes, and Acceptance Evidence
 

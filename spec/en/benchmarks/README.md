@@ -12,7 +12,7 @@ language: en
 
 [简体中文](../../zh-CN/benchmarks/README.md) | English
 
-> Non-normative abstract: This specification defines the formal acceptance basis for li runtime performance, compile speed, memory, and the minimum device line (最低设备线), including high-spec benchmark host (高配基准机) requirements, the M5/M10 runtime performance gate, cold compile (冷编译) and incremental compile (增量编译) gates, memory and safety constraints, and result archival and failure conditions.
+> Non-normative abstract: This specification defines the formal acceptance basis for li runtime performance, compile speed, memory, and the minimum device line (最低设备线), including benchmark host (基准机, 4 cores / 8GB) requirements, the M5/M10 runtime performance gate, cold compile (冷编译) and incremental compile (增量编译) gates, memory and safety constraints, and result archival and failure conditions.
 
 ## 1. Scope and Non-Goals
 
@@ -23,20 +23,19 @@ language: en
 ## 2. Normative Language, Terminology, and Reading Guide
 
 - This document uses RFC 2119 wording: **MUST** (必须) is an absolute requirement, **MUST NOT** (不得) an absolute prohibition, **SHOULD** (应该) a recommendation that may be deviated from only with a recorded reason, and **MAY** (可以) an option. Explanations, rationale, and verification notes marked "non-normative" add no requirements.
-- Terminology follows the [Glossary](../glossary/README.md), including high-spec benchmark host (高配基准机), cold compile (冷编译), incremental compile (增量编译), geometric mean (几何平均), formal gate (正式门禁), and minimum device line (最低设备线).
+- Terminology follows the [Glossary](../glossary/README.md), including benchmark host (基准机, 4 cores / 8GB), cold compile (冷编译), incremental compile (增量编译), geometric mean (几何平均), formal gate (正式门禁), and minimum device line (最低设备线).
 - Reading guide (non-normative): performance engineers focus on §3–§4; compiler implementers focus on §5–§6; release and gate maintainers focus on §3, §6.3, and §7.
 
 ## 3. Measurement Basis and Machine Roles
 
-- Formal performance and compile-speed acceptance **MUST** run **directly** on the **M5 benchmark host (4 cores / 8GB RAM)**, with no VM and no container resource limits; results record the exact CPU model, core count, memory, storage, kernel, compiler version, thread count, compiler flags, sample count, peak compile memory, and raw data path.
+- Formal performance and compile-speed acceptance **MUST** run **directly** on the **M5/M10 benchmark host (4 cores / 8GB RAM)**, with no VM and no container resource limits; results record the exact CPU model, core count, memory, storage, kernel, compiler version, thread count, compiler flags, sample count, peak compile memory, and raw data path.
 - GitHub Actions 4 vCPU/16GB and other hosts are regression records only and may record gaps to the target, but are not formal gate evidence (`AGENTS.md` R6).
 - Runtime benchmarks use at least 30 warm samples and report median (or per-benchmark notes), geometric mean, and per-case ratios; ratio = `reference time / li time`, >1.00 means li is faster. Samples include warmup and outlier-removal rules; raw data is retained.
 - Given the same source, dependencies, target description, features, and options, benchmark artifacts are byte-for-byte reproducible; performance data is never embedded in artifacts.
 
 | Machine role | Specification | Use in benchmark acceptance |
 |---|---|---|
-| M5 benchmark host (local dev/functional acceptance) | 4 cores / 8GB | Directly executes formal M5 performance, compile-speed, and compile-memory gates, plus regression records and functional acceptance |
-| High-spec benchmark host | ≥16 cores / 32GB / NVMe | Directly executes M10 final acceptance and incremental-compile gates |
+| M5/M10 benchmark host (local dev/functional acceptance) | 4 cores / 8GB | Directly executes formal M5 and M10 performance, compile-speed, and compile-memory gates, plus regression records and functional acceptance |
 | GitHub Actions standard runner | 4 vCPU / 16GB | PR CI, shards, and performance regression records only |
 | Minimum device line | 1 core / 512MB | Verifies no OOM, graceful degradation, and recoverable allocation failure (§6.1) |
 
@@ -109,7 +108,7 @@ Benchmark suite v1 (only grows thereafter; replacements require recorded rationa
 
 | Scenario | Failure condition | Normative basis |
 |---|---|---|
-| Formal gate machine | Running outside the M5 benchmark host (4 cores / 8GB), or using a VM/container resource limits, or treating CI results as formal gate evidence | §3 |
+| Formal gate machine | Running outside the M5/M10 benchmark host (4 cores / 8GB), or using a VM/container resource limits, or treating CI results as formal gate evidence | §3 |
 | Runtime performance | Geometric mean not better than both C `-O3` and Rust `--release` (>1.00×), or any single case below 0.95× | §4.1 |
 | Benchmark fairness | Standard-library differences undisclosed, semantically equivalent three-language implementations missing, or parallel benchmarks mixed into the single-thread geometric mean | §4.3, §4.4 |
 | Cold compile | 1M-line cold compile over 5 seconds, peak compile memory over 0.5GB (severe failure), or build and query caches not cleared | §5.1 |
@@ -125,7 +124,7 @@ Benchmark suite v1 (only grows thereafter; replacements require recorded rationa
 
 | Specification | Relationship to this specification |
 |---|---|
-| [Glossary](../glossary/README.md) | Authoritative definitions of high-spec benchmark host, cold compile, incremental compile, geometric mean, and minimum device line. |
+| [Glossary](../glossary/README.md) | Authoritative definitions of benchmark host, cold compile, incremental compile, geometric mean, and minimum device line. |
 | [Acceptance gates](../gates/README.md) | Milestone attribution of M5 and M10 performance, compile-speed, and memory gates. |
 | [Platform and architecture tier matrix](../targets/README.md) | Formal gate machine basis and cross-Tier consistency requirements. |
 | [Full-domain coverage matrix](../domains/README.md) | L3 benchmark result requirements and domain verification scope. |

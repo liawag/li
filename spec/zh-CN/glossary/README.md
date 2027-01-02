@@ -72,16 +72,16 @@ language: zh-CN
 | 显式布局 | explicit layout | 通过 `repr(C)` 或 `repr(li-stable)` 强制字段顺序、对齐、打包与判别布局。 |
 | 外部接口描述 | external interface description | 面向 FFI、汇编与动态链接边界的显式契约，含稳定 ASCII 符号名、ABI 版本与布局描述。 |
 | 外存临时文件 | external temporary files | 流式前端与分块 IR 在内存压力下溢写到磁盘的中间数据。 |
-| 正式门禁 | formal gate | 在高配基准机上直接执行、决定里程碑是否通过的验收项。 |
+| 正式门禁 | formal gate | 在 4 核/8GB 基准机上直接执行、决定里程碑是否通过的验收项。 |
 | 全量双语 | full bilingualism | 中英两套拼写、API、错误、文档与工具输出完全对等；混写合法；共享 AST/IR。 |
 | 全领域覆盖矩阵 | full-domain coverage matrix | 列出全部总分类、子分类与验证方式的矩阵；每个 M 出口都跑其冒烟验收。 |
 | 模糊测试目标 | fuzz target | 接收任意输入以寻找崩溃或诊断缺陷的被测入口；属于不受信任代码，在非虚拟机沙箱中运行。 |
 | 几何平均 | geometric mean | 性能汇总方式；运行速度以同机、同输入、同线程、同优化等级下的几何平均判定。 |
 | 字素簇 | grapheme cluster | 用户感知的字符单位；通过显式 API 访问，不与字节索引混同。 |
-| 高配基准机 | high-spec benchmark host | 规格不低于 16 核 / 32GB / NVMe 的主机，用于正式性能与编译速度验收。 |
+| 基准机 | benchmark host | 规格为 4 核 / 8GB 的主机，用于 M5 与 M10 正式性能、编译速度与内存验收。 |
 | 同形异义 | homoglyph / confusable | NFC 后视觉相同或相近的不同码点序列；触发 lint 警告而非硬错误。 |
 | 宿主平台 | host platform | 运行编译器的平台，与目标平台相对。 |
-| 增量编译 | incremental compile | 复用上次编译的查询结果、只重算受影响部分；目标 <100ms（高配基准机）。 |
+| 增量编译 | incremental compile | 复用上次编译的查询结果、只重算受影响部分；目标 <100ms（4 核/8GB 基准机）。 |
 | 可插拔索引 | pluggable index | 可替换的包索引实现；包名只在索引命名空间内有效。 |
 | 内部可变性 | interior mutability | 通过显式、可审计的安全抽象在共享引用下修改数据的机制。 |
 | 布局描述 | layout description | 记录类型尺寸、对齐、字段偏移与端序的机器可读描述，进入外部接口描述、锁文件与构建来源证明。 |

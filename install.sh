@@ -163,6 +163,14 @@ rm -f "${INSTALL_ROOT}/current"
 ln -s "versions/${TAG}" "${INSTALL_ROOT}/current"
 rm -f "${INSTALL_ROOT}/bin/li"
 ln -s "../current/bin/li" "${INSTALL_ROOT}/bin/li"
+# 中文：若归档包含独立工具，同样创建用户家目录下的启动链接。
+# English: If the archive ships standalone tools, create launcher symlinks for them under the user's home as well.
+for tool in li-fmt li-lint li-doc li-lsp li-dap; do
+    if [ -f "${VERSION_DIR}/bin/${tool}" ]; then
+        rm -f "${INSTALL_ROOT}/bin/${tool}"
+        ln -s "../current/bin/${tool}" "${INSTALL_ROOT}/bin/${tool}"
+    fi
+done
 
 # 中文：仅在用户自己的 shell 配置文件中补充 PATH，不修改系统全局配置。
 # English: Add PATH only to the user's own shell profile, without touching global system configuration.

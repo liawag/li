@@ -3,8 +3,8 @@
 # English: M5 benchmark runner: compile and verify li and C kernels, time repeated executions, remove Tukey IQR outliers, and report median/min/mean, kept/outlier counts, and machine/CPU/compiler metadata.
 # 中文：仅使用 POSIX shell、核心工具与 python3 标准库；不访问网络；默认产物写入 benchmarks/build 或 BENCH_BUILD_DIR 指定的目录。
 # English: Uses only POSIX shell, core utilities, and the python3 standard library; performs no network access; outputs default to benchmarks/build or BENCH_BUILD_DIR.
-# 中文：跨架构宿主上的 qemu 用户态执行器仅用于功能/回归冒烟，不是 VM，也不是正式验收环境；正式 M5 门禁须在高配基准机直接执行。
-# English: On cross-architecture hosts, the qemu user-mode executor is used for functional/regression smoke only; it is not a VM and not a formal acceptance environment; the formal M5 gate must run directly on the high-spec benchmark host.
+# 中文：跨架构宿主上的 qemu 用户态执行器仅用于功能/回归冒烟，不是 VM，也不是正式验收环境；正式 M5/M10 门禁须在 4 核/8GB 基准机直接执行。
+# English: On cross-architecture hosts, the qemu user-mode executor is used for functional/regression smoke only; it is not a VM and not a formal acceptance environment; the formal M5/M10 gate must run directly on the 4-core/8GB benchmark host.
 set -eu
 
 ROOT=$(CDPATH= cd -- "$(dirname -- "$0")" && pwd)
@@ -246,7 +246,7 @@ write_metadata() {
         printf 'timing_method=%s\n' 'python3 time.perf_counter wall-clock around each process invocation'
         printf 'timing_scope=%s\n' 'serial single-process samples; stdout/stderr discarded; warmups discarded'
         printf 'outlier_rule=%s\n' 'Tukey IQR fences [Q1-1.5*IQR, Q3+1.5*IQR] in bench_timer.py; fewer than 4 samples or zero IQR keeps all; raw samples retained with kept flags'
-        printf 'formal_gate_status=%s\n' 'not-evaluated (measurement scaffold; formal M5 gate requires high-spec host per spec/benchmarks)'
+        printf 'formal_gate_status=%s\n' 'not-evaluated (measurement scaffold; formal M5/M10 gate requires 4-core/8GB benchmark host per spec/benchmarks)'
     } > "$METADATA_TXT"
 }
 

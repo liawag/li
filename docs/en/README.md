@@ -44,7 +44,7 @@ This index explains how documents are organized under `docs/en/` and `docs/zh-CN
 | [`m9.md`](m9.md) | M9 manifests, lockfiles, package management, and documentation site milestone record (frozen, 0.10.0, `v0.10.0`): strict TOML subset, Ed25519/SHA-256/SHA-512, `.liar` content addressing, publish/install/offline/tamper rejection, audit, site generation and checking, gate §11 mapping |
 | [`m10.md`](m10.md) | M10 final acceptance milestone record (frozen, 1.0.0, `v1.0.0`): 20 L3 three-target evidence, cold-compile/peak-memory/incremental measurements, minimum device line and 418-point allocation-failure injection, security audit, full regression, gate §12 mapping, and scope deviations |
 | [`../../AGENTS.md`](../../AGENTS.md) | Working rules (Chinese and English side by side) |
-| [`../../笔记.md`](../../笔记.md) | Live notes, decision log, and progress |
+| Local notes (not distributed with the repository) | Live notes, decision log, and progress |
 | [`../../README.md`](../../README.md) | Repository English entry |
 
 ## 4. Document Status and Metadata

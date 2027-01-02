@@ -5,7 +5,68 @@
 #include <stdlib.h>
 #include <string.h>
 
-__extension__ typedef unsigned __int128 u128;
+/* 中文：可移植 128 位无符号算术（替代 __int128，兼容 32 位与交叉目标）。 */
+/* English: Portable 128-bit unsigned arithmetic (replaces __int128, works on 32-bit and cross targets). */
+typedef struct { uint64_t lo, hi; } u128;
+
+static u128 u128_from(uint64_t v)
+{
+    u128 r;
+    r.lo = v;
+    r.hi = 0;
+    return r;
+}
+
+static u128 u128_mul64(uint64_t a, uint64_t b)
+{
+    uint64_t a0 = (uint32_t)a, a1 = a >> 32;
+    uint64_t b0 = (uint32_t)b, b1 = b >> 32;
+    uint64_t p00 = a0 * b0;
+    uint64_t p01 = a0 * b1;
+    uint64_t p10 = a1 * b0;
+    uint64_t p11 = a1 * b1;
+    uint64_t mid = (p00 >> 32) + (uint32_t)p01 + (uint32_t)p10;
+    u128 r;
+    r.lo = (p00 & 0xffffffffULL) | (mid << 32);
+    r.hi = p11 + (p01 >> 32) + (p10 >> 32) + (mid >> 32);
+    return r;
+}
+
+static u128 u128_add(u128 a, u128 b)
+{
+    u128 r;
+    r.lo = a.lo + b.lo;
+    r.hi = a.hi + b.hi + (r.lo < a.lo ? 1 : 0);
+    return r;
+}
+
+static u128 u128_mul_small(u128 a, uint64_t m)
+{
+    u128 low = u128_mul64(a.lo, m);
+    u128 high = u128_mul64(a.hi, m);
+    u128 r;
+    r.lo = low.lo;
+    r.hi = low.hi + high.lo;
+    return r;
+}
+
+static u128 u128_shr(u128 x, unsigned n)
+{
+    u128 r;
+    if (n == 0) {
+        return x;
+    }
+    if (n >= 64) {
+        r.lo = x.hi >> (n - 64);
+        r.hi = 0;
+    } else {
+        r.lo = (x.lo >> n) | (x.hi << (64 - n));
+        r.hi = x.hi >> n;
+    }
+    return r;
+}
+
+static bool u128_zero(u128 x) { return x.lo == 0 && x.hi == 0; }
 
 static const uint64_t SHA512_K[80] = {
     0x428a2f98d728ae22ULL, 0x7137449123ef65cdULL, 0xb5c0fbcfec4d3b2fULL, 0xe9b5dba58189dbbcULL,
@@ -251,33 +312,33 @@ static void fe_sub(fe *o, const fe *a, const fe *b)
 
 static void fe_mul(fe *o, const fe *a, const fe *b)
 {
-    u128 t[5] = {0, 0, 0, 0, 0};
+    u128 t[5] = {{0, 0}, {0, 0}, {0, 0}, {0, 0}, {0, 0}};
     for (int i = 0; i < 5; i++) {
         for (int j = 0; j < 5; j++) {
-            u128 prod = (u128)a->v[i] * b->v[j];
+            u128 prod = u128_mul64(a->v[i], b->v[j]);
             int k = i + j;
             if (k >= 5) {
-                t[k - 5] += prod * 19;
+                t[k - 5] = u128_add(t[k - 5], u128_mul_small(prod, 19));
             } else {
-                t[k] += prod;
+                t[k] = u128_add(t[k], prod);
             }
         }
     }
     uint64_t r[5];
-    u128 c = 0;
+    u128 c = u128_from(0);
     for (int i = 0; i < 5; i++) {
-        u128 x = t[i] + c;
-        r[i] = (uint64_t)x & FE_MASK;
-        c = x >> 51;
+        u128 x = u128_add(t[i], c);
+        r[i] = x.lo & FE_MASK;
+        c = u128_shr(x, 51);
     }
-    for (int it = 0; it < 3 && c != 0; it++) {
-        u128 x = (u128)r[0] + c * 19;
-        r[0] = (uint64_t)x & FE_MASK;
-        c = x >> 51;
-        for (int i = 1; i < 5 && c != 0; i++) {
-            x = (u128)r[i] + c;
-            r[i] = (uint64_t)x & FE_MASK;
-            c = x >> 51;
+    for (int it = 0; it < 3 && !u128_zero(c); it++) {
+        u128 x = u128_add(u128_from(r[0]), u128_mul_small(c, 19));
+        r[0] = x.lo & FE_MASK;
+        c = u128_shr(x, 51);
+        for (int i = 1; i < 5 && !u128_zero(c); i++) {
+            x = u128_add(u128_from(r[i]), c);
+            r[i] = x.lo & FE_MASK;
+            c = u128_shr(x, 51);
         }
     }
     for (int i = 0; i < 5; i++) {
@@ -523,16 +584,12 @@ static void sc_reduce_limbs(const uint64_t in[8], uint64_t out[4])
             if (i == 0) { ge = true; }
         }
         if (ge) {
-            u128 borrow = 0;
+            uint64_t borrow = 0;
             for (int i = 0; i < 4; i++) {
-                u128 sub = (u128)L[i] + borrow;
-                if ((u128)rem[i] < sub) {
-                    rem[i] = (uint64_t)(((u128)rem[i] + ((u128)1 << 64)) - sub);
-                    borrow = 1;
-                } else {
-                    rem[i] = (uint64_t)((u128)rem[i] - sub);
-                    borrow = 0;
-                }
+                uint64_t li = L[i];
+                uint64_t prev = rem[i];
+                rem[i] = prev - li - borrow;
+                borrow = (prev < li) || (borrow != 0 && prev == li);
             }
         }
     }
@@ -585,36 +642,39 @@ static void sc_muladd(uint8_t out[32], const uint8_t a[32],
     load4(c, cw);
     uint64_t prod[8] = {0, 0, 0, 0, 0, 0, 0, 0};
     for (int i = 0; i < 4; i++) {
-        u128 carry = 0;
+        u128 carry = u128_from(0);
         for (int j = 0; j < 4; j++) {
-            u128 cur = (u128)prod[i + j] + (u128)aw[i] * bw[j] + carry;
-            prod[i + j] = (uint64_t)cur;
-            carry = cur >> 64;
+            u128 cur = u128_add(u128_add(u128_mul64(aw[i], bw[j]),
+                                         u128_from(prod[i + j])), carry);
+            prod[i + j] = cur.lo;
+            carry = u128_shr(cur, 64);
         }
-        u128 cur = (u128)prod[i + 4] + carry;
-        prod[i + 4] = (uint64_t)cur;
-        if ((cur >> 64) != 0 && i + 5 < 8) {
+        u128 cur = u128_add(u128_from(prod[i + 4]), carry);
+        prod[i + 4] = cur.lo;
+        if (cur.hi != 0 && i + 5 < 8) {
             /* 中文：进位继续传播。 */
-            u128 c2 = cur >> 64;
+            uint64_t c2 = cur.hi;
             int k = i + 5;
             while (c2 != 0 && k < 8) {
-                u128 s = (u128)prod[k] + c2;
-                prod[k] = (uint64_t)s;
-                c2 = s >> 64;
+                uint64_t s = prod[k] + c2;
+                uint64_t nc = s < prod[k] ? 1 : 0;
+                prod[k] = s;
+                c2 = nc;
                 k++;
             }
         }
     }
-    u128 carry = 0;
+    u128 carry = u128_from(0);
     for (int i = 0; i < 4; i++) {
-        u128 cur = (u128)prod[i] + cw[i] + carry;
-        prod[i] = (uint64_t)cur;
-        carry = cur >> 64;
+        u128 cur = u128_add(u128_add(u128_from(prod[i]), u128_from(cw[i])),
+                            carry);
+        prod[i] = cur.lo;
+        carry = u128_shr(cur, 64);
     }
-    for (int i = 4; i < 8 && carry != 0; i++) {
-        u128 cur = (u128)prod[i] + carry;
-        prod[i] = (uint64_t)cur;
-        carry = cur >> 64;
+    for (int i = 4; i < 8 && !u128_zero(carry); i++) {
+        u128 cur = u128_add(u128_from(prod[i]), carry);
+        prod[i] = cur.lo;
+        carry = u128_shr(cur, 64);
     }
     uint64_t r[4];
     sc_reduce_limbs(prod, r);

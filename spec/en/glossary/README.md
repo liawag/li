@@ -72,16 +72,16 @@ This table and the specifications citing it use RFC 2119 wording: **MUST** (必�
 | explicit layout | 显式布局 | Field order, alignment, packing, and discriminant layout mandated via `repr(C)` or `repr(li-stable)`. |
 | external interface description | 外部接口描述 | Explicit contract for FFI, assembly, and dynamic-linking boundaries: stable ASCII symbol names, ABI version, and layout description. |
 | external temporary files | 外存临时文件 | Intermediate data spilled to disk by the streaming front end and chunked IR under memory pressure. |
-| formal gate | 正式门禁 | Acceptance item executed directly on the high-spec benchmark host that decides whether a milestone passes. |
+| formal gate | 正式门禁 | Acceptance item executed directly on the 4-core/8GB benchmark host that decides whether a milestone passes. |
 | full bilingualism | 全量双语 | Chinese and English spellings, APIs, errors, documentation, and tool outputs are fully equivalent; mixing is legal; one shared AST/IR. |
 | full-domain coverage matrix | 全领域覆盖矩阵 | Matrix listing every top-level category, subcategory, and verification method; its smoke acceptance runs at every milestone exit. |
 | fuzz target | 模糊测试目标 | Test entry receiving arbitrary input to find crashes or diagnostic defects; untrusted code, run in a non-VM sandbox. |
 | geometric mean | 几何平均 | Performance aggregation; runtime speed is judged by the geometric mean under same machine, same input, same threads, same optimization level. |
 | grapheme cluster | 字素簇 | User-perceived character unit; accessed through explicit APIs, never conflated with byte indexing. |
-| high-spec benchmark host | 高配基准机 | Host with at least 16 cores / 32GB / NVMe used for formal performance and compile-speed acceptance. |
+| benchmark host | 基准机 | Host with 4 cores / 8GB used for formal M5 and M10 performance, compile-speed, and memory acceptance. |
 | homoglyph / confusable | 同形异义 | Distinct code point sequences that look the same or similar after NFC; triggers a lint warning, not a hard error. |
 | host platform | 宿主平台 | Platform running the compiler, as opposed to the target platform. |
-| incremental compile | 增量编译 | Reusing previous query results and recomputing only affected parts; target <100ms (high-spec host). |
+| incremental compile | 增量编译 | Reusing previous query results and recomputing only affected parts; target <100ms (4-core/8GB benchmark host). |
 | pluggable index | 可插拔索引 | Replaceable package index implementation; a package name is only meaningful within an index namespace. |
 | interior mutability | 内部可变性 | Mutating data behind a shared reference through explicit, auditable safe abstractions. |
 | layout description | 布局描述 | Machine-readable description of type sizes, alignment, field offsets, and endianness; enters the external interface description, lockfile, and build provenance. |

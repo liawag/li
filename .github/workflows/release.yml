@@ -52,6 +52,9 @@ jobs:
           stage="stage/linux-x86_64"
           rm -rf "$stage"; mkdir -p "$stage/bin" "$stage/lib"
           cp build/linux-x86_64/li "$stage/bin/li"
+          for tool in li-fmt li-lint li-doc li-lsp li-dap; do
+            [ -f "build/linux-x86_64/$tool" ] && cp "build/linux-x86_64/$tool" "$stage/bin/$tool"
+          done
           for libc in /usr/x86_64-linux-gnu/lib/libc.so.6 /lib/x86_64-linux-gnu/libc.so.6; do
             [ -f "$libc" ] && cp "$libc" "$stage/lib/" && break
           done
@@ -256,6 +259,9 @@ jobs:
           stage="stage/macos-${{ matrix.arch }}"
           rm -rf "$stage"; mkdir -p "$stage/bin"
           cp "build/macos-${{ matrix.arch }}/li" "$stage/bin/li"
+          for tool in li-fmt li-lint li-doc li-lsp li-dap; do
+            [ -f "build/macos-${{ matrix.arch }}/$tool" ] && cp "build/macos-${{ matrix.arch }}/$tool" "$stage/bin/$tool"
+          done
           file "$stage/bin/li"
           mkdir -p dist-tmp
           (cd "$stage" && tar cfz "../../dist-tmp/li-${PACKAGE_VERSION}-macos-${{ matrix.arch }}.tar.gz" .)

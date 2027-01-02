@@ -4,16 +4,18 @@
 #include "li/sandbox.h"
 #include "li/tools.h"
 
+#include <stdint.h>
+#include <stdio.h>
+#include <stdlib.h>
+#include <string.h>
+
+#if defined(__linux__) && defined(__x86_64__)
 #include <errno.h>
 #include <fcntl.h>
 #include <linux/audit.h>
 #include <linux/filter.h>
 #include <linux/seccomp.h>
 #include <signal.h>
-#include <stdint.h>
-#include <stdio.h>
-#include <stdlib.h>
-#include <string.h>
 #include <sys/mman.h>
 #include <sys/prctl.h>
 #include <sys/resource.h>
@@ -22,7 +24,6 @@
 #include <sys/wait.h>
 #include <time.h>
 #include <unistd.h>
-
 
 #ifndef SECCOMP_RET_TRAP
 #define SECCOMP_RET_TRAP 0x00030000U
@@ -267,6 +268,8 @@ static void bpf_build(bpf_b *b, const li_sandbox_caps *caps)
     bpf_fixup(b);
 }
 
+#endif /* __linux__ && __x86_64__ */
+
 bool li_sandbox_caps_parse(const char *text, li_sandbox_caps *out)
 {
     memset(out, 0, sizeof(*out));
@@ -316,6 +319,8 @@ void li_sandbox_caps_format(const li_sandbox_caps *caps, char *buf, size_t cap)
     tmp[strlen(tmp) - 1] = '\0';
     snprintf(buf, cap, "%s", tmp);
 }
+
+#if defined(__linux__) && defined(__x86_64__)
 
 static void audit_append(const char *path, char *const argv[],
                          const li_sandbox_caps *caps,
@@ -453,6 +458,22 @@ int li_sandbox_run(char *const argv[], const li_sandbox_caps *caps,
     return 0;
 }
 
+
+#else
+int li_sandbox_run(char *const argv[], const li_sandbox_caps *caps,
+                   unsigned timeout_sec, const char *audit_path,
+                   li_sandbox_result *out)
+{
+    (void)argv;
+    (void)caps;
+    (void)timeout_sec;
+    (void)audit_path;
+    if (out != NULL) {
+        memset(out, 0, sizeof(*out));
+    }
+    return -1;
+}
+#endif /* __linux__ && __x86_64__ */
 
 int li_cmd_sandbox(int argc, char **argv)
 {

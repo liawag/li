@@ -1,3 +1,6 @@
+#ifndef _WIN32
+#define _GNU_SOURCE
+#endif
 /* 中文：工具链公共辅助（文件 IO、前端运行、诊断收集）。 */
 /* English: Shared toolchain helpers (file IO, frontend run, diagnostic collection). */
 #include "li/tools.h"
@@ -5,6 +8,7 @@
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
+#include <time.h>
 
 bool li_tool_read_file(const char *path, char **data, size_t *len)
 {
@@ -65,4 +69,34 @@ bool li_tool_write_file(const char *path, const void *data, size_t len)
         ok = false;
     }
     return ok;
+}
+
+char *li_realpath(const char *path, char *resolved)
+{
+    if (path == NULL || resolved == NULL) {
+        return NULL;
+    }
+#ifdef _WIN32
+    return _fullpath(resolved, path, 4096);
+#else
+    return realpath(path, resolved);
+#endif
+}
+#ifdef _WIN32
+#include <io.h>
+#else
+#include <unistd.h>
+#endif
+
+double li_monotonic_ms(void)
+{
+#ifdef _WIN32
+    return (double)clock() * 1000.0 / (double)CLOCKS_PER_SEC;
+#else
+    struct timespec ts;
+    if (clock_gettime(CLOCK_MONOTONIC, &ts) != 0) {
+        return 0.0;
+    }
+    return (double)ts.tv_sec * 1000.0 + (double)ts.tv_nsec / 1000000.0;
+#endif
 }
