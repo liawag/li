@@ -105,6 +105,12 @@ static void emit_i32(x64_builder *b, int32_t value)
     emit_u32(b, (uint32_t)value);
 }
 
+static void emit_u64(x64_builder *b, uint64_t value)
+{
+    emit_u32(b, (uint32_t)(value & 0xFFFFFFFFu));
+    emit_u32(b, (uint32_t)(value >> 32));
+}
+
 /* 中文：按需发出 32 位操作数的 REX 前缀；R 扩展 reg 字段，B 扩展 rm/base 字段。 */
 /* English: Emit the REX prefix for 32-bit operands when needed; R extends the reg field and B the rm/base field. */
 static void emit_rex(x64_builder *b, bool reg_ext, bool base_ext)
@@ -528,6 +534,88 @@ static bool emit_binary_op(x64_builder *b, uint32_t op)
     return true;
 }
 
+/* 中文：扫描函数内每个临时量的定义；仅把“全函数唯一一次定义且为整数常量”的临时量标记为常量（state=1），其余为 state=2。 */
+/* English: Scan temporary definitions in a function; mark a temporary as constant (state=1) only when it has exactly one definition in the whole function and that definition is an integer constant, otherwise state=2. */
+static bool analyze_temp_consts(const li_ir_function *irfn, int temp_count,
+                                uint8_t *state, int32_t *value)
+{
+    memset(state, 0, (size_t)temp_count);
+    for (size_t i = 0; i < irfn->insn_count; i++) {
+        const li_ir_insn *in = &irfn->insns[i];
+        int dst = -1;
+        switch (in->op) {
+        case LI_IR_CONST:
+        case LI_IR_LOAD:
+        case LI_IR_MOVE:
+        case LI_IR_UNARY:
+        case LI_IR_BINARY:
+        case LI_IR_CALL:
+            dst = in->dst;
+            break;
+        default:
+            break;
+        }
+        if (dst < 0) {
+            continue;
+        }
+        if (dst >= temp_count) {
+            return false;
+        }
+        if (state[dst] != 0) {
+            state[dst] = 2;
+            continue;
+        }
+        if (in->op == LI_IR_CONST) {
+            state[dst] = 1;
+            value[dst] = (int32_t)in->imm;
+        } else {
+            state[dst] = 2;
+        }
+    }
+    return true;
+}
+
+/* 中文：用 64 位无符号乘法和符号修正，将除数为正整型常量的有符号除法/取模替换为无除法指令序列；入口 eax 为被除数，结果在 eax。 */
+/* English: Replace signed division/modulo by a positive integer constant with a division-free sequence using a 64-bit unsigned multiply and sign fixup; input in eax, result in eax. */
+static void emit_divmod_const(x64_builder *b, bool want_rem, uint32_t divisor)
+{
+    /* 中文：magic = ceil(2^64 / divisor)，ax*divisor 的高 64 位即 |x| / divisor（对 d>1 且 |x|<=2^31 精确）。 */
+    /* English: magic = ceil(2^64 / divisor); the high 64 bits of ax*magic equal |x| / divisor (exact for d>1 and |x|<=2^31). */
+    uint64_t magic = UINT64_MAX / (uint64_t)divisor + 1u;
+    if (want_rem) {
+        emit_u8(b, 0x50); /* 中文：push rax，保存原始被除数。 / English: push rax, save the original dividend. */
+    }
+    static const uint8_t mov_ecx_eax[] = {0x89, 0xC1};
+    emit_raw(b, mov_ecx_eax, sizeof(mov_ecx_eax));
+    static const uint8_t sar_ecx_31[] = {0xC1, 0xF9, 0x1F};
+    emit_raw(b, sar_ecx_31, sizeof(sar_ecx_31)); /* 中文：ecx = x >> 31（符号掩码）。 / English: ecx = x >> 31 (sign mask). */
+    static const uint8_t xor_eax_ecx[] = {0x31, 0xC8};
+    emit_raw(b, xor_eax_ecx, sizeof(xor_eax_ecx));
+    static const uint8_t sub_eax_ecx[] = {0x29, 0xC8};
+    emit_raw(b, sub_eax_ecx, sizeof(sub_eax_ecx)); /* 中文：eax = |x|。 / English: eax = |x|. */
+    static const uint8_t movabs_r11[] = {0x49, 0xBB};
+    emit_raw(b, movabs_r11, sizeof(movabs_r11));
+    emit_u64(b, magic);
+    static const uint8_t mul_r11[] = {0x49, 0xF7, 0xE3};
+    emit_raw(b, mul_r11, sizeof(mul_r11)); /* 中文：rdx:rax = rax * r11。 / English: rdx:rax = rax * r11. */
+    static const uint8_t mov_eax_edx[] = {0x89, 0xD0};
+    emit_raw(b, mov_eax_edx, sizeof(mov_eax_edx)); /* 中文：eax = |x| / d。 / English: eax = |x| / d. */
+    emit_raw(b, xor_eax_ecx, sizeof(xor_eax_ecx));
+    emit_raw(b, sub_eax_ecx, sizeof(sub_eax_ecx)); /* 中文：恢复符号，得到截断商。 / English: restore the sign to obtain the truncated quotient. */
+    if (!want_rem) {
+        return;
+    }
+    static const uint8_t pop_r11[] = {0x41, 0x5B};
+    emit_raw(b, pop_r11, sizeof(pop_r11)); /* 中文：取回原始被除数。 / English: restore the original dividend. */
+    static const uint8_t imul_ecx_eax[] = {0x69, 0xC8};
+    emit_raw(b, imul_ecx_eax, sizeof(imul_ecx_eax));
+    emit_u32(b, divisor); /* 中文：ecx = q * d。 / English: ecx = q * d. */
+    static const uint8_t sub_r11d_ecx[] = {0x41, 0x29, 0xCB};
+    emit_raw(b, sub_r11d_ecx, sizeof(sub_r11d_ecx)); /* 中文：r11d = x - q*d。 / English: r11d = x - q*d. */
+    static const uint8_t mov_eax_r11d[] = {0x44, 0x89, 0xD8};
+    emit_raw(b, mov_eax_r11d, sizeof(mov_eax_r11d));
+}
+
 static bool emit_function(x64_builder *b, size_t fn_index)
 {
     const li_program *program = b->program;
@@ -552,6 +640,21 @@ static bool emit_function(x64_builder *b, size_t fn_index)
     if (!alloc_slots(&alloc, irfn, src, local_count, temp_count)) {
         return false;
     }
+    /* 中文：分析函数内常量临时量，供常量除数/取模强度削减使用。 */
+    /* English: Analyze constant temporaries in the function for constant-divisor divide/modulo strength reduction. */
+    uint8_t *temp_const = NULL;
+    int32_t *temp_value = NULL;
+    if (temp_count > 0) {
+        temp_const = (uint8_t *)calloc((size_t)temp_count, sizeof(uint8_t));
+        temp_value = (int32_t *)calloc((size_t)temp_count, sizeof(int32_t));
+        if (temp_const == NULL || temp_value == NULL ||
+            !analyze_temp_consts(irfn, temp_count, temp_const, temp_value)) {
+            free(temp_const);
+            free(temp_value);
+            free(alloc.slots);
+            return false;
+        }
+    }
 
     /* 中文：函数间按 16 字节对齐，便于审计机器码边界。 */
     /* English: Align functions to 16 bytes for auditable machine-code boundaries. */
@@ -559,6 +662,8 @@ static bool emit_function(x64_builder *b, size_t fn_index)
         emit_u8(b, 0x90);
     }
     if (b->oom || b->obj->text.len > UINT32_MAX) {
+        free(temp_const);
+        free(temp_value);
         free(alloc.slots);
         return false;
     }
@@ -569,6 +674,8 @@ static bool emit_function(x64_builder *b, size_t fn_index)
         (uint32_t *)malloc((size_t)(label_count + 1) * sizeof(uint32_t));
     if (label_offsets == NULL) {
         b->oom = true;
+        free(temp_const);
+        free(temp_value);
         free(alloc.slots);
         return false;
     }
@@ -596,6 +703,8 @@ static bool emit_function(x64_builder *b, size_t fn_index)
         if (slot < 0 || slot >= local_count) {
             free(label_offsets);
             free(fixups.items);
+            free(temp_const);
+            free(temp_value);
             free(alloc.slots);
             return false;
         }
@@ -672,6 +781,28 @@ static bool emit_function(x64_builder *b, size_t fn_index)
             }
             if (in->imm == LI_TT_AMPAMP || in->imm == LI_TT_PIPEPIPE) {
                 goto fail;
+            }
+            if ((in->imm == LI_TT_SLASH || in->imm == LI_TT_PERCENT) &&
+                temp_const != NULL && temp_const[in->src2] == 1 &&
+                temp_value[in->src2] > 0) {
+                /* 中文：常量正除数的除法/取模走无除法强度削减路径；除数为 1 时直接得商或 0。 */
+                /* English: Constant positive divisors use a division-free strength-reduced path for divide/modulo; divisor 1 yields the dividend or 0. */
+                int32_t divisor = temp_value[in->src2];
+                bool want_rem = in->imm == LI_TT_PERCENT;
+                emit_load_slot_to_reg(
+                    b, &alloc.slots[local_count + in->src1],
+                    X64_SCRATCH_EAX);
+                if (divisor == 1) {
+                    if (want_rem) {
+                        static const uint8_t xor_eax[] = {0x31, 0xC0};
+                        emit_raw(b, xor_eax, sizeof(xor_eax));
+                    }
+                } else {
+                    emit_divmod_const(b, want_rem, (uint32_t)divisor);
+                }
+                emit_store_reg_to_slot(
+                    b, &alloc.slots[local_count + in->dst], X64_SCRATCH_EAX);
+                break;
             }
             emit_load_slot_to_reg(
                 b, &alloc.slots[local_count + in->src1], X64_SCRATCH_EAX);
@@ -821,12 +952,16 @@ static bool emit_function(x64_builder *b, size_t fn_index)
     }
     free(label_offsets);
     free(fixups.items);
+    free(temp_const);
+    free(temp_value);
     free(alloc.slots);
     return !b->oom;
 
 fail:
     free(label_offsets);
     free(fixups.items);
+    free(temp_const);
+    free(temp_value);
     free(alloc.slots);
     return false;
 }

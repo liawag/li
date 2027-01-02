@@ -19,6 +19,8 @@ Thumbs.db
 # 缓存 / Caches
 /.li-cache/
 *.tmp
+__pycache__/
+*.pyc
 
 # 中文：本地笔记与待办不提交到远程仓库。
 # English: Local notes and TODO are not committed to the remote repository.

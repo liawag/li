@@ -1,0 +1,45 @@
+// 中文：M5 常量除模强度削减回归用例：验证 x86_64 后端对正整型常量除数/取模在正负数、INT_MIN、大除数与除数 1 下的截断语义，期望入口返回 42。
+// English: M5 constant-divisor divide/modulo strength-reduction regression: verifies x86_64 backend truncated semantics for positive constant divisors with positive/negative values, INT_MIN, large divisors, and divisor 1; expected entry return 42.
+@entry(main)
+pub fn main() -> i32 {
+    let mut err: i32 = 0;
+    let neg3: i32 = 0 - 3;
+    let mut x: i32 = 0 - 300;
+    while x <= 300 {
+        if (x / 3) * 3 + (x % 3) != x { err = err + 1; }
+        if (x % 3) < (0 - 2) { err = err + 1; }
+        if (x % 3) > 2 { err = err + 1; }
+        if (x / 5) * 5 + (x % 5) != x { err = err + 1; }
+        if (x % 5) < (0 - 4) { err = err + 1; }
+        if (x / 7) * 7 + (x % 7) != x { err = err + 1; }
+        if (x / 2) * 2 + (x % 2) != x { err = err + 1; }
+        if (x / 13) * 13 + (x % 13) != x { err = err + 1; }
+        if (x / 97) * 97 + (x % 97) != x { err = err + 1; }
+        if (x / 1000003) * 1000003 + (x % 1000003) != x { err = err + 1; }
+        if x / 1 != x { err = err + 1; }
+        if x % 1 != 0 { err = err + 1; }
+        if (x / neg3) * neg3 + (x % neg3) != x { err = err + 1; }
+        x = x + 1;
+    }
+    let minv: i32 = 0 - 2147483647 - 1;
+    err = err + check_min(minv);
+    if err == 0 { return 42; }
+    return 1;
+}
+
+priv fn check_min(v: i32) -> i32 {
+    let mut e: i32 = 0;
+    if v / 3 != 0 - 715827882 { e = e + 1; }
+    if v % 3 != 0 - 2 { e = e + 1; }
+    if (v / 3) * 3 + (v % 3) != v { e = e + 1; }
+    if v / 2 != 0 - 1073741824 { e = e + 1; }
+    if v % 2 != 0 { e = e + 1; }
+    if (v / 2) * 2 + (v % 2) != v { e = e + 1; }
+    if v / 7 != 0 - 306783378 { e = e + 1; }
+    if v % 7 != 0 - 2 { e = e + 1; }
+    if (v / 7) * 7 + (v % 7) != v { e = e + 1; }
+    if v / 97 != 0 - 22139006 { e = e + 1; }
+    if v % 97 != 0 - 66 { e = e + 1; }
+    if (v / 97) * 97 + (v % 97) != v { e = e + 1; }
+    return e;
+}
