@@ -101,6 +101,7 @@ run_ok f64_arith 42 f64_arith.li
 run_ok f32_arith 42 f32_arith.li
 run_ok struct_basic 42 struct_basic.li
 run_ok array_basic 42 array_basic.li
+run_ok nested_struct 42 nested_struct.li
 
 run_err type_mismatch LI-TYPE-0001 err_type.li
 run_err undeclared LI-NAME-0001 err_name.li

@@ -106,6 +106,72 @@ static const li_struct_def *find_struct_ir(const li_program *program,
     return NULL;
 }
 
+static size_t ir_struct_flat_size_depth(const li_program *program,
+                                        const li_struct_def *sd, int depth)
+{
+    if (sd == NULL || depth > 16) {
+        return 0;
+    }
+    size_t total = 0;
+    for (size_t i = 0; i < sd->field_count; i++) {
+        const li_type *ft = sd->fields[i].type;
+        if (ft != NULL && ft->kind == LI_TK_STRUCT) {
+            size_t sub = ir_struct_flat_size_depth(
+                program, find_struct_ir(program, ft->param_name, ft->param_len),
+                depth + 1);
+            if (sub == 0) {
+                return 0;
+            }
+            total += sub;
+        } else {
+            total++;
+        }
+    }
+    return total == 0 ? 1 : total;
+}
+
+static bool lower_field_slot(const ir_builder *b, const li_expr *e,
+                             int *slot_out)
+{
+    if (e == NULL || slot_out == NULL) {
+        return false;
+    }
+    if (e->kind == LI_EXPR_IDENT) {
+        *slot_out = e->u.ident.slot;
+        return true;
+    }
+    if (e->kind == LI_EXPR_FIELD && e->u.field.base != NULL) {
+        int base_slot = 0;
+        if (!lower_field_slot(b, e->u.field.base, &base_slot)) {
+            return false;
+        }
+        const li_type *bt = e->u.field.base->type;
+        if (bt == NULL || bt->kind != LI_TK_STRUCT) {
+            return false;
+        }
+        const li_struct_def *sd = find_struct_ir(b->program, bt->param_name,
+                                                bt->param_len);
+        if (sd == NULL || e->u.field.field_index >= sd->field_count) {
+            return false;
+        }
+        size_t off = 0;
+        for (size_t i = 0; i < e->u.field.field_index; i++) {
+            const li_type *ft = sd->fields[i].type;
+            if (ft != NULL && ft->kind == LI_TK_STRUCT) {
+                off += ir_struct_flat_size_depth(
+                    b->program,
+                    find_struct_ir(b->program, ft->param_name, ft->param_len),
+                    1);
+            } else {
+                off++;
+            }
+        }
+        *slot_out = base_slot + (int)off;
+        return true;
+    }
+    return false;
+}
+
 static bool type_is_f64(const li_type *t)
 {
     return t != NULL && t->kind == LI_TK_F64;
@@ -438,15 +504,14 @@ static int lower_expr(ir_builder *b, const li_expr *e)
         }
         mark_unsupported(b);
         return emit_const(b, 0);
-    case LI_EXPR_FIELD:
-        if (e->u.field.base != NULL &&
-            e->u.field.base->kind == LI_EXPR_IDENT) {
-            int slot = e->u.field.base->u.ident.slot +
-                       (int)e->u.field.field_index;
+    case LI_EXPR_FIELD: {
+        int slot = 0;
+        if (lower_field_slot(b, e, &slot)) {
             return emit_load(b, slot, type_flags(e->type));
         }
         mark_unsupported(b);
         return emit_const(b, 0);
+    }
     }
     mark_unsupported(b);
     return emit_const(b, 0);
@@ -471,6 +536,54 @@ static bool ir_signature_supported(const li_fn *fn)
     for (size_t i = 0; i < fn->param_count; i++) {
         if (!ir_basic_type(fn->params[i].type)) {
             return false;
+        }
+    }
+    return true;
+}
+
+static bool lower_struct_lit_into(ir_builder *b, const li_expr *lit,
+                                  int base_slot)
+{
+    if (lit == NULL || lit->kind != LI_EXPR_STRUCT_LIT) {
+        return false;
+    }
+    const li_struct_def *sd = find_struct_ir(
+        b->program, lit->u.struct_lit.name, lit->u.struct_lit.len);
+    if (sd == NULL) {
+        return false;
+    }
+    size_t off = 0;
+    for (size_t fi = 0; fi < sd->field_count; fi++) {
+        li_expr *val = NULL;
+        for (uint32_t k = 0; k < lit->u.struct_lit.count; k++) {
+            if (lit->u.struct_lit.field_lens[k] == sd->fields[fi].len &&
+                memcmp(lit->u.struct_lit.field_names[k], sd->fields[fi].name,
+                       sd->fields[fi].len) == 0) {
+                val = lit->u.struct_lit.values[k];
+                break;
+            }
+        }
+        if (val == NULL) {
+            return false;
+        }
+        const li_type *ft = sd->fields[fi].type;
+        if (ft != NULL && ft->kind == LI_TK_STRUCT) {
+            if (!lower_struct_lit_into(b, val, base_slot + (int)off)) {
+                return false;
+            }
+            off += ir_struct_flat_size_depth(
+                b->program,
+                find_struct_ir(b->program, ft->param_name, ft->param_len), 1);
+        } else {
+            uint8_t ffl = type_flags(ft);
+            int slot = base_slot + (int)off;
+            if (slot >= 0 && slot < b->local_count) {
+                b->local_float[slot] =
+                    (ffl & LI_IR_FLAG_FLOAT) != 0 ? 1u : 0u;
+            }
+            int v = lower_expr(b, val);
+            emit_store(b, slot, v, ffl);
+            off++;
         }
     }
     return true;
@@ -503,38 +616,8 @@ static void lower_stmt(ir_builder *b, const li_stmt *s)
         }
         if (s->u.let.init != NULL &&
             s->u.let.init->kind == LI_EXPR_STRUCT_LIT) {
-            const li_struct_def *sd = find_struct_ir(
-                b->program, s->u.let.init->u.struct_lit.name,
-                s->u.let.init->u.struct_lit.len);
-            if (sd == NULL) {
+            if (!lower_struct_lit_into(b, s->u.let.init, s->u.let.slot)) {
                 mark_unsupported(b);
-                break;
-            }
-            for (size_t fi = 0; fi < sd->field_count; fi++) {
-                li_expr *val = NULL;
-                for (uint32_t k = 0;
-                     k < s->u.let.init->u.struct_lit.count; k++) {
-                    if (s->u.let.init->u.struct_lit.field_lens[k] ==
-                            sd->fields[fi].len &&
-                        memcmp(s->u.let.init->u.struct_lit.field_names[k],
-                               sd->fields[fi].name,
-                               sd->fields[fi].len) == 0) {
-                        val = s->u.let.init->u.struct_lit.values[k];
-                        break;
-                    }
-                }
-                if (val == NULL) {
-                    mark_unsupported(b);
-                    break;
-                }
-                uint8_t ffl = type_flags(sd->fields[fi].type);
-                int slot = s->u.let.slot + (int)fi;
-                if (slot >= 0 && slot < b->local_count) {
-                    b->local_float[slot] =
-                        (ffl & LI_IR_FLAG_FLOAT) != 0 ? 1u : 0u;
-                }
-                int v = lower_expr(b, val);
-                emit_store(b, slot, v, ffl);
             }
             break;
         }

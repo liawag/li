@@ -4,6 +4,12 @@ All notable changes to li are documented in this file. Versions follow semantic 
 
 ## [Unreleased]
 
+## [1.5.0] - 2027-01-02
+
+### Added
+
+- Nested structs on x86_64 Linux: struct fields may be other structs with scalar leaves, nested struct literals are flattened recursively, and chained field reads such as `o.inner.a` work. Struct parameters/returns, dynamic array indexing, strings, and generics remain unimplemented.
+
 ## [1.4.1] - 2027-01-02
 
 ### Added

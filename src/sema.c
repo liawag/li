@@ -106,10 +106,44 @@ static const li_struct_def *struct_def_of_type(const sema *s,
     return find_struct_def(s, t->param_name, t->param_len);
 }
 
-static bool struct_field_type_ok(const li_type *t)
+static bool struct_field_type_ok(const sema *s, const li_type *t)
 {
-    return t != NULL && (t->kind == LI_TK_I32 || t->kind == LI_TK_BOOL ||
-                         t->kind == LI_TK_F32 || t->kind == LI_TK_F64);
+    if (t == NULL) {
+        return false;
+    }
+    if (t->kind == LI_TK_I32 || t->kind == LI_TK_BOOL ||
+        t->kind == LI_TK_F32 || t->kind == LI_TK_F64) {
+        return true;
+    }
+    return t->kind == LI_TK_STRUCT && struct_def_of_type(s, t) != NULL;
+}
+
+static size_t struct_flat_size_depth(const sema *s, const li_struct_def *sd,
+                                     int depth)
+{
+    if (sd == NULL || depth > 16) {
+        return 0;
+    }
+    size_t total = 0;
+    for (size_t i = 0; i < sd->field_count; i++) {
+        const li_type *ft = sd->fields[i].type;
+        if (ft != NULL && ft->kind == LI_TK_STRUCT) {
+            size_t sub = struct_flat_size_depth(
+                s, struct_def_of_type(s, ft), depth + 1);
+            if (sub == 0) {
+                return 0;
+            }
+            total += sub;
+        } else {
+            total++;
+        }
+    }
+    return total == 0 ? 1 : total;
+}
+
+static size_t struct_flat_size(const sema *s, const li_struct_def *sd)
+{
+    return struct_flat_size_depth(s, sd, 0);
 }
 
 /* 中文：FNV-1a 32 位哈希，用于函数名哈希表。 */
@@ -1188,9 +1222,9 @@ static const li_type *check_expr_inner(sema *s, li_expr *e,
                            "unknown struct type");
                 return li_ty_error();
             }
-            if (!e->u.field.named || e->u.field.base->kind != LI_EXPR_IDENT) {
+            if (!e->u.field.named) {
                 sema_error(s, e->line, e->col, "LI-TYPE-0001",
-                           "struct field access requires a local variable and a field name");
+                           "struct field access requires a field name");
                 return li_ty_error();
             }
             for (size_t i = 0; i < sd->field_count; i++) {
@@ -1394,7 +1428,7 @@ static void check_stmt(sema *s, const li_stmt *stmt,
                 sema_error(s, stmt->line, stmt->col, "LI-TYPE-0001",
                            "struct locals must be initialized by a struct literal");
             }
-            slots_needed = let_sd->field_count == 0 ? 1 : let_sd->field_count;
+            slots_needed = struct_flat_size(s, let_sd);
         }
         if (s->local_count >= LI_MAX_LOCALS ||
             s->slot_high + (int)slots_needed > LI_MAX_LOCALS) {
@@ -1552,8 +1586,13 @@ bool li_sema(li_program *program, li_sema_result *out)
                            "duplicate struct '%.*s'", (int)sd->len, sd->name);
             }
         }
+        if (sd->field_count != 0 && struct_flat_size(&s, sd) == 0) {
+            sema_error(&s, 1, 1, "LI-TYPE-0001",
+                       "recursive or too deeply nested struct '%.*s'",
+                       (int)sd->len, sd->name);
+        }
         for (size_t f = 0; f < sd->field_count; f++) {
-            if (!struct_field_type_ok(sd->fields[f].type)) {
+            if (!struct_field_type_ok(&s, sd->fields[f].type)) {
                 sema_error(&s, 1, 1, "LI-TYPE-0001",
                            "struct field '%.*s' must have a scalar type (i32/bool/f32/f64)",
                            (int)sd->fields[f].len, sd->fields[f].name);

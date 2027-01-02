@@ -1,0 +1,19 @@
+// 中文：嵌套结构体字面量、字段读取与浮点字段端到端用例。
+// English: nested struct literal, field reads, and float field end-to-end case.
+pub struct Inner {
+    pub a: i32,
+    pub b: f64,
+}
+
+pub struct Outer {
+    pub id: i32,
+    pub inner: Inner,
+}
+
+@entry(main)
+pub fn main() -> i32 {
+    let o: Outer = Outer { id: 1, inner: Inner { a: 2, b: 1.5 } };
+    if o.inner.a != 2 { return 1; }
+    if o.inner.b != 1.5 { return 2; }
+    return o.id + o.inner.a + 39;
+}

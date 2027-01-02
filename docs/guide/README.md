@@ -112,7 +112,7 @@ pub fn main() -> i32 {
 }
 ```
 
-Current struct support: scalar fields (`i32`, `bool`, `f32`, `f64`), local variables, struct literals in `let` initializers, field reads, and mutable field assignments. Struct parameters and returns, nested structs, and arrays inside structs are not implemented yet.
+Current struct support: scalar fields (`i32`, `bool`, `f32`, `f64`), nested structs with scalar leaves, local variables, struct literals in `let` initializers, field reads, and mutable field assignments. Struct parameters and returns and arrays inside structs are not implemented yet.
 
 ## 7. Fixed-Size Arrays
 
@@ -156,7 +156,7 @@ The compiler implements a subset of the specification. The following are specifi
 - `char` execution, references, raw pointers, borrows, tuples, and generics
 - strings, string literals, and string operations
 - dynamic array indexing, array parameters/returns, and slices
-- struct parameters/returns, nested structs, and structs containing arrays
+- struct parameters/returns and structs containing arrays
 - traits, enums, unions, macros, and pattern matching
 
 See [`docs/architecture/README.md`](../architecture/README.md) §6 for the authoritative implementation boundary.
