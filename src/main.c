@@ -6,6 +6,7 @@
 #include "li/base.h"
 #include "li/cache.h"
 #include "li/cfg.h"
+#include "li/ffi.h"
 #include "li/aarch64.h"
 #include "li/riscv64.h"
 #include "li/armv7.h"
@@ -27,13 +28,13 @@
 #include <stdlib.h>
 #include <string.h>
 #ifndef LI_VERSION
-#define LI_VERSION "0.7.0"
+#define LI_VERSION "0.8.0"
 #endif
 /* 中文：编译器实现修订号；任何影响生成代码或缓存格式的实现变更都必须递增，
  * 使既有 .liinc 缓存整体失效，避免命中旧实现产物（M6 教训：addend 修正后旧缓存仍命中）。
  * English: Compiler implementation revision; bump on any change affecting emitted code or
  * cache format so stale .liinc caches from older implementations are invalidated. */
-#define LI_CODEGEN_REV 9
+#define LI_CODEGEN_REV 10
 #ifdef _WIN32
 #include <io.h>
 #define li_chmod _chmod
@@ -58,7 +59,8 @@ static void usage(FILE *out)
             "  li check [--lang zh-CN|en] <file.li>\n"
             "  li ast <file.li>\n"
             "  li ir <file.li>\n"
-            "  li build [--lang zh-CN|en] [--target <triple>] [--cfg-feature <name>] [--profile <debug|release|aggressive>] [--panic <abort|unwind>] [--test] [--proc-macro] [--progress|--no-progress] [--no-cache] <file.li> -o <output>\n"
+            "  li build [--lang zh-CN|en] [--target <triple>] [--cfg-feature <name>] [--profile <debug|release|aggressive>] [--panic <abort|unwind>] [--test] [--proc-macro] [--ffi-check <desc>] [--progress|--no-progress] [--no-cache] <file.li> -o <output>\n"
+            "  li ffi-desc [--lang zh-CN|en] [--target <triple>] <file.li>\n"
             "  li targets\n");
 }
 
@@ -234,7 +236,28 @@ static size_t run_frontend_ex(frontend *fe, const char *path, bool zh,
         fprintf(stderr, "%s\n", zh ? "内存不足" : "out of memory");
         return (size_t)-1;
     }
-    return lex_diag_count + fe->parse.diag_count + fe->sema.diag_count;
+    size_t ffi_diag_count = 0;
+    if (fe->sema.diag_count == 0 && fe->parse.diag_count == 0) {
+        const li_target_desc *ffi_target =
+            fe->cfg.target != NULL ? fe->cfg.target : li_target_default();
+        li_ffi_result ffi_res;
+        if (!li_ffi_validate(&fe->parse.program, ffi_target, &ffi_res)) {
+            li_progress_stop(progress);
+            fprintf(stderr, "%s\n", zh ? "内存不足" : "out of memory");
+            return (size_t)-1;
+        }
+        for (size_t i = 0; i < ffi_res.diag_count; i++) {
+            const li_diag *d = &ffi_res.diags[i];
+            print_diag(path, d->code, d->line, d->col, d->message, zh);
+        }
+        ffi_diag_count = ffi_res.diag_count;
+        if (ffi_diag_count != 0) {
+            li_progress_stop(progress);
+        }
+        li_ffi_result_free(&ffi_res);
+    }
+    return lex_diag_count + fe->parse.diag_count + fe->sema.diag_count +
+           ffi_diag_count;
 }
 
 static size_t run_frontend(frontend *fe, const char *path, bool zh)
@@ -435,6 +458,54 @@ static int cmd_check(int argc, char **argv)
     return exit_code;
 }
 
+static int cmd_ffi_desc(int argc, char **argv)
+{
+    const char *lang = "en";
+    const char *path = NULL;
+    cfg_cli_options opts;
+    cfg_cli_init(&opts);
+    for (int i = 0; i < argc; i++) {
+        if (strcmp(argv[i], "--lang") == 0 && i + 1 < argc) {
+            lang = argv[++i];
+        } else if (parse_cfg_cli(&opts, argc, argv, &i)) {
+        } else if (argv[i][0] != '-') {
+            path = argv[i];
+        } else {
+            fprintf(stderr, "unknown option: %s\n", argv[i]);
+            return 2;
+        }
+    }
+    if (path == NULL) {
+        usage(stderr);
+        return 2;
+    }
+    bool zh = strcmp(lang, "zh-CN") == 0;
+    li_cfg_config cfg;
+    char cfg_err[160];
+    memset(&cfg, 0, sizeof(cfg));
+    if (!build_cfg_config(&opts, &cfg, cfg_err, sizeof(cfg_err)) ||
+        !li_cfg_validate_target(&cfg, cfg_err, sizeof(cfg_err))) {
+        fprintf(stderr, "%s\n", cfg_err);
+        return 2;
+    }
+    frontend fe;
+    size_t diags = run_frontend_ex(&fe, path, zh, NULL, &cfg);
+    if (diags != 0) {
+        frontend_free(&fe);
+        return diags == (size_t)-1 ? 2 : 1;
+    }
+    li_buf desc;
+    char hash_hex[17];
+    bool ok = li_ffi_descriptor(&fe.parse.program, cfg.target, &desc,
+                                hash_hex);
+    if (ok && desc.len != 0) {
+        ok = fwrite(desc.data, 1, desc.len, stdout) == desc.len;
+    }
+    li_buf_free(&desc);
+    frontend_free(&fe);
+    return ok ? 0 : 2;
+}
+
 static int cmd_ast(int argc, char **argv)
 {
     if (argc != 1 || argv[0][0] == '-') {
@@ -501,6 +572,7 @@ static int cmd_build(int argc, char **argv)
     const char *lang = "en";
     const char *path = NULL;
     const char *output = NULL;
+    const char *ffi_check_path = NULL;
     bool stderr_tty = stderr_is_tty();
     bool show_progress = stderr_tty;
     bool cache_enabled = true;
@@ -513,6 +585,8 @@ static int cmd_build(int argc, char **argv)
             /* 中文：显式构建配置选项已解析。 / English: explicit build-configuration option parsed. */
         } else if (strcmp(argv[i], "-o") == 0 && i + 1 < argc) {
             output = argv[++i];
+        } else if (strcmp(argv[i], "--ffi-check") == 0 && i + 1 < argc) {
+            ffi_check_path = argv[++i];
         } else if (strcmp(argv[i], "--progress") == 0) {
             show_progress = true;
         } else if (strcmp(argv[i], "--no-progress") == 0) {
@@ -638,6 +712,36 @@ static int cmd_build(int argc, char **argv)
         free(cache_path);
         return 2;
     }
+    if (ffi_check_path != NULL) {
+        char *expected = NULL;
+        size_t expected_len = 0;
+        if (!read_file(ffi_check_path, &expected, &expected_len)) {
+            li_progress_stop(&progress);
+            fprintf(stderr, "%s: %s\n", ffi_check_path,
+                    zh ? "无法读取文件" : "cannot read file");
+            frontend_free(&fe);
+            li_cache_free(&cache);
+            free(cache_path);
+            return 2;
+        }
+        li_ffi_result ffi_chk;
+        bool ffi_ok = li_ffi_check_descriptor(&fe.parse.program, target,
+                                              expected, &ffi_chk);
+        free(expected);
+        for (size_t i = 0; i < ffi_chk.diag_count; i++) {
+            const li_diag *d = &ffi_chk.diags[i];
+            print_diag(ffi_check_path, d->code, d->line, d->col, d->message,
+                       zh);
+        }
+        li_ffi_result_free(&ffi_chk);
+        if (!ffi_ok) {
+            li_progress_stop(&progress);
+            frontend_free(&fe);
+            li_cache_free(&cache);
+            free(cache_path);
+            return 1;
+        }
+    }
     /* 中文：IR 降低、内联与优化各自使用独立区域，前阶段可尽早整体释放；函数体 AST 与签名/类型分置，降低后即可丢弃函数体。 */
     /* English: IR lowering, inlining, and optimization each use their own arena so earlier stages can be released as a whole; function-body AST is separated from signatures/types and dropped right after lowering. */
     li_arena lower_arena;
@@ -719,7 +823,8 @@ static int cmd_build(int argc, char **argv)
     /* 中文：缓存可用时按函数拆分对象，以“优化后 IR 哈希”复用未变函数的机器码；无缓存时走整程序对象路径。 */
     /* English: with a usable cache, split objects per function and reuse unchanged functions' machine code keyed by the optimized-IR hash; without a cache use the whole-program object path. */
     size_t fn_count = module.fn_count;
-    bool split_mode = reuse && fn_count != 0;
+    bool split_mode =
+        reuse && fn_count != 0 && !li_ffi_program_has_ffi(&fe.parse.program);
     li_object *fn_objs = NULL;
     uint8_t *need = NULL;
     uint8_t *decoded = NULL;
@@ -754,12 +859,19 @@ static int cmd_build(int argc, char **argv)
     li_object program_obj;
     li_object startup_obj;
     li_object runtime_obj;
+    li_object c_runtime_obj;
     li_object_init(&program_obj, arch);
     li_object_init(&startup_obj, arch);
     li_object_init(&runtime_obj, arch);
+    li_object_init(&c_runtime_obj, arch);
+    bool has_ffi = li_ffi_program_has_ffi(&fe.parse.program);
+    bool is_x86_64 = !is_aarch64 && !is_riscv64 && !is_armv7 &&
+                     !is_thumbv7em;
     li_image image;
     memset(&image, 0, sizeof(image));
     const li_fn *entry = &fe.parse.program.fns[entry_fn];
+    char entry_sym[192];
+    li_ffi_entry_symbol(entry, entry_sym, sizeof(entry_sym));
     /* 中文：PE32+/Mach-O 由 OS 加载器直接把入口 RVA 交给自研 main，返回寄存器即退出码，
      * 不注入 Linux syscall 启动对象；ELF 目标继续使用自研 _start + 最小运行时。 */
     /* English: For PE32+/Mach-O the OS loader transfers directly to the self-built main
@@ -784,7 +896,7 @@ static int cmd_build(int argc, char **argv)
                     : li_armv7_codegen_object(&fe.parse.program, &module,
                                               &program_obj);
         if (built && elf_abi) {
-            built = li_armv7_runtime_objects(entry->name, entry->len,
+            built = li_armv7_runtime_objects(entry_sym, strlen(entry_sym),
                                              &startup_obj, &runtime_obj);
         }
     } else if (is_riscv64) {
@@ -796,9 +908,9 @@ static int cmd_build(int argc, char **argv)
         if (built && elf_abi) {
             built = strcmp(target->os_family, "bare_metal") == 0
                         ? li_riscv64_runtime_objects_bare(
-                              entry->name, entry->len, &startup_obj,
+                              entry_sym, strlen(entry_sym), &startup_obj,
                               &runtime_obj)
-                        : li_riscv64_runtime_objects(entry->name, entry->len,
+                        : li_riscv64_runtime_objects(entry_sym, strlen(entry_sym),
                                                      &startup_obj,
                                                      &runtime_obj);
         }
@@ -811,10 +923,10 @@ static int cmd_build(int argc, char **argv)
         if (built && elf_abi) {
             built = strcmp(target->os_family, "bare_metal") == 0
                         ? li_thumbv7em_runtime_objects_bare(
-                              entry->name, entry->len, &startup_obj,
+                              entry_sym, strlen(entry_sym), &startup_obj,
                               &runtime_obj)
-                        : li_thumbv7em_runtime_objects(entry->name,
-                                                       entry->len,
+                        : li_thumbv7em_runtime_objects(entry_sym,
+                                                       strlen(entry_sym),
                                                        &startup_obj,
                                                        &runtime_obj);
         }
@@ -825,7 +937,7 @@ static int cmd_build(int argc, char **argv)
                     : li_aarch64_codegen_object(&fe.parse.program, &module,
                                                 &program_obj);
         if (built && elf_abi) {
-            built = li_aarch64_runtime_objects(entry->name, entry->len,
+            built = li_aarch64_runtime_objects(entry_sym, strlen(entry_sym),
                                                &startup_obj, &runtime_obj);
         }
     } else {
@@ -836,14 +948,18 @@ static int cmd_build(int argc, char **argv)
                                                &program_obj);
         if (built && elf_abi) {
             built = li_x86_64_runtime_objects_ex(
-                entry->name, entry->len, &startup_obj, &runtime_obj,
+                entry_sym, strlen(entry_sym), &startup_obj, &runtime_obj,
                 strcmp(target->os_family, "freebsd") == 0 ? 1u : 231u);
         }
+        if (built && has_ffi) {
+            built = li_x86_64_c_runtime_object(&c_runtime_obj);
+        }
     }
+    bool link_c_runtime = built && has_ffi && is_x86_64 && elf_abi;
     if (built) {
         li_progress_step(&progress, 93, "链接", "linking");
         if (split_mode) {
-            size_t extra = elf_abi ? 2u : 0u;
+            size_t extra = (elf_abi ? 2u : 0u) + (link_c_runtime ? 1u : 0u);
             const li_object **objs = (const li_object **)malloc(
                 (fn_count + extra) * sizeof(*objs));
             if (objs == NULL) {
@@ -859,16 +975,21 @@ static int cmd_build(int argc, char **argv)
                 if (elf_abi) {
                     objs[k++] = &runtime_obj;
                 }
+                if (link_c_runtime) {
+                    objs[k++] = &c_runtime_obj;
+                }
                 built = li_link_objects_ex(objs, k, target->entry_symbol,
                                            link_fmt, &image);
                 free(objs);
             }
         } else {
             if (elf_abi) {
-                const li_object *objects[3] = {&startup_obj, &program_obj,
-                                               &runtime_obj};
-                built = li_link_objects_ex(objects, 3u, target->entry_symbol,
-                                           link_fmt, &image);
+                const li_object *objects[4] = {&startup_obj, &program_obj,
+                                               &runtime_obj, &c_runtime_obj};
+                built = li_link_objects_ex(objects,
+                                           link_c_runtime ? 4u : 3u,
+                                           target->entry_symbol, link_fmt,
+                                           &image);
             } else {
                 const li_object *objects[1] = {&program_obj};
                 built = li_link_objects_ex(objects, 1u, target->entry_symbol,
@@ -899,6 +1020,7 @@ static int cmd_build(int argc, char **argv)
     }
     li_object_free(&startup_obj);
     li_object_free(&runtime_obj);
+    li_object_free(&c_runtime_obj);
     li_arena_destroy(&opt_arena);
     frontend_free(&fe);
     bool wrote = false;
@@ -967,7 +1089,7 @@ int main(int argc, char **argv)
         return 2;
     }
     if (strcmp(argv[1], "--version") == 0) {
-        printf("li %s (M6)\n", LI_VERSION);
+        printf("li %s (M7)\n", LI_VERSION);
         return 0;
     }
     if (strcmp(argv[1], "--help") == 0 || strcmp(argv[1], "-h") == 0) {
@@ -988,6 +1110,9 @@ int main(int argc, char **argv)
     }
     if (strcmp(argv[1], "build") == 0) {
         return cmd_build(argc - 2, argv + 2);
+    }
+    if (strcmp(argv[1], "ffi-desc") == 0) {
+        return cmd_ffi_desc(argc - 2, argv + 2);
     }
     if (strcmp(argv[1], "targets") == 0) {
         return cmd_targets();

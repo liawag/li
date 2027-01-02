@@ -1,0 +1,8 @@
+// 中文：FFI 诊断负例：非 x86_64 Linux 目标未实现 C ABI（LI-FFI-0001，需 --target）。
+// English: FFI negative diagnostic: C ABI not implemented for non-x86_64 Linux targets (LI-FFI-0001, needs --target).
+@entry(main)
+pub fn main() -> i32 { return 0; }
+extern "C" {
+    @link_name("abs")
+    fn c_abs(x: i32) -> i32;
+}

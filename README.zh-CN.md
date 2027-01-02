@@ -2,7 +2,7 @@
 
 **English edition: [README.md](README.md)** · 简体中文版（本文件）
 
-> **当前状态**：**M0**（规范冻结，0.1.0）至 **M6**（多架构与交叉编译，0.7.0，标签 `v0.7.0`）已完成。M6 冻结 14 目标清单、实现 `@cfg`、新增 RISC-V RV64I、ARMv7 与 Thumb-2 原生后端及 ELF32/PE32+/Mach-O 64 镜像写出，并经 qemu-user/gdbstub/strace 实际运行验证交叉编译产物（跨目标套件 91 通过 / 0 失败 / 24 格式验证跳过，CTest 18/18，端到端 28/28）。M5 实测门禁继续保持：100 万行冷编译 1.4–1.9 秒、峰值内存约 447 MB；60,000 行工程 20 次修改增量 p95 85.36ms；4 内核 C/li 几何平均 1.188。**M7**（完整 C 标准库 + POSIX 兼容层，0.8.0）进行中：见 `docs/{zh-CN,en}/m7.md`。仓库目前尚不是完整可用的编译器。
+> **当前状态**：**M0**（规范冻结，0.1.0）至 **M7**（C 标准库、POSIX 兼容层与 FFI 边界，0.8.0，标签 `v0.8.0`）已完成。M7 交付自研全机器码 C 标准库/POSIX 兼容运行时（按需附加链接）、FFI 边界校验与 `LI-FFI-*` 诊断、版本化内部符号修饰、确定性接口描述（`li ffi-desc`、`--ffi-check`）及跨语言 C ABI 符合性套件与黄金向量（FFI 套件 18/18，CTest 20/20，端到端 29/29，跨目标 91 通过 / 0 失败 / 24 格式验证跳过）。M5 实测门禁继续保持：100 万行冷编译 1.4–1.9 秒、峰值内存约 447 MB；60,000 行工程 20 次修改增量 p95 85.36ms；4 内核 C/li 几何平均 1.188。兼容层在 x86_64 Linux 上覆盖 `spec/{zh-CN,en}/stdlib/README.md` 的规范接口清单；未列出的 C/POSIX 接口与非 x86_64 Linux C ABI 尚未实现（见 `docs/{zh-CN,en}/m7.md` §6）。仓库目前尚不是完整可用的编译器。
 >
 > 里程碑记录、验收证据与已知限制索引见 [`docs/zh-CN/README.md`](docs/zh-CN/README.md)。
 
@@ -47,8 +47,8 @@ M3 的 IR 解释器/字节码仅作为开发期内部语义冒烟与测试工具
 |---|---|
 | [`AGENTS.md`](AGENTS.md) | 强制工作规程与文档约定 |
 | [`笔记.md`](笔记.md) | 实时笔记、决策日志与进度 |
-| [`docs/zh-CN/README.md`](docs/zh-CN/README.md) | 文档索引与里程碑记录（M0–M6；后续记录按 `mN.md` 新增） |
-| [`spec/zh-CN/README.md`](spec/zh-CN/README.md) | 规范总索引（全部 M0 规范；M4 增补已登记） |
+| [`docs/zh-CN/README.md`](docs/zh-CN/README.md) | 文档索引与里程碑记录（M0–M7；后续记录按 `mN.md` 新增） |
+| [`spec/zh-CN/README.md`](spec/zh-CN/README.md) | 规范总索引（全部 M0 规范；M4/M7 增补已登记） |
 
 除根目录英文入口 `README.md` 外，英文文档位于 `spec/en/`、`docs/en/` 下，与中文树保持相同相对路径。
 
@@ -79,6 +79,7 @@ tests/       测试；benchmarks/ 基准；scripts/ 仓库脚本
 | `./tests/run_native_smoke.sh` | 原生冒烟测试 |
 | `./tests/run_smoke.sh` | 全领域 L0 语义冒烟测试 |
 | `./tests/run_diagnostics.sh` | 负向诊断测试 |
+| `./tests/run_ffi_tests.sh` | FFI 边界、C 兼容层运行时与 C ABI 符合性测试 |
 
 M3 的开发期 IR 解释器 `li_interp` 仅作为内部冒烟与测试工具：不被安装、不链接进交付的 `li` 二进制，也不是任何目标的执行方式。M4 的 `li build` 通过自研后端、`LIOBJ1` 目标文件格式、链接器、启动代码与最小运行时直接生成静态 x86_64 Linux ELF 可执行文件，不调用系统 C 工具链。本仓库尚不是完整可用的编译器。
 

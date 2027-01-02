@@ -244,6 +244,29 @@ typedef struct {
     int slot;
 } li_param;
 
+/* 中文：FFI 边界信息（仅出现在 extern 声明或带 @export/@link/@abort_on_unwind 的函数上，节省普通函数的 AST 占用）。 */
+/* English: FFI boundary info (only on extern declarations or functions with @export/@link/@abort_on_unwind; keeps ordinary function AST small). */
+typedef struct {
+    bool is_extern;          /* 中文：无函数体的 extern 声明。 / English: body-less extern declaration. */
+    bool is_variadic;        /* 中文：含 ... 可变参数。 / English: has ... variadic parameters. */
+    bool has_export;         /* 中文：带 @export。 / English: has @export. */
+    bool abort_on_unwind;    /* 中文：带 @abort_on_unwind。 / English: has @abort_on_unwind. */
+    bool dynamic_link;       /* 中文：@link(kind="dynamic")。 / English: @link(kind="dynamic"). */
+    char abi[16];            /* 中文：ABI 名（"li"/"C"/"system"/...）。 / English: ABI name ("li"/"C"/"system"/...). */
+    char link_name[128];     /* 中文：导入符号名（@link_name）。 / English: import symbol name (@link_name). */
+    uint16_t link_name_len;
+    char export_name[128];   /* 中文：导出符号名（@export name）。 / English: export symbol name (@export name). */
+    uint16_t export_name_len;
+    char link_lib[128];      /* 中文：@link 库名。 / English: @link library name. */
+    uint16_t link_lib_len;
+    char abi_version[32];    /* 中文：接口描述 ABI 版本（@link abi_version）。 / English: interface description ABI version (@link abi_version). */
+    bool has_abi_version;
+    char desc_hash[64];      /* 中文：接口描述哈希（@link hash）。 / English: interface description hash (@link hash). */
+    bool has_desc_hash;
+    uint32_t line;
+    uint32_t col;
+} li_ffi_info;
+
 typedef struct {
     const char *name;
     size_t len;
@@ -265,11 +288,18 @@ typedef struct {
     size_t type_param_count;
     li_cfg_pred *cfg_preds;   /* 中文：项级 @cfg 谓词（通常为空）。 / English: item-level @cfg predicates (usually empty). */
     size_t cfg_pred_count;
+    li_ffi_info *ffi;         /* 中文：FFI 边界信息（可空）。 / English: FFI boundary info (nullable). */
 } li_fn;
+
+static inline bool li_fn_is_extern(const li_fn *f)
+{
+    return f != NULL && f->ffi != NULL && f->ffi->is_extern;
+}
 
 typedef struct {
     li_fn *fns;
     size_t fn_count;
+    uint64_t package_hash;    /* 中文：包源哈希（当前为源文件内容 FNV-1a 64；接口描述/来源证明使用）。 / English: package source hash (FNV-1a 64 of source content; used by interface descriptions/provenance). */
 } li_program;
 
 /* 中文：导出与位置无关、结构稳定的 AST 文本，用于中英文等价性检查。 */

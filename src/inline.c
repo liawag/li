@@ -694,6 +694,12 @@ static bool build_functions(li_program *program, const li_ir_module *module,
             }
             const li_fn *callee_src = &program->fns[callee_idx];
             const li_ir_function *callee_ir = &module->fns[callee_idx];
+            if (li_fn_is_extern(callee_src)) {
+                if (!builder_push(b, in)) {
+                    return false;
+                }
+                continue;
+            }
             if (callee_ir->insn_count > opts->max_callee_insns ||
                 (size_t)callee_src->local_count > opts->max_callee_locals ||
                 callee_src->param_count > LI_INLINE_MAX_CALL_ARGS ||

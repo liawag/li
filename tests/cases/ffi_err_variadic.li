@@ -1,0 +1,10 @@
+// 中文：FFI 诊断负例：可变参数 bool 实参未做 C 默认提升（LI-FFI-0004）。
+// English: FFI negative diagnostic: bool variadic argument without C default promotion (LI-FFI-0004).
+@entry(main)
+pub fn main() -> i32 {
+    unsafe { let x: i32 = v(1, true); return x; }
+    return 0;
+}
+extern "C" {
+    fn v(a: i32, ...) -> i32;
+}

@@ -1,6 +1,7 @@
 /* 中文：M4 x86_64 后端、自研目标格式、启动/运行时对象与自研链接器单元测试。 */
 /* English: Unit tests for the M4 x86_64 backend, self-built object format, startup/runtime objects, and self-built linker. */
 #include "li/base.h"
+#include "li/ffi.h"
 #include "li/ir.h"
 #include "li/lexer.h"
 #include "li/linker.h"
@@ -253,8 +254,26 @@ static void test_codegen_object(void)
         CHECK(li_x86_64_codegen_object(&f.parse.program, &f.module, &obj));
         CHECK(obj.arch == LI_OBJ_ARCH_X86_64);
         CHECK(obj.text.len != 0);
-        int main_sym = li_object_find_symbol(&obj, "main", 4);
-        int add_sym = li_object_find_symbol(&obj, "add", 3);
+        /* 中文：内部项符号按 M7 版本化修饰（入口保留源名）；通过 FFI 符号规则解析对象表。 */
+        /* English: Internal item symbols use M7 versioned mangling (entry keeps its source name); resolve the object table via the FFI symbol rules. */
+        char main_name[128];
+        char add_name[128];
+        main_name[0] = '\0';
+        add_name[0] = '\0';
+        for (size_t i = 0; i < f.parse.program.fn_count; i++) {
+            const li_fn *fn = &f.parse.program.fns[i];
+            if (fn->len == 4 && memcmp(fn->name, "main", 4) == 0) {
+                li_ffi_fn_symbol(fn, main_name, sizeof(main_name));
+            } else if (fn->len == 3 && memcmp(fn->name, "add", 3) == 0) {
+                li_ffi_fn_symbol(fn, add_name, sizeof(add_name));
+            }
+        }
+        int main_sym = li_object_find_symbol(&obj, main_name,
+                                             strlen(main_name));
+        int add_sym = li_object_find_symbol(&obj, add_name,
+                                            strlen(add_name));
+        CHECK(strcmp(main_name, "main") == 0);
+        CHECK(strncmp(add_name, "_LI1_", 5) == 0);
         CHECK(main_sym >= 0 && add_sym >= 0);
         if (main_sym >= 0 && add_sym >= 0) {
             CHECK(obj.symbols[main_sym].binding == LI_OBJ_BIND_GLOBAL);

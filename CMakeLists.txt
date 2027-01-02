@@ -1,7 +1,7 @@
 # 中文：li 编译器 CMake 构建（Clang 为主机编译器，目标语言 C11）。
 # English: li compiler CMake build (Clang as host compiler, target language C11).
 cmake_minimum_required(VERSION 3.20)
-project(li VERSION 0.7.0 LANGUAGES C)
+project(li VERSION 0.8.0 LANGUAGES C)
 
 find_package(Python3 REQUIRED COMPONENTS Interpreter)
 
@@ -24,6 +24,7 @@ add_library(li_core STATIC
     src/ir.c
     src/cache.c
     src/cfg.c
+    src/ffi.c
     src/targets.c
     src/opt.c
     src/inline.c
@@ -36,6 +37,7 @@ add_library(li_core STATIC
     src/linker.c
     src/codegen_x86_64.c
     src/runtime_x86_64.c
+    src/runtime_c_x86_64.c
     src/runtime_aarch64.c
     src/runtime_riscv64.c
     src/runtime_armv7.c
@@ -127,6 +129,10 @@ add_executable(test_image_formats tests/test_image_formats.c)
 target_link_libraries(test_image_formats PRIVATE li_core)
 add_test(NAME test_image_formats COMMAND test_image_formats)
 
+add_executable(test_ffi tests/test_ffi.c)
+target_link_libraries(test_ffi PRIVATE li_core)
+add_test(NAME test_ffi COMMAND test_ffi)
+
 find_package(Python3 COMPONENTS Interpreter QUIET)
 if(Python3_Interpreter_FOUND)
     add_test(NAME image_formats
@@ -140,6 +146,11 @@ if(UNIX)
         COMMAND sh ${CMAKE_CURRENT_SOURCE_DIR}/tests/run_tests.sh
     )
     set_tests_properties(e2e PROPERTIES ENVIRONMENT
+        "LI_BIN=$<TARGET_FILE:li>;BUILD_DIR=${CMAKE_CURRENT_BINARY_DIR}")
+    add_test(NAME ffi
+        COMMAND sh ${CMAKE_CURRENT_SOURCE_DIR}/tests/run_ffi_tests.sh
+    )
+    set_tests_properties(ffi PROPERTIES ENVIRONMENT
         "LI_BIN=$<TARGET_FILE:li>;BUILD_DIR=${CMAKE_CURRENT_BINARY_DIR}")
     add_test(NAME native_smoke
         COMMAND sh ${CMAKE_CURRENT_SOURCE_DIR}/tests/run_native_smoke.sh

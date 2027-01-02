@@ -1,0 +1,20 @@
+// 中文：展开边界正例：导出函数含除法但标注 @abort_on_unwind，允许通过 C ABI 调用；期望退出码 42。
+// English: Unwind boundary positive case: exported function contains division but is marked @abort_on_unwind, callable via C ABI; expects exit 42.
+@entry(main)
+pub fn main() -> i32 {
+    unsafe {
+        if c_div(84, 2) != 42 { return 1; }
+    }
+    return 42;
+}
+
+@abort_on_unwind
+@export(abi="C", name="ffi_div")
+pub fn div(a: i32, b: i32) -> i32 {
+    return a / b;
+}
+
+extern "C" {
+    @link_name("ffi_div")
+    fn c_div(a: i32, b: i32) -> i32;
+}

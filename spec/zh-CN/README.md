@@ -97,7 +97,13 @@ M0 里程碑记录见 [`docs/zh-CN/README.md`](../../docs/zh-CN/README.md)。
 |---|---|---|---|---|
 | LI-SPEC-LINKER-001 | 目标文件格式与链接器规范 | [linker/README.md](linker/README.md) | [linker/README.md](../en/linker/README.md) | frozen |
 
-## 5. 阅读顺序
+## 5. M7 新增的规范
+
+| 文档 ID | 主题 | 中文版 | English | 状态 |
+|---|---|---|---|---|
+| LI-SPEC-STDLIB-001 | C 标准库与 POSIX 兼容层规范 | [stdlib/README.md](stdlib/README.md) | [stdlib/README.md](../en/stdlib/README.md) | frozen |
+
+## 6. 阅读顺序
 
 1. 术语表 → 2. 门禁 → 3. 语言规格（00–11）→ 4. 双语规范 → 5. 领域、目标、基准 → 6. 诊断、清单/锁文件、权限。
 
@@ -109,29 +115,28 @@ M0 里程碑记录见 [`docs/zh-CN/README.md`](../../docs/zh-CN/README.md)。
 | 包管理与工具链实现者 | 清单与锁文件、权限 | 诊断、目标、领域 |
 | 规范评审与审计人员 | 术语表、门禁 | 全部规范与错误码注册表 |
 
-## 6. 规范效力与优先级
+## 7. 规范效力与优先级
 
 - 每条规范使用 RFC 2119 用语：**必须 / MUST**、**不得 / MUST NOT**、**应该 / SHOULD**、**可以 / MAY**。
 - 规范冲突时，优先级：门禁（`gates`）> 语言规格 > 其他规范 > 本索引说明。
 - 基准数字的口径以 `spec/benchmarks/` 为准；里程碑内容以 `spec/gates/` 为准。
 - 标注为“非规范说明”或“non-normative”的段落用于解释、示例与验证指引，不新增要求，也不削弱其他条款。
 
-## 7. 版本、变更与语言同步
+## 8. 版本、变更与语言同步
 
 - M0 冻结 0.1.0 版；此后任何更改**必须**记录在 `笔记.md`，并同步修改成对的中文与英文文件（`zh-CN/` 与 `en/` 同相对路径）。
 - 新增规范文档**必须**在本索引登记文档 ID、主题、中英文链接与状态。
 - 中文版与英文版位于同一相对路径，语义逐条对等；跨语言链接指向另一语言树的同一相对路径（`AGENTS.md` R2）。
 
-## 8. 尚未定稿的规范（由后续里程碑补充）
+## 9. 尚未定稿的规范（由后续里程碑补充）
 
 | 计划文档 | 里程碑 | 说明 |
 |---|---|---|
-| 标准库 API 规范（core/alloc/std、C 标准库、POSIX） | M2–M7 | 逐模块规范与错误码 |
 | 目标描述格式（`targets/database` 机器可读清单） | M6 | 与 Tier 矩阵配套 |
 | 包索引协议与绑定生成规范 | M8–M9 | 跨语言封装、签名与审计 |
 | 工具协议与格式规范（LSP/DAP、格式化、文档注释） | M8–M10 | 自研实现，兼容标准协议 |
 
-## 9. 一致性检查与相关文档（非规范说明）
+## 10. 一致性检查与相关文档（非规范说明）
 
 - 规范自检项由 M0 门禁定义，包括：正文引用的稳定错误码均登记于 [`diagnostics/codes.md`](diagnostics/codes.md)、正文不含被禁止的措辞、无 VM 隔离规范目录或 VM 强制表述残留、内部 Markdown 链接有效（见 [`gates/README.md`](gates/README.md)）。
 - 规范目录的完整性与里程碑执行顺序见 [`gates/README.md`](gates/README.md)；术语定义见 [`glossary/README.md`](glossary/README.md)；文档索引见 [`docs/zh-CN/README.md`](../../docs/zh-CN/README.md)。

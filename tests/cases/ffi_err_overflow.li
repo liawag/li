@@ -1,0 +1,7 @@
+// 中文：FFI 诊断负例：数组布局尺寸溢出（LI-FFI-0006）。
+// English: FFI negative diagnostic: array layout size overflow (LI-FFI-0006).
+@entry(main)
+pub fn main() -> i32 { return 0; }
+extern "C" {
+    fn big(a: [i32; 4611686018427387904]) -> i32;
+}

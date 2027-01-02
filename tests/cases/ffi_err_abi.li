@@ -1,0 +1,7 @@
+// 中文：FFI 诊断负例：目标不支持的 ABI 名（LI-FFI-0001）。
+// English: FFI negative diagnostic: ABI name unsupported by target (LI-FFI-0001).
+@entry(main)
+pub fn main() -> i32 { return 0; }
+extern "stdcall" {
+    fn foo(x: i32) -> i32;
+}

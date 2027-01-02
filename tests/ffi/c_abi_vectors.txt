@@ -1,0 +1,8 @@
+# 中文：C ABI 黄金向量（由 tests/ffi/c_oracle.c 的 C 实现交叉验证）。
+# English: C ABI golden vectors (cross-checked by the C implementation in tests/ffi/c_oracle.c).
+ffi_ret0() = 7
+ffi_add1(35) = 36
+ffi_mix(3,5,7,11,13,17) = 41
+ffi_sum8(1,2,3,4,5,6,7,8) = 36
+ffi_flag(true) = false
+ffi_flag(false) = true

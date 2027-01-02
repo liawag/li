@@ -1,0 +1,10 @@
+// 中文：FFI 诊断负例：同一类外部符号重复声明（LI-FFI-0002）。
+// English: FFI negative diagnostic: duplicate declarations of one external symbol kind (LI-FFI-0002).
+@entry(main)
+pub fn main() -> i32 { return 0; }
+extern "C" {
+    @link_name("dup")
+    fn a(x: i32) -> i32;
+    @link_name("dup")
+    fn b(x: i32) -> i32;
+}

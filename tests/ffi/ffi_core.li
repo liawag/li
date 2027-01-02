@@ -1,0 +1,52 @@
+// 中文：C 标准库兼容运行时自测入口（字符串/内存/分配/格式化/POSIX/回调）与纯整数 C 接口。
+// English: C standard library compatibility runtime self-test entry (strings/memory/alloc/formatting/POSIX/callbacks) and pure-integer C interfaces.
+@entry(main)
+pub fn main() -> i32 {
+    let mut r: i32 = 0;
+    unsafe {
+        if abs(-42) != 42 { return 1; }
+        if abs(7) != 7 { return 2; }
+        if getpid() <= 0 { return 3; }
+        if getpagesize() != 4096 { return 4; }
+        srand(11);
+        if rand() < 0 { return 5; }
+        if rand() < 0 { return 6; }
+        r = li_c_test_core();
+        if r != 0 { return 10 + r; }
+        r = li_c_test_strings();
+        if r != 0 { return 20 + r; }
+        r = li_c_test_mem();
+        if r != 0 { return 30 + r; }
+        r = li_c_test_alloc();
+        if r != 0 { return 40 + r; }
+        r = li_c_test_printf();
+        if r != 0 { return 50 + r; }
+        r = li_c_test_posix();
+        if r != 0 { return 60 + r; }
+        r = li_c_test_qsort();
+        if r != 0 { return 70 + r; }
+    }
+    return 42;
+}
+
+extern "C" {
+    fn abs(x: i32) -> i32;
+    fn getpid() -> i32;
+    fn getpagesize() -> i32;
+    fn srand(seed: i32);
+    fn rand() -> i32;
+    @link_name("li_c_test_core")
+    fn li_c_test_core() -> i32;
+    @link_name("li_c_test_strings")
+    fn li_c_test_strings() -> i32;
+    @link_name("li_c_test_mem")
+    fn li_c_test_mem() -> i32;
+    @link_name("li_c_test_alloc")
+    fn li_c_test_alloc() -> i32;
+    @link_name("li_c_test_printf")
+    fn li_c_test_printf() -> i32;
+    @link_name("li_c_test_posix")
+    fn li_c_test_posix() -> i32;
+    @link_name("li_c_test_qsort")
+    fn li_c_test_qsort() -> i32;
+}

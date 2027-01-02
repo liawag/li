@@ -1,0 +1,6 @@
+// 中文：FFI 诊断负例：导出函数可能 panic/展开跨 FFI 边界且未标注 @abort_on_unwind（LI-FFI-0020）。
+// English: FFI negative diagnostic: exported function may unwind across the FFI boundary without @abort_on_unwind (LI-FFI-0020).
+@entry(main)
+pub fn main() -> i32 { return 0; }
+@export(abi="C", name="bad_exp")
+pub fn exp(x: i32) -> i32 { return 100 / x; }

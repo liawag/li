@@ -2,6 +2,7 @@
 /* English: x86_64 Linux native backend: lower M1-subset IR to a self-built object; the internal convention preserves rbx/rsi/rdi/r8-r10/r12-r15 and assigns hot slots to registers. */
 #include "li/x86_64.h"
 
+#include "li/ffi.h"
 #include "li/lexer.h"
 
 #include <limits.h>
@@ -794,7 +795,8 @@ static void coalesce_slots(x64_alloc *alloc, const li_ir_function *irfn,
 /* 中文：按活跃区间做线性扫描寄存器分配：10 个内部非易失寄存器供活跃区间重叠的槽位复用，其余溢出到栈槽；寄存器不足时按确定性顺序溢出。 */
 /* English: Linear-scan register allocation over live intervals: 10 internal non-volatile registers are reused by slots with overlapping intervals, and the rest spill to stack slots; spills follow a deterministic order. */
 static bool alloc_slots(x64_alloc *alloc, const li_ir_function *irfn,
-                        const li_fn *src, int local_count, int temp_count)
+                        const li_fn *src, int local_count, int temp_count,
+                        bool restrict_callee_saved)
 {
     int total_slots = local_count + temp_count;
     memset(alloc, 0, sizeof(*alloc));
@@ -854,6 +856,12 @@ static bool alloc_slots(x64_alloc *alloc, const li_ir_function *irfn,
     static const int preferred_regs[X64_MAX_REG_SLOTS] = {
         3, 6, 7, 8, 9, 10, 12, 13, 14, 15
     };
+    /* 中文：含 C ABI 调用或导出的函数仅分配被调者保存寄存器（SysV 要求 rbx/r12-r15 跨调用保持，且不占用参数寄存器）。 */
+    /* English: Functions with C ABI calls or exports allocate only callee-saved registers (SysV requires rbx/r12-r15 preserved across calls and keeps argument registers free). */
+    static const int callee_saved_regs[5] = { 3, 12, 13, 14, 15 };
+    const int *reg_pool = restrict_callee_saved ? callee_saved_regs
+                                                : preferred_regs;
+    int reg_pool_count = restrict_callee_saved ? 5 : X64_MAX_REG_SLOTS;
     bool reg_used[X64_MAX_REG_SLOTS];
     bool reg_ever[X64_MAX_REG_SLOTS];
     int reg_last[X64_MAX_REG_SLOTS];
@@ -866,7 +874,7 @@ static bool alloc_slots(x64_alloc *alloc, const li_ir_function *irfn,
     for (size_t b = 0; b < bucket_count; b++) {
         for (int slot = head[b]; slot >= 0; slot = next[slot]) {
             int chosen = -1;
-            for (int r = 0; r < X64_MAX_REG_SLOTS; r++) {
+            for (int r = 0; r < reg_pool_count; r++) {
                 if (reg_used[r] && reg_last[r] < iv[slot].first) {
                     reg_used[r] = false;
                 }
@@ -876,7 +884,7 @@ static bool alloc_slots(x64_alloc *alloc, const li_ir_function *irfn,
             }
             if (chosen >= 0) {
                 alloc->slots[slot].kind = X64_LOC_REG;
-                alloc->slots[slot].reg = preferred_regs[chosen];
+                alloc->slots[slot].reg = reg_pool[chosen];
                 reg_used[chosen] = true;
                 reg_ever[chosen] = true;
                 reg_last[chosen] = iv[slot].last;
@@ -899,9 +907,9 @@ static bool alloc_slots(x64_alloc *alloc, const li_ir_function *irfn,
         }
     }
     alloc->stack_count = spill_count;
-    for (int r = 0; r < X64_MAX_REG_SLOTS; r++) {
+    for (int r = 0; r < reg_pool_count; r++) {
         if (reg_ever[r]) {
-            alloc->regs[alloc->reg_count++] = preferred_regs[r];
+            alloc->regs[alloc->reg_count++] = reg_pool[r];
         }
     }
     coalesce_slots(alloc, irfn, local_count, temp_count, iv);
@@ -1266,6 +1274,36 @@ static void mark_needed_consts(const li_ir_function *irfn, int temp_count,
     }
 }
 
+/* 中文：System V AMD64 整数参数寄存器顺序（rdi, rsi, rdx, rcx, r8, r9）。 */
+/* English: System V AMD64 integer argument register order (rdi, rsi, rdx, rcx, r8, r9). */
+static int x64_sysv_arg_reg(int index)
+{
+    static const int args[6] = { 7, 6, 2, 1, 8, 9 };
+    return args[index];
+}
+
+/* 中文：函数自身或所选 IR 是否使用 C ABI（导出函数或调用 extern/@export 函数）。 */
+/* English: Whether the function itself or its IR uses the C ABI (exported function or calls to extern/@export functions). */
+static bool function_uses_c_abi(const x64_builder *b, const li_ir_function *irfn,
+                               const li_fn *src)
+{
+    if (li_ffi_fn_is_c_abi(src)) {
+        return true;
+    }
+    for (size_t i = 0; i < irfn->insn_count; i++) {
+        const li_ir_insn *in = &irfn->insns[i];
+        if (in->op != LI_IR_CALL || in->callee == NULL) {
+            continue;
+        }
+        int callee = find_function_x64(b->program, in->callee, in->callee_len);
+        if (callee >= 0 && (size_t)callee < b->program->fn_count &&
+            li_ffi_fn_is_c_abi(&b->program->fns[callee])) {
+            return true;
+        }
+    }
+    return false;
+}
+
 static bool emit_function(x64_builder *b, size_t fn_index)
 {
     const li_program *program = b->program;
@@ -1282,7 +1320,9 @@ static bool emit_function(x64_builder *b, size_t fn_index)
         return false;
     }
     x64_alloc alloc;
-    if (!alloc_slots(&alloc, irfn, src, local_count, temp_count)) {
+    bool fn_c_abi = function_uses_c_abi(b, irfn, src);
+    if (!alloc_slots(&alloc, irfn, src, local_count, temp_count,
+                     fn_c_abi)) {
         return false;
     }
     if ((size_t)alloc.stack_count > (size_t)INT32_MAX / 4u) {
@@ -1378,6 +1418,7 @@ static bool emit_function(x64_builder *b, size_t fn_index)
         static const uint8_t xor_eax[] = {0x31, 0xC0};
         emit_raw(b, xor_eax, sizeof(xor_eax));
     }
+    bool c_abi_fn = li_ffi_fn_is_c_abi(src);
     for (size_t i = 0; i < src->param_count; i++) {
         int slot = src->params[i].slot;
         if (slot < 0 || slot >= local_count) {
@@ -1391,15 +1432,26 @@ static bool emit_function(x64_builder *b, size_t fn_index)
             free(alloc.slots);
             return false;
         }
-        /* 中文：栈上传参布局 [rbp+16+8*i]，写入局部槽位（寄存器或栈）。 */
-        /* English: Stack argument layout [rbp+16+8*i], stored into the local slot (register or stack). */
         const x64_loc *pslot = &alloc.slots[slot];
+        if (c_abi_fn && i < 6) {
+            /* 中文：C ABI 导出函数从前 6 个参数寄存器取参；调用约定寄存器不在分配器池内。 */
+            /* English: C ABI exported functions read the first six parameters from argument registers; convention registers are outside the allocator pool. */
+            int areg = x64_sysv_arg_reg((int)i);
+            if (pslot->kind == X64_LOC_REG) {
+                emit_mov_r32_r32(b, pslot->reg, areg);
+            } else {
+                emit_mov_r32_r32(b, X64_SCRATCH_EAX, areg);
+                emit_store_reg_to_slot(b, pslot, X64_SCRATCH_EAX);
+            }
+            continue;
+        }
+        /* 中文：内部约定栈布局 [rbp+16+8*i]；C ABI 第 7 个起为 [rbp+16+8*(i-6)]。 */
+        /* English: Internal convention stack layout [rbp+16+8*i]; C ABI stack arguments start at [rbp+16+8*(i-6)]. */
+        int disp = c_abi_fn ? (16 + 8 * ((int)i - 6)) : (16 + 8 * (int)i);
         if (pslot->kind == X64_LOC_REG) {
-            emit_load_rbp_to_reg(b, pslot->reg,
-                                 (int32_t)(16 + 8 * (int)i));
+            emit_load_rbp_to_reg(b, pslot->reg, (int32_t)disp);
         } else {
-            emit_load_rbp_to_reg(b, X64_SCRATCH_EAX,
-                                 (int32_t)(16 + 8 * (int)i));
+            emit_load_rbp_to_reg(b, X64_SCRATCH_EAX, (int32_t)disp);
             emit_store_reg_to_slot(b, pslot, X64_SCRATCH_EAX);
         }
     }
@@ -1587,7 +1639,14 @@ static bool emit_function(x64_builder *b, size_t fn_index)
                 break;
             }
             emit_load_slot_to_reg(b, bs1, X64_SCRATCH_EAX);
-            emit_load_slot_to_reg(b, bs2, X64_SCRATCH_ECX);
+            if (temp_const != NULL && temp_const[in->src2] == 1) {
+                /* 中文：常量右操作数可能因立即数优化而未写回槽位，通用路径直接装载立即数。 */
+                /* English: A constant right operand may be skipped by immediate optimization, so the generic path loads the immediate directly. */
+                emit_mov_r32_imm(b, X64_SCRATCH_ECX,
+                                 (uint32_t)temp_value[in->src2]);
+            } else {
+                emit_load_slot_to_reg(b, bs2, X64_SCRATCH_ECX);
+            }
             if (!emit_binary_op(b, in->imm)) {
                 goto fail;
             }
@@ -1610,6 +1669,68 @@ static bool emit_function(x64_builder *b, size_t fn_index)
                     goto fail;
                 }
             }
+            const li_fn *callee_src = &program->fns[callee];
+            char callee_sym[192];
+            li_ffi_fn_symbol(callee_src, callee_sym, sizeof(callee_sym));
+            if (li_ffi_fn_is_c_abi(callee_src)) {
+                /* 中文：System V AMD64 C ABI 调用：前 6 个整数参数经 rdi/rsi/rdx/rcx/r8/r9，其余入栈；
+                 * 调用前保证 rsp 16 字节对齐（函数体分配器仅用被调者保存寄存器）。 */
+                /* English: System V AMD64 C ABI call: first six integer args via rdi/rsi/rdx/rcx/r8/r9, the rest on the stack; rsp is 16-byte aligned before the call (the body allocator uses only callee-saved registers). */
+                int nargs = (int)in->arg_count;
+                int stack_args = nargs > 6 ? nargs - 6 : 0;
+                uint32_t area = (uint32_t)stack_args * 8u;
+                uint32_t total = area;
+                int base = (alloc.reg_count % 2) != 0 ? 8 : 0;
+                while ((int)(total % 16u) != base) {
+                    total += 8u;
+                }
+                if (total != 0) {
+                    emit_stack_adjust(b, true, total);
+                }
+                for (int a = 6; a < nargs; a++) {
+                    emit_load_slot_to_reg(
+                        b, &alloc.slots[local_count + in->args[a]],
+                        X64_SCRATCH_EAX);
+                    emit_store_eax_rsp(b, (uint32_t)(a - 6) * 8u);
+                }
+                for (int a = 0; a < nargs && a < 6; a++) {
+                    emit_load_slot_to_reg(
+                        b, &alloc.slots[local_count + in->args[a]],
+                        x64_sysv_arg_reg(a));
+                }
+                if (b->oom || b->obj->text.len > UINT32_MAX - 5u) {
+                    goto fail;
+                }
+                emit_u8(b, 0xE8);
+                size_t disp_pos = b->obj->text.len;
+                emit_u32(b, 0);
+                int callee_sym_idx;
+                if (b->split) {
+                    callee_sym_idx = li_object_find_symbol(b->obj, callee_sym,
+                                                           strlen(callee_sym));
+                    if (callee_sym_idx < 0) {
+                        callee_sym_idx = li_object_add_symbol(
+                            b->obj, callee_sym, strlen(callee_sym),
+                            LI_OBJ_BIND_GLOBAL, LI_OBJ_SEC_UNDEFINED, 0);
+                    }
+                } else {
+                    callee_sym_idx = b->fn_symbols[callee];
+                }
+                if (callee_sym_idx < 0 ||
+                    li_object_add_reloc(b->obj, (uint32_t)disp_pos,
+                                        (uint32_t)callee_sym_idx,
+                                        LI_RELOC_X86_64_PC32, -4) < 0) {
+                    b->oom = true;
+                    goto fail;
+                }
+                if (total != 0) {
+                    emit_stack_adjust(b, false, total);
+                }
+                emit_store_reg_to_slot(
+                    b, &alloc.slots[local_count + in->dst],
+                    X64_SCRATCH_EAX);
+                break;
+            }
             uint32_t arg_bytes = (uint32_t)((uint32_t)in->arg_count * 8u);
             uint32_t area = (arg_bytes + 15u) & ~15u;
             emit_stack_adjust(b, true, area);
@@ -1629,26 +1750,26 @@ static bool emit_function(x64_builder *b, size_t fn_index)
             emit_u8(b, 0xE8);
             size_t disp_pos = b->obj->text.len;
             emit_u32(b, 0);
-            int callee_sym;
+            int callee_sym_idx;
             if (b->split) {
                 /* 中文：拆分模式下被调符号按名解析（fn_symbols 仅单对象模式分配）；自递归直接命中本对象内的定义符号。 */
                 /* English: In split mode the callee symbol resolves by name (fn_symbols is only allocated in whole-module mode); self-recursion hits this object's own defined symbol. */
-                callee_sym = li_object_find_symbol(b->obj, in->callee,
-                                                   in->callee_len);
-                if (callee_sym < 0) {
-                    callee_sym = li_object_add_symbol(
-                        b->obj, in->callee, in->callee_len,
+                callee_sym_idx = li_object_find_symbol(b->obj, callee_sym,
+                                                       strlen(callee_sym));
+                if (callee_sym_idx < 0) {
+                    callee_sym_idx = li_object_add_symbol(
+                        b->obj, callee_sym, strlen(callee_sym),
                         LI_OBJ_BIND_GLOBAL, LI_OBJ_SEC_UNDEFINED, 0);
                 }
-                if (callee_sym < 0) {
+                if (callee_sym_idx < 0) {
                     b->oom = true;
                     goto fail;
                 }
             } else {
-                callee_sym = b->fn_symbols[callee];
+                callee_sym_idx = b->fn_symbols[callee];
             }
             if (li_object_add_reloc(b->obj, (uint32_t)disp_pos,
-                                    (uint32_t)callee_sym,
+                                    (uint32_t)callee_sym_idx,
                                     LI_RELOC_X86_64_PC32, -4) < 0) {
                 b->oom = true;
                 goto fail;
@@ -1850,15 +1971,20 @@ bool li_x86_64_codegen_object(const li_program *program,
         if (!signature_supported(fn)) {
             goto fail;
         }
-        int sym = li_object_add_symbol(out, fn->name, fn->len,
-                                       LI_OBJ_BIND_GLOBAL,
-                                       LI_OBJ_SEC_TEXT, 0);
+        char symname[192];
+        li_ffi_fn_symbol(fn, symname, sizeof(symname));
+        int sym = li_object_add_symbol(
+            out, symname, strlen(symname), LI_OBJ_BIND_GLOBAL,
+            li_fn_is_extern(fn) ? LI_OBJ_SEC_UNDEFINED : LI_OBJ_SEC_TEXT, 0);
         if (sym < 0) {
             goto fail;
         }
         b.fn_symbols[i] = sym;
     }
     for (size_t i = 0; i < program->fn_count; i++) {
+        if (li_fn_is_extern(&program->fns[i])) {
+            continue;
+        }
         if (!emit_function(&b, i)) {
             goto fail;
         }
@@ -1904,12 +2030,19 @@ bool li_x86_64_codegen_objects(const li_program *program,
         if (!signature_supported(fn)) {
             return false;
         }
+        if (li_fn_is_extern(fn)) {
+            /* 中文：外部声明无函数体，拆分模式不生成对象（调用方对象自带导入符号）。 */
+            /* English: External declarations have no body; split mode emits no object (caller objects carry the import symbol). */
+            continue;
+        }
         li_object *obj = &out_objs[i];
         li_object_init(obj, LI_OBJ_ARCH_X86_64);
         b.obj = obj;
         /* 中文：失败时不在此处释放；已初始化的对象统一由调用方释放。 */
         /* English: do not free here on failure; initialized objects are freed uniformly by the caller. */
-        if (li_object_add_symbol(obj, fn->name, fn->len,
+        char symname[192];
+        li_ffi_fn_symbol(fn, symname, sizeof(symname));
+        if (li_object_add_symbol(obj, symname, strlen(symname),
                                  LI_OBJ_BIND_GLOBAL, LI_OBJ_SEC_TEXT,
                                  0) != 0) {
             return false;

@@ -41,4 +41,8 @@ bool li_x86_64_runtime_objects_ex(const char *entry_name, size_t entry_len,
                                   li_object *startup, li_object *runtime,
                                   uint32_t exit_syscall);
 
+/* 中文：生成自研 C 标准库/POSIX 兼容运行时对象（x86_64 Linux SysV，全机器码生成，不依赖系统 C 工具链）。 */
+/* English: Emit the self-built C standard library/POSIX compatibility runtime object (x86_64 Linux SysV, fully generated machine code, no system C toolchain). */
+bool li_x86_64_c_runtime_object(li_object *out);
+
 #endif /* LI_X86_64_H */

@@ -1,0 +1,7 @@
+// 中文：FFI 诊断负例：FFI 不安全类型直接出现在外部接口（LI-FFI-0003）。
+// English: FFI negative diagnostic: FFI-unsafe type appears at the external interface (LI-FFI-0003).
+@entry(main)
+pub fn main() -> i32 { return 0; }
+extern "C" {
+    fn bad(s: str) -> i32;
+}

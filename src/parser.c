@@ -203,25 +203,204 @@ static bool p_find_paren(parser *p, size_t lparen, size_t *close,
     return false;
 }
 
-static bool parse_one_attr(parser *p, li_cfg_pred **preds, size_t *count,
-                           char *entry_kind, size_t entry_cap);
+/* 中文：条目属性聚合（@entry/@cfg/@export/@link_name/@link/@abort_on_unwind）；在 sig_arena 之外按栈对象传递。 */
+/* English: Aggregated item attributes (@entry/@cfg/@export/@link_name/@link/@abort_on_unwind), passed as a stack object. */
+typedef struct {
+    li_cfg_pred *cfg_preds;
+    size_t cfg_count;
+    char entry_kind[16];
+    int has_export;
+    char export_abi[16];
+    char export_name[128];
+    int has_export_name;
+    int has_link_name;
+    char link_name[128];
+    int has_link;
+    char link_kind[16];
+    char link_lib[128];
+    char link_abi_version[32];
+    char link_hash[64];
+    int abort_on_unwind;
+} item_attr;
 
-static bool parse_attrs(parser *p, li_cfg_pred **preds, size_t *count,
-                        char *entry_kind, size_t entry_cap)
+static void attr_init(item_attr *a)
 {
-    while (is_tt(cur(p), LI_TT_AT)) {
-        advance(p);
-        if (!parse_one_attr(p, preds, count, entry_kind, entry_cap)) {
-            return false;
+    memset(a, 0, sizeof(*a));
+    snprintf(a->export_abi, sizeof(a->export_abi), "%s", "C");
+}
+
+/* 中文：把属性中的字符串记号（含引号）解码到缓冲区；仅支持简单转义。失败返回 false 并报语法错误。 */
+/* English: Decode an attribute string token (quoted) into a buffer with simple escapes; returns false with a parse diagnostic on failure. */
+static bool attr_string(parser *p, const li_token *t, char *out, size_t cap,
+                        const char *what)
+{
+    if (!is_tt(t, LI_TT_STRING)) {
+        p_error(p, t->line, t->col, "LI-PARSE-0007",
+                "expected string literal for %s", what);
+        return false;
+    }
+    const char *s = tok_text(p, t);
+    size_t len = t->len;
+    size_t i = 0;
+    size_t j = 0;
+    while (i < len && s[i] != '"') {
+        i++;
+    }
+    if (i >= len) {
+        p_error(p, t->line, t->col, "LI-PARSE-0007",
+                "malformed string literal for %s", what);
+        return false;
+    }
+    i++;
+    while (i < len && s[i] != '"') {
+        char c = s[i];
+        if (c == '\\' && i + 1 < len) {
+            char e = s[i + 1];
+            i += 2;
+            switch (e) {
+            case 'n': c = '\n'; break;
+            case 't': c = '\t'; break;
+            case 'r': c = '\r'; break;
+            case '\\': c = '\\'; break;
+            case '"': c = '"'; break;
+            case '0': c = '\0'; break;
+            default: c = e; break;
+            }
+        } else {
+            i++;
+        }
+        if (j + 1 < cap) {
+            out[j++] = c;
         }
     }
+    out[j] = '\0';
     return true;
 }
 
-/* 中文：解析单个属性（cur 指向属性名，不含 '@'）；支持 @entry、@cfg、@cfg_attr。 */
-/* English: Parse a single attribute (cur points at the name, without '@'); supports @entry, @cfg, @cfg_attr. */
-static bool parse_one_attr(parser *p, li_cfg_pred **preds, size_t *count,
-                           char *entry_kind, size_t entry_cap)
+/* 中文：解析 @export(abi = "C", name = "foo")；name 也可为裸标识符。 */
+/* English: Parse @export(abi = "C", name = "foo"); name may also be a bare identifier. */
+static bool parse_export_attr(parser *p, item_attr *a)
+{
+    if (!expect_tt(p, LI_TT_LPAREN, "'(' after @export")) {
+        return false;
+    }
+    a->has_export = 1;
+    if (is_tt(cur(p), LI_TT_RPAREN)) {
+        advance(p);
+        return true;
+    }
+    for (;;) {
+        const li_token *key = cur(p);
+        if (!is_tt(key, LI_TT_IDENT)) {
+            p_error(p, key->line, key->col, "LI-PARSE-0007",
+                    "expected export attribute key");
+            return false;
+        }
+        size_t klen = key->len;
+        const char *ktext = tok_text(p, key);
+        advance(p);
+        if (!expect_tt(p, LI_TT_EQ, "'=' in @export")) {
+            return false;
+        }
+        if (klen == 3 && memcmp(ktext, "abi", 3) == 0) {
+            if (!attr_string(p, cur(p), a->export_abi,
+                             sizeof(a->export_abi), "export abi")) {
+                return false;
+            }
+            advance(p);
+        } else if (klen == 4 && memcmp(ktext, "name", 4) == 0) {
+            const li_token *v = cur(p);
+            if (is_tt(v, LI_TT_STRING)) {
+                if (!attr_string(p, v, a->export_name,
+                                 sizeof(a->export_name), "export name")) {
+                    return false;
+                }
+            } else if (is_tt(v, LI_TT_IDENT)) {
+                size_t n = v->len < sizeof(a->export_name) - 1
+                               ? v->len
+                               : sizeof(a->export_name) - 1;
+                memcpy(a->export_name, tok_text(p, v), n);
+                a->export_name[n] = '\0';
+            } else {
+                p_error(p, v->line, v->col, "LI-PARSE-0007",
+                        "expected export name");
+                return false;
+            }
+            a->has_export_name = 1;
+            advance(p);
+        } else {
+            p_error(p, key->line, key->col, "LI-PARSE-0007",
+                    "unsupported @export key");
+            return false;
+        }
+        if (accept_tt(p, LI_TT_COMMA)) {
+            continue;
+        }
+        break;
+    }
+    return expect_tt(p, LI_TT_RPAREN, "')' after @export");
+}
+
+/* 中文：解析 @link(kind = "static" | "dynamic", name = "...", abi_version = "...", hash = "...")。 */
+/* English: Parse @link(kind = "static" | "dynamic", name = "...", abi_version = "...", hash = "..."). */
+static bool parse_link_attr(parser *p, item_attr *a)
+{
+    if (!expect_tt(p, LI_TT_LPAREN, "'(' after @link")) {
+        return false;
+    }
+    a->has_link = 1;
+    for (;;) {
+        const li_token *key = cur(p);
+        if (!is_tt(key, LI_TT_IDENT)) {
+            p_error(p, key->line, key->col, "LI-PARSE-0007",
+                    "expected link attribute key");
+            return false;
+        }
+        size_t klen = key->len;
+        const char *ktext = tok_text(p, key);
+        advance(p);
+        if (!expect_tt(p, LI_TT_EQ, "'=' in @link")) {
+            return false;
+        }
+        if (klen == 4 && memcmp(ktext, "kind", 4) == 0) {
+            if (!attr_string(p, cur(p), a->link_kind,
+                             sizeof(a->link_kind), "link kind")) {
+                return false;
+            }
+            advance(p);
+        } else if (klen == 4 && memcmp(ktext, "name", 4) == 0) {
+            if (!attr_string(p, cur(p), a->link_lib,
+                             sizeof(a->link_lib), "link name")) {
+                return false;
+            }
+            advance(p);
+        } else if (klen == 11 && memcmp(ktext, "abi_version", 11) == 0) {
+            if (!attr_string(p, cur(p), a->link_abi_version,
+                             sizeof(a->link_abi_version),
+                             "link abi_version")) {
+                return false;
+            }
+            advance(p);
+        } else if (klen == 4 && memcmp(ktext, "hash", 4) == 0) {
+            if (!attr_string(p, cur(p), a->link_hash,
+                             sizeof(a->link_hash), "link hash")) {
+                return false;
+            }
+            advance(p);
+        } else {
+            p_error(p, key->line, key->col, "LI-PARSE-0007",
+                    "unsupported @link key");
+            return false;
+        }
+        if (accept_tt(p, LI_TT_COMMA)) {
+            continue;
+        }
+        break;
+    }
+    return expect_tt(p, LI_TT_RPAREN, "')' after @link");
+}
+
+static bool parse_one_attr(parser *p, item_attr *a)
 {
     const li_token *name = cur(p);
     if (!is_tt(name, LI_TT_IDENT)) {
@@ -241,9 +420,11 @@ static bool parse_one_attr(parser *p, li_cfg_pred **preds, size_t *count,
             return false;
         }
         advance(p);
-        size_t n = kind->len < entry_cap - 1 ? kind->len : entry_cap - 1;
-        memcpy(entry_kind, tok_text(p, kind), n);
-        entry_kind[n] = '\0';
+        size_t n = kind->len < sizeof(a->entry_kind) - 1
+                       ? kind->len
+                       : sizeof(a->entry_kind) - 1;
+        memcpy(a->entry_kind, tok_text(p, kind), n);
+        a->entry_kind[n] = '\0';
         return expect_tt(p, LI_TT_RPAREN, "')' after @entry kind");
     }
     if (name->len == 3 && memcmp(tok_text(p, name), "cfg", 3) == 0) {
@@ -256,7 +437,7 @@ static bool parse_one_attr(parser *p, li_cfg_pred **preds, size_t *count,
                     "unterminated @cfg predicate");
             return false;
         }
-        if (!p_add_cfg_pred(p, preds, count, p->pos, close)) {
+        if (!p_add_cfg_pred(p, &a->cfg_preds, &a->cfg_count, p->pos, close)) {
             return false;
         }
         p->pos = close + 1;
@@ -291,10 +472,10 @@ static bool parse_one_attr(parser *p, li_cfg_pred **preds, size_t *count,
             return true;
         }
         if (enabled) {
-            /* 中文：展开内层属性（从外到内；可生成 @cfg / @cfg_attr / @entry）。 */
-            /* English: expand the inner attribute outside-in (may produce @cfg / @cfg_attr / @entry). */
+            /* 中文：展开内层属性（从外到内；可生成 @cfg / @cfg_attr / @entry / @export / @link 等）。 */
+            /* English: expand the inner attribute outside-in (may produce @cfg / @cfg_attr / @entry / @export / @link etc.). */
             p->pos = comma + 1;
-            if (!parse_one_attr(p, preds, count, entry_kind, entry_cap)) {
+            if (!parse_one_attr(p, a)) {
                 return false;
             }
             return expect_tt(p, LI_TT_RPAREN, "')' after @cfg_attr");
@@ -302,9 +483,42 @@ static bool parse_one_attr(parser *p, li_cfg_pred **preds, size_t *count,
         p->pos = close + 1;
         return true;
     }
+    if (name->len == 6 && memcmp(tok_text(p, name), "export", 6) == 0) {
+        return parse_export_attr(p, a);
+    }
+    if (name->len == 9 && memcmp(tok_text(p, name), "link_name", 9) == 0) {
+        if (!expect_tt(p, LI_TT_LPAREN, "'(' after @link_name")) {
+            return false;
+        }
+        if (!attr_string(p, cur(p), a->link_name, sizeof(a->link_name),
+                         "link_name")) {
+            return false;
+        }
+        advance(p);
+        a->has_link_name = 1;
+        return expect_tt(p, LI_TT_RPAREN, "')' after @link_name");
+    }
+    if (name->len == 4 && memcmp(tok_text(p, name), "link", 4) == 0) {
+        return parse_link_attr(p, a);
+    }
+    if (name->len == 15 && memcmp(tok_text(p, name), "abort_on_unwind", 15) == 0) {
+        a->abort_on_unwind = 1;
+        return true;
+    }
     p_error(p, name->line, name->col, "LI-PARSE-0007",
             "unsupported attribute in M1 subset");
     return false;
+}
+
+static bool parse_attrs(parser *p, item_attr *a)
+{
+    while (is_tt(cur(p), LI_TT_AT)) {
+        advance(p);
+        if (!parse_one_attr(p, a)) {
+            return false;
+        }
+    }
+    return true;
 }
 
 static void sync_stmt(parser *p)
@@ -1192,12 +1406,14 @@ static li_stmt *parse_stmt(parser *p)
     li_cfg_pred *cfg_preds = NULL;
     size_t cfg_pred_count = 0;
     if (is_tt(cur(p), LI_TT_AT)) {
-        char entry_dummy[16] = "";
-        if (!parse_attrs(p, &cfg_preds, &cfg_pred_count, entry_dummy,
-                         sizeof(entry_dummy))) {
+        item_attr sa;
+        attr_init(&sa);
+        if (!parse_attrs(p, &sa)) {
             sync_stmt(p);
             return NULL;
         }
+        cfg_preds = sa.cfg_preds;
+        cfg_pred_count = sa.cfg_count;
     }
     const li_token *t = cur(p);
     if (accept_kw(p, LI_KW_LET)) {
@@ -1464,6 +1680,166 @@ static void parse_type_params(parser *p)
     }
 }
 
+/* 中文：解析参数列表、可变参数 ...、返回类型与 where/throws 约束检查。 */
+/* English: Parse the parameter list, `...` variadic marker, return type, and where/throws checks. */
+static bool parse_signature(parser *p, li_fn *fn, bool allow_variadic,
+                            bool *is_variadic)
+{
+    if (!expect_tt(p, LI_TT_LPAREN, "'(' after function name")) {
+        return false;
+    }
+    size_t pcap = 0;
+    if (!is_tt(cur(p), LI_TT_RPAREN)) {
+        for (;;) {
+            if (accept_tt(p, LI_TT_DOTDOTDOT)) {
+                if (!allow_variadic) {
+                    p_error(p, cur(p)->line, cur(p)->col, "LI-PARSE-0013",
+                            "variadic parameters are only allowed in extern "
+                            "declarations");
+                } else if (is_variadic != NULL) {
+                    *is_variadic = true;
+                }
+                break;
+            }
+            const li_token *pname = cur(p);
+            if (!is_tt(pname, LI_TT_IDENT)) {
+                p_error(p, pname->line, pname->col, "LI-PARSE-0003",
+                        "expected parameter name");
+                return false;
+            }
+            advance(p);
+            if (!expect_tt(p, LI_TT_COLON, "':' after parameter name")) {
+                return false;
+            }
+            const li_type *ptype = parse_type(p);
+            if (fn->param_count == pcap) {
+                li_param *grown = (li_param *)p_grow(
+                    p, p->sig_arena, fn->params, &pcap, sizeof(li_param));
+                if (grown == NULL) {
+                    return false;
+                }
+                fn->params = grown;
+            }
+            if (!p->out->oom) {
+                li_param *pr = &fn->params[fn->param_count++];
+                pr->name = tok_text(p, pname);
+                pr->len = pname->len;
+                pr->type = ptype;
+                pr->slot = -1;
+            }
+            if (!accept_tt(p, LI_TT_COMMA)) {
+                break;
+            }
+            if (is_tt(cur(p), LI_TT_RPAREN)) {
+                break;
+            }
+        }
+    }
+    if (!expect_tt(p, LI_TT_RPAREN, "')' after parameters")) {
+        return false;
+    }
+    if (is_kw(cur(p), LI_KW_THROWS)) {
+        p_error(p, cur(p)->line, cur(p)->col, "LI-PARSE-0013",
+                "'throws' is not supported in M1 subset");
+        return false;
+    }
+    if (accept_tt(p, LI_TT_ARROW)) {
+        fn->return_type = parse_type(p);
+    }
+    if (is_kw(cur(p), LI_KW_WHERE)) {
+        p_error(p, cur(p)->line, cur(p)->col, "LI-PARSE-0012",
+                "'where' clauses are not supported in M1 subset");
+        return false;
+    }
+    return true;
+}
+
+static bool append_fn(parser *p, li_fn *fn)
+{
+    if (p->out->program.fn_count == p->fn_cap) {
+        li_fn *grown = (li_fn *)p_grow(p, p->sig_arena,
+                                       p->out->program.fns, &p->fn_cap,
+                                       sizeof(li_fn));
+        if (grown == NULL) {
+            return false;
+        }
+        p->out->program.fns = grown;
+    }
+    if (!p->out->oom) {
+        p->out->program.fns[p->out->program.fn_count++] = *fn;
+    }
+    return true;
+}
+
+/* 中文：从属性创建 FFI 信息（无相关属性返回 NULL）；在签名区域分配。 */
+/* English: Build FFI info from attributes (NULL when no FFI attribute applies); allocated in the signature arena. */
+static li_ffi_info *make_ffi_info(parser *p, const item_attr *a, bool is_extern,
+                                  const char *abi, size_t abi_len)
+{
+    bool needed = is_extern || a->has_export || a->abort_on_unwind ||
+                  a->has_link_name || a->has_link;
+    if (!needed) {
+        return NULL;
+    }
+    li_ffi_info *info = (li_ffi_info *)li_arena_calloc(
+        p->sig_arena, 1, sizeof(li_ffi_info), _Alignof(li_ffi_info));
+    if (info == NULL) {
+        p->out->oom = true;
+        return NULL;
+    }
+    info->is_extern = is_extern;
+    info->has_export = a->has_export != 0;
+    info->abort_on_unwind = a->abort_on_unwind != 0;
+    info->dynamic_link = strcmp(a->link_kind, "dynamic") == 0;
+    if (abi != NULL && abi_len > 0) {
+        size_t n = abi_len < sizeof(info->abi) - 1 ? abi_len
+                                                    : sizeof(info->abi) - 1;
+        memcpy(info->abi, abi, n);
+        info->abi[n] = '\0';
+    } else if (a->has_export) {
+        snprintf(info->abi, sizeof(info->abi), "%s", a->export_abi);
+    } else {
+        snprintf(info->abi, sizeof(info->abi), "%s", "li");
+    }
+    if (a->has_link_name) {
+        size_t n = strlen(a->link_name);
+        if (n >= sizeof(info->link_name)) {
+            n = sizeof(info->link_name) - 1;
+        }
+        memcpy(info->link_name, a->link_name, n);
+        info->link_name[n] = '\0';
+        info->link_name_len = (uint16_t)n;
+    }
+    if (a->has_export_name) {
+        size_t n = strlen(a->export_name);
+        if (n >= sizeof(info->export_name)) {
+            n = sizeof(info->export_name) - 1;
+        }
+        memcpy(info->export_name, a->export_name, n);
+        info->export_name[n] = '\0';
+        info->export_name_len = (uint16_t)n;
+    }
+    if (a->link_lib[0] != '\0') {
+        size_t n = strlen(a->link_lib);
+        if (n >= sizeof(info->link_lib)) {
+            n = sizeof(info->link_lib) - 1;
+        }
+        memcpy(info->link_lib, a->link_lib, n);
+        info->link_lib[n] = '\0';
+        info->link_lib_len = (uint16_t)n;
+    }
+    if (a->link_abi_version[0] != '\0') {
+        snprintf(info->abi_version, sizeof(info->abi_version), "%s",
+                 a->link_abi_version);
+        info->has_abi_version = true;
+    }
+    if (a->link_hash[0] != '\0') {
+        snprintf(info->desc_hash, sizeof(info->desc_hash), "%s", a->link_hash);
+        info->has_desc_hash = true;
+    }
+    return info;
+}
+
 static void parse_item(parser *p)
 {
     /* 中文：每个新条目开始时重置类型参数状态（泛型基础）。 */
@@ -1472,11 +1848,9 @@ static void parse_item(parser *p)
     p->type_param_lens = NULL;
     p->type_param_count = 0;
     p->type_param_cap = 0;
-    char entry_kind[16] = "";
-    li_cfg_pred *cfg_preds = NULL;
-    size_t cfg_pred_count = 0;
-    if (!parse_attrs(p, &cfg_preds, &cfg_pred_count, entry_kind,
-                     sizeof(entry_kind))) {
+    item_attr item;
+    attr_init(&item);
+    if (!parse_attrs(p, &item)) {
         sync_item(p);
         return;
     }
@@ -1494,10 +1868,111 @@ static void parse_item(parser *p)
             (void)expect_tt(p, LI_TT_RPAREN, "')'");
         }
     } else if (!accept_kw(p, LI_KW_PRIV)) {
-        const li_token *t = cur(p);
-        p_error(p, t->line, t->col, "LI-PARSE-0003",
-                "items require explicit visibility: 'pub' or 'priv'");
-        sync_item(p);
+        /* 中文：extern 块无需显式可见性（其声明默认对外可见）。 */
+        /* English: extern blocks need no explicit visibility (their declarations are externally visible by default). */
+        if (!is_kw(cur(p), LI_KW_EXTERN)) {
+            const li_token *t = cur(p);
+            p_error(p, t->line, t->col, "LI-PARSE-0003",
+                    "items require explicit visibility: 'pub' or 'priv'");
+            sync_item(p);
+            return;
+        }
+    }
+
+    /* 中文：extern "ABI" { ... } 外部函数声明块。 */
+    /* English: extern "ABI" { ... } block of foreign function declarations. */
+    if (accept_kw(p, LI_KW_EXTERN)) {
+        char abi[16] = "";
+        const li_token *at = cur(p);
+        if (!attr_string(p, at, abi, sizeof(abi), "extern ABI")) {
+            sync_item(p);
+            return;
+        }
+        advance(p);
+        if (!expect_tt(p, LI_TT_LBRACE, "'{' after extern ABI")) {
+            sync_item(p);
+            return;
+        }
+        while (!is_tt(cur(p), LI_TT_RBRACE) && !is_tt(cur(p), LI_TT_EOF) &&
+               !p->out->oom) {
+            size_t before = p->pos;
+            item_attr decl = item;
+            if (!parse_attrs(p, &decl)) {
+                sync_item(p);
+                continue;
+            }
+            if (accept_kw(p, LI_KW_PUB)) {
+                if (accept_tt(p, LI_TT_LPAREN)) {
+                    while (!is_tt(cur(p), LI_TT_RPAREN) &&
+                           !is_tt(cur(p), LI_TT_EOF)) {
+                        advance(p);
+                    }
+                    (void)expect_tt(p, LI_TT_RPAREN, "')'");
+                }
+            } else {
+                (void)accept_kw(p, LI_KW_PRIV);
+            }
+            (void)accept_kw(p, LI_KW_UNSAFE);
+            if (!accept_kw(p, LI_KW_FN)) {
+                const li_token *t = cur(p);
+                p_error(p, t->line, t->col, "LI-PARSE-0009",
+                        "only fn declarations are allowed in extern blocks");
+                sync_item(p);
+                if (p->pos == before) {
+                    advance(p);
+                }
+                continue;
+            }
+            const li_token *name = cur(p);
+            if (!is_tt(name, LI_TT_IDENT)) {
+                p_error(p, name->line, name->col, "LI-PARSE-0003",
+                        "expected function name");
+                sync_item(p);
+                continue;
+            }
+            advance(p);
+            li_fn fn;
+            memset(&fn, 0, sizeof(fn));
+            fn.name = tok_text(p, name);
+            fn.len = name->len;
+            fn.is_public = true;
+            fn.line = name->line;
+            fn.col = name->col;
+            fn.return_type = li_ty_unit();
+            fn.cfg_preds = decl.cfg_preds;
+            fn.cfg_pred_count = decl.cfg_count;
+            snprintf(fn.entry_kind, sizeof(fn.entry_kind), "%s",
+                     decl.entry_kind);
+            fn.ffi = make_ffi_info(p, &decl, true, abi, strlen(abi));
+            if (fn.ffi == NULL && !p->out->oom) {
+                p->out->oom = true;
+            }
+            bool is_variadic = false;
+            if (!parse_signature(p, &fn, true, &is_variadic)) {
+                sync_item(p);
+                continue;
+            }
+            if (fn.ffi != NULL) {
+                fn.ffi->is_variadic = is_variadic;
+            }
+            if (is_tt(cur(p), LI_TT_SEMI)) {
+                advance(p);
+            } else if (is_tt(cur(p), LI_TT_LBRACE)) {
+                p_error(p, cur(p)->line, cur(p)->col, "LI-PARSE-0013",
+                        "extern declarations must not have a body");
+                sync_item(p);
+                continue;
+            } else {
+                p_error(p, cur(p)->line, cur(p)->col, "LI-PARSE-0004",
+                        "expected ';' after extern declaration");
+                sync_item(p);
+                continue;
+            }
+            if (!append_fn(p, &fn)) {
+                return;
+            }
+        }
+        (void)expect_tt(p, LI_TT_RBRACE, "'}' after extern block");
         return;
     }
 
@@ -1544,76 +2019,26 @@ static void parse_item(parser *p)
     fn.is_unsafe = is_unsafe;
     fn.is_async = is_async;
     fn.is_const = is_const;
-    snprintf(fn.entry_kind, sizeof(fn.entry_kind), "%s", entry_kind);
+    snprintf(fn.entry_kind, sizeof(fn.entry_kind), "%s", item.entry_kind);
     fn.line = name->line;
     fn.col = name->col;
     fn.return_type = li_ty_unit();
-    fn.cfg_preds = cfg_preds;
-    fn.cfg_pred_count = cfg_pred_count;
+    fn.cfg_preds = item.cfg_preds;
+    fn.cfg_pred_count = item.cfg_count;
+    fn.ffi = make_ffi_info(p, &item, false, NULL, 0);
+    if (p->out->oom) {
+        return;
+    }
 
-    if (!expect_tt(p, LI_TT_LPAREN, "'(' after function name")) {
-        sync_item(p);
-        return;
-    }
-    size_t pcap = 0;
-    if (!is_tt(cur(p), LI_TT_RPAREN)) {
-        for (;;) {
-            const li_token *pname = cur(p);
-            if (!is_tt(pname, LI_TT_IDENT)) {
-                p_error(p, pname->line, pname->col, "LI-PARSE-0003",
-                        "expected parameter name");
-                sync_item(p);
-                return;
-            }
-            advance(p);
-            if (!expect_tt(p, LI_TT_COLON, "':' after parameter name")) {
-                sync_item(p);
-                return;
-            }
-            const li_type *ptype = parse_type(p);
-            if (fn.param_count == pcap) {
-                li_param *grown = (li_param *)p_grow(
-                    p, p->sig_arena, fn.params, &pcap, sizeof(li_param));
-                if (grown == NULL) {
-                    return;
-                }
-                fn.params = grown;
-            }
-            if (!p->out->oom) {
-                li_param *pr = &fn.params[fn.param_count++];
-                pr->name = tok_text(p, pname);
-                pr->len = pname->len;
-                pr->type = ptype;
-                pr->slot = -1;
-            }
-            if (!accept_tt(p, LI_TT_COMMA)) {
-                break;
-            }
-            if (is_tt(cur(p), LI_TT_RPAREN)) {
-                break;
-            }
-        }
-    }
-    if (!expect_tt(p, LI_TT_RPAREN, "')' after parameters")) {
-        sync_item(p);
-        return;
-    }
-    if (is_kw(cur(p), LI_KW_THROWS)) {
-        p_error(p, cur(p)->line, cur(p)->col, "LI-PARSE-0013",
-                "'throws' is not supported in M1 subset");
-        sync_item(p);
-        return;
-    }
-    if (accept_tt(p, LI_TT_ARROW)) {
-        fn.return_type = parse_type(p);
-    }
-    if (is_kw(cur(p), LI_KW_WHERE)) {
-        p_error(p, cur(p)->line, cur(p)->col, "LI-PARSE-0012",
-                "'where' clauses are not supported in M1 subset");
+    if (!parse_signature(p, &fn, false, NULL)) {
         sync_item(p);
         return;
     }
     if (is_tt(cur(p), LI_TT_SEMI)) {
+        if (item.has_link || item.has_link_name) {
+            /* 中文：@link/@link_name 只用于 extern 声明；普通函数缺少函数体仍报错。 */
+            /* English: @link/@link_name apply only to extern declarations; a normal function without a body still errors. */
+        }
         p_error(p, cur(p)->line, cur(p)->col, "LI-PARSE-0013",
                 "function body is required in M1 subset");
         advance(p);
@@ -1623,20 +2048,10 @@ static void parse_item(parser *p)
     if (p->out->oom) {
         return;
     }
-
-    if (p->out->program.fn_count == p->fn_cap) {
-        li_fn *grown = (li_fn *)p_grow(p, p->sig_arena,
-                                       p->out->program.fns, &p->fn_cap,
-                                       sizeof(li_fn));
-        if (grown == NULL) {
-            return;
-        }
-        p->out->program.fns = grown;
-    }
-    if (!p->out->oom) {
-        fn.type_params = p->type_params;
-        fn.type_param_count = p->type_param_count;
-        p->out->program.fns[p->out->program.fn_count++] = fn;
+    fn.type_params = p->type_params;
+    fn.type_param_count = p->type_param_count;
+    if (!append_fn(p, &fn)) {
+        return;
     }
 }
 
@@ -1776,6 +2191,8 @@ bool li_parse_with_cfg(const char *src, const li_token *tokens,
     p.cfg = cfg;
     p.out = out;
     p.fn_cap = 0;
+    p.out->program.package_hash =
+        li_fnv1a64((const uint8_t *)src, strlen(src));
 
     while (!is_tt(cur(&p), LI_TT_EOF) && !out->oom) {
         size_t before = p.pos;

@@ -1,0 +1,8 @@
+// 中文：FFI 诊断负例：动态链接在当前目标不受支持（LI-FFI-0010）。
+// English: FFI negative diagnostic: dynamic linking unsupported on the target (LI-FFI-0010).
+@entry(main)
+pub fn main() -> i32 { return 0; }
+@link(kind="dynamic", name="libm.so")
+extern "C" {
+    fn foo(x: i32) -> i32;
+}

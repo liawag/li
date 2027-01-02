@@ -684,6 +684,11 @@ static const li_type *check_expr_inner(sema *s, li_expr *e,
         }
         li_fn *callee = &s->program->fns[fn_index];
         e->u.call.fn_index = fn_index;
+        if (li_fn_is_extern(callee) && s->unsafe_depth == 0) {
+            sema_error(s, e->line, e->col, "LI-UNSAFE-0001",
+                       "call to extern function '%.*s' outside unsafe context",
+                       (int)e->u.call.len, e->u.call.name);
+        }
 
         /* 中文：泛型基础（调用点类型参数推断）。 / English: generics basics (call-site type argument inference). */
         /* 中文：推断表：形参中出现的类型参数类型 → 由实参推断出的具体类型。 / English: inference table: type-parameter types appearing in parameters → concrete types inferred from arguments. */
@@ -741,14 +746,27 @@ static const li_type *check_expr_inner(sema *s, li_expr *e,
             sema_error(s, e->line, e->col, "LI-TYPE-0002",
                        "at most 8 arguments are supported in M2 subset");
         }
-        if (e->u.call.arg_count != callee->param_count) {
+        bool variadic = callee->ffi != NULL && callee->ffi->is_variadic;
+        if (e->u.call.arg_count != callee->param_count &&
+            !(variadic && e->u.call.arg_count > callee->param_count)) {
             sema_error(s, e->line, e->col, "LI-TYPE-0002",
                        "function '%.*s' expects %zu arguments, got %zu",
                        (int)callee->len, callee->name, callee->param_count,
                        e->u.call.arg_count);
             return callee->return_type;
         }
-        for (size_t i = 0; i < e->u.call.arg_count; i++) {
+        if (variadic) {
+            for (size_t i = callee->param_count; i < e->u.call.arg_count; i++) {
+                const li_type *at = e->u.call.args[i]->type;
+                if (at != NULL && at->kind == LI_TK_BOOL) {
+                    sema_error(s, e->u.call.args[i]->line,
+                               e->u.call.args[i]->col, "LI-FFI-0004",
+                               "variadic argument %zu of type bool requires "
+                               "explicit C default promotion to i32", i + 1);
+                }
+            }
+        }
+        for (size_t i = 0; i < e->u.call.arg_count && i < callee->param_count; i++) {
             const li_type *at = e->u.call.args[i]->type;
             const li_type *pt = callee->params[i].type;
             if (is_err(at)) {
@@ -1232,7 +1250,11 @@ bool li_sema(li_program *program, li_sema_result *out)
                        "duplicate function '%.*s'",
                        (int)f->len, f->name);
         }
-        if (f->entry_kind[0] != '\0') {
+        if (li_fn_is_extern(f) && f->entry_kind[0] != '\0') {
+            sema_error(&s, f->line, f->col, "LI-MOD-0009",
+                       "extern declaration cannot be an entry function");
+        }
+        if (f->entry_kind[0] != '\0' && !li_fn_is_extern(f)) {
             if (strcmp(f->entry_kind, "main") != 0) {
                 sema_error(&s, f->line, f->col, "LI-MOD-0007",
                            "entry kind '%s' is not supported in M2 subset",
@@ -1262,6 +1284,14 @@ bool li_sema(li_program *program, li_sema_result *out)
 
     for (size_t i = 0; i < program->fn_count; i++) {
         li_fn *f = &program->fns[i];
+        if (li_fn_is_extern(f)) {
+            s.fn = f;
+            for (size_t j = 0; j < f->param_count; j++) {
+                f->params[j].slot = (int)j;
+            }
+            f->local_count = (int)f->param_count;
+            continue;
+        }
         s.fn = f;
         s.local_count = 0;
         s.slot_high = 0;

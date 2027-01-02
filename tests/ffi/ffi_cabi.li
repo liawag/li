@@ -1,0 +1,49 @@
+// 中文：跨语言 C ABI 符合性用例：0..8 参数（含栈参数）、bool 边界与导出/导入同名解析；期望退出码 42。
+// English: Cross-language C ABI conformance case: 0..8 arguments (including stack args), bool boundary, export/import same-name resolution; expects exit 42.
+@entry(main)
+pub fn main() -> i32 {
+    unsafe {
+        if c_ret0() != 7 { return 1; }
+        if c_add1(35) != 36 { return 2; }
+        if c_mix(3, 5, 7, 11, 13, 17) != 41 { return 3; }
+        if c_sum8(1, 2, 3, 4, 5, 6, 7, 8) != 36 { return 4; }
+        if c_flag(true) { return 5; }
+        if !c_flag(false) { return 6; }
+    }
+    return 42;
+}
+
+@export(abi="C", name="ffi_ret0")
+pub fn ret0() -> i32 { return 7; }
+
+@export(abi="C", name="ffi_add1")
+pub fn add1(x: i32) -> i32 { return x + 1; }
+
+@export(abi="C", name="ffi_mix")
+pub fn mix(a: i32, b: i32, c: i32, d: i32, e: i32, f: i32) -> i32 {
+    return a * 2 + b - c + d * 3 - e + f;
+}
+
+@export(abi="C", name="ffi_sum8")
+pub fn sum8(a: i32, b: i32, c: i32, d: i32, e: i32, f: i32, g: i32, h: i32) -> i32 {
+    return a + b + c + d + e + f + g + h;
+}
+
+@export(abi="C", name="ffi_flag")
+pub fn flag(b: bool) -> bool {
+    if b { return false; }
+    return true;
+}
+
+extern "C" {
+    @link_name("ffi_ret0")
+    fn c_ret0() -> i32;
+    @link_name("ffi_add1")
+    fn c_add1(x: i32) -> i32;
+    @link_name("ffi_mix")
+    fn c_mix(a: i32, b: i32, c: i32, d: i32, e: i32, f: i32) -> i32;
+    @link_name("ffi_sum8")
+    fn c_sum8(a: i32, b: i32, c: i32, d: i32, e: i32, f: i32, g: i32, h: i32) -> i32;
+    @link_name("ffi_flag")
+    fn c_flag(x: bool) -> bool;
+}

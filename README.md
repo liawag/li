@@ -2,7 +2,7 @@
 
 **Simplified Chinese edition: [README.zh-CN.md](README.zh-CN.md)** · English edition (this file)
 
-> **Current status**: **M0** (specification freeze, 0.1.0) through **M6** (multi-architecture and cross-compilation, 0.7.0, tag `v0.7.0`) are complete. M6 freezes the 14-target list, implements `@cfg`, adds RISC-V RV64I, ARMv7, and Thumb-2 native backends plus ELF32/PE32+/Mach-O 64 image emission, and verifies cross-compiled output under qemu-user/gdbstub/strace (cross-target suite 91 passed / 0 failed / 24 format-only skips, CTest 18/18, end-to-end 28/28). M5 measured gates remain met (1M-line cold compile 1.4–1.9 s, ~447 MB peak RSS; 60,000-line 20-modification incremental p95 85.36 ms; 4-kernel C/li geometric mean 1.188). **M7** (complete C standard library + POSIX compatibility layer, 0.8.0) is in progress: see `docs/{zh-CN,en}/m7.md`. The repository is not yet a complete usable compiler.
+> **Current status**: **M0** (specification freeze, 0.1.0) through **M7** (C standard library, POSIX compatibility layer, and FFI boundary, 0.8.0, tag `v0.8.0`) are complete. M7 adds a self-built all-machine-code C standard library/POSIX compatibility runtime linked on demand, FFI boundary validation with `LI-FFI-*` diagnostics, versioned internal symbol mangling, deterministic interface descriptions (`li ffi-desc`, `--ffi-check`), and a cross-language C ABI conformance suite with golden vectors (FFI suite 18/18, CTest 20/20, end-to-end 29/29, cross-target 91 passed / 0 failed / 24 format-only skips). M5 measured gates remain met (1M-line cold compile 1.4–1.9 s, ~447 MB peak RSS; 60,000-line 20-modification incremental p95 85.36 ms; 4-kernel C/li geometric mean 1.188). The compatibility layer covers the normative interface list of `spec/{zh-CN,en}/stdlib/README.md` on x86_64 Linux; unlisted C/POSIX interfaces and non-x86_64 C ABI remain unimplemented (see `docs/{zh-CN,en}/m7.md` §6). The repository is not yet a complete usable compiler.
 >
 > Milestone records, acceptance evidence, and known limitations are indexed in [`docs/en/README.md`](docs/en/README.md).
 
@@ -47,8 +47,8 @@ The M3 IR interpreter/bytecode is a development-time internal semantic-smoke and
 |---|---|
 | [`AGENTS.md`](AGENTS.md) | Binding working rules and document conventions |
 | [`笔记.md`](笔记.md) | Live notes, decision log, and progress |
-| [`docs/en/README.md`](docs/en/README.md) | Documentation index and milestone records (M0–M6; later records added as `mN.md`) |
-| [`spec/en/README.md`](spec/en/README.md) | Master index of normative specifications (all M0 specifications; M4 additions registered there) |
+| [`docs/en/README.md`](docs/en/README.md) | Documentation index and milestone records (M0–M7; later records added as `mN.md`) |
+| [`spec/en/README.md`](spec/en/README.md) | Master index of normative specifications (all M0 specifications; M4/M7 additions registered there) |
 
 Chinese editions live under `spec/zh-CN/` and `docs/zh-CN/` with the same relative paths as the English trees.
 
@@ -79,6 +79,7 @@ This configures with Clang, builds `li` and the test executables, and runs CTest
 | `./tests/run_native_smoke.sh` | Native smoke tests |
 | `./tests/run_smoke.sh` | All-domain L0 semantic smoke tests |
 | `./tests/run_diagnostics.sh` | Negative diagnostic tests |
+| `./tests/run_ffi_tests.sh` | FFI boundary, C compatibility runtime, and C ABI conformance tests |
 
 At M3, the development-time IR interpreter `li_interp` is an internal smoke/testing tool only: it is not installed, is not linked into the delivered `li` binary, and is never an execution mode of any target. At M4, `li build` emits static x86_64 Linux ELF executables directly through the self-built backend, the `LIOBJ1` object format, linker, startup code, and minimal runtime, without invoking a system C toolchain. The repository is not yet a complete compiler.
 

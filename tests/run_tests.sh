@@ -292,5 +292,16 @@ else
     fail=$((fail + 1))
 fi
 
+# 中文：M7 FFI 与 C 兼容层套件（C 运行时自测、C ABI 正例、FFI 诊断、接口描述校验、oracle 黄金向量）。
+# English: M7 FFI and C compatibility suite (C runtime self-tests, C ABI positive cases, FFI diagnostics, interface-description checks, oracle golden vectors).
+if LI_BIN="$LI" BUILD_DIR="$BUILD_DIR" sh "$ROOT/tests/run_ffi_tests.sh" > "$OUT/ffi_suite.log" 2>&1; then
+    echo "PASS ffi_suite"
+    pass=$((pass + 1))
+else
+    echo "FAIL ffi_suite"
+    cat "$OUT/ffi_suite.log"
+    fail=$((fail + 1))
+fi
+
 echo "$pass passed, $fail failed, $skipped skipped ($RUN_MODE)"
 [ "$fail" -eq 0 ]

@@ -97,7 +97,13 @@ The M0 milestone record is in [`docs/en/README.md`](../../docs/en/README.md).
 |---|---|---|---|---|
 | LI-SPEC-LINKER-001 | Object file format and linker specification | [linker/README.md](../zh-CN/linker/README.md) | [linker/README.md](linker/README.md) | frozen |
 
-## 5. Reading Order
+## 5. Specifications Added at M7
+
+| Document ID | Topic | Chinese | English | Status |
+|---|---|---|---|---|
+| LI-SPEC-STDLIB-001 | C standard library and POSIX compatibility layer specification | [stdlib/README.md](../zh-CN/stdlib/README.md) | [stdlib/README.md](stdlib/README.md) | frozen |
+
+## 6. Reading Order
 
 1. Glossary → 2. Gates → 3. Language specification (00–11) → 4. Bilingual specification → 5. Domains, targets, benchmarks → 6. Diagnostics, manifest/lockfile, permissions.
 
@@ -109,29 +115,28 @@ Role-based starting points are listed below (non-normative):
 | Package management and toolchain implementer | Manifest and lockfile, permissions | Diagnostics, targets, domains |
 | Specification reviewer and auditor | Glossary, gates | All specifications and the error-code registry |
 
-## 6. Normative Force and Precedence
+## 7. Normative Force and Precedence
 
 - Every specification uses RFC 2119 terms: **MUST**, **MUST NOT**, **SHOULD**, **MAY**.
 - Precedence on conflict: gates (`gates`) > language specification > other specifications > this index.
 - Measurement bases for benchmark numbers are defined in `spec/benchmarks/`; milestone contents are defined in `spec/gates/`.
 - Paragraphs marked "non-normative" (非规范说明) provide explanation, examples, and verification guidance; they add no requirements and do not weaken other clauses.
 
-## 7. Versioning, Changes, and Language Synchronization
+## 8. Versioning, Changes, and Language Synchronization
 
 - M0 freezes version 0.1.0; after that, every change **MUST** be recorded in `笔记.md` and applied to both the Chinese and English files (same relative path under `zh-CN/` and `en/`).
 - A new specification document **MUST** be registered in this index with its document ID, topic, Chinese/English link targets, and status.
 - The Chinese and English editions live at identical relative paths and are clause-for-clause equivalent; cross-language links point to the same relative path in the other language tree (`AGENTS.md` R2).
 
-## 8. Specifications Not Yet Written (Added by Later Milestones)
+## 9. Specifications Not Yet Written (Added by Later Milestones)
 
 | Planned document | Milestone | Note |
 |---|---|---|
-| Standard library API specifications (core/alloc/std, C standard library, POSIX) | M2–M7 | Per-module specifications and error codes |
 | Target description format (machine-readable `targets/database`) | M6 | Companion to the tier matrix |
 | Package index protocol and binding generation | M8–M9 | Cross-language wrapping, signing, auditing |
 | Tool protocol and format specifications (LSP/DAP, formatting, doc comments) | M8–M10 | Self-built, compatible with standard protocols |
 
-## 9. Conformance Checks and Related Documents (Non-Normative)
+## 10. Conformance Checks and Related Documents (Non-Normative)
 
 - The specification self-checks are defined by the M0 gate: every stable error code cited in the documents is registered in [`diagnostics/codes.md`](diagnostics/codes.md), no forbidden wording appears in the body, no VM-isolation specification directory or VM-mandate wording remains, and internal Markdown links resolve (see [`gates/README.md`](gates/README.md)).
 - Directory completeness and milestone ordering are defined in [`gates/README.md`](gates/README.md); terminology is defined in [`glossary/README.md`](glossary/README.md); the documentation index is in [`docs/en/README.md`](../../docs/en/README.md).
