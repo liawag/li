@@ -4,6 +4,13 @@ All notable changes to li are documented in this file. Versions follow semantic 
 
 ## [Unreleased]
 
+## [1.0.9] - 2027-01-02
+
+### Added
+
+- Repository links for GitHub, Gitea (`https://gitea.com/liawag/li`), and Codeberg (`https://codeberg.org/liawag/li`) in `README.md`, `README.zh-CN.md`, and the website hero and footer.
+- Expanded website homepage with a scale metrics grid (34,681 C11 lines, 0 VMs, 5 native backends, 4 output formats, 134 official packages, 20 domain categories, 134 error codes, 25 CTest suites), three additional advantage cards, four more comparison rows, and benchmark highlight cards.
+
 ## [1.0.8] - 2027-01-02
 
 ### Added

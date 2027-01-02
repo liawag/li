@@ -30,9 +30,11 @@ export interface SearchEntry {
 export const SITE = {
   name: "li",
   github: "https://github.com/liawag/li",
+  gitea: "https://gitea.com/liawag/li",
+  codeberg: "https://codeberg.org/liawag/li",
   releases: "https://github.com/liawag/li/releases",
   issues: "https://github.com/liawag/li/issues",
-  version: "1.0.8",
+  version: "1.0.9",
   installCommand:
     "curl -fsSL https://raw.githubusercontent.com/liawag/li/main/install.sh | sh",
 };

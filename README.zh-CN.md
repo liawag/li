@@ -4,11 +4,13 @@
 
 li 是一个面向静态类型双语编程语言的自研编译器与工具链。它直接生成原生可执行文件，不使用虚拟机；词法器、语法器、语义检查器、IR、优化器、原生后端、目标格式、静态链接器、运行时与包管理工具均以 C11 在本仓库内实现。
 
+仓库：[GitHub](https://github.com/liawag/li) · 镜像：[Gitea](https://gitea.com/liawag/li) · [Codeberg](https://codeberg.org/liawag/li)
+
 文档：[docs/README.zh-CN.md](docs/README.zh-CN.md) · 官网源码：[website/](website/)
 
 ## 当前状态
 
-当前发布版本：**1.0.8**。
+当前发布版本：**1.0.9**。
 
 > **实现边界。** 编译器实现了语言规范的一个子集。当前前端支持 `i32`/`bool`/`()`、函数、`let`/`if`/`while`/`return`、模块与 FFI 声明；结构体、浮点执行、完整数组/字符串与泛型已在规范中定义但尚未实现。准确范围见[当前实现边界](docs/architecture/README.zh-CN.md#6-当前实现边界)。
 

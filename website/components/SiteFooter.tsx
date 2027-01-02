@@ -21,6 +21,8 @@ const FOOTER = {
       development: "Development guide",
       benchmarks: "Benchmarks",
       github: "GitHub repository",
+      gitea: "Gitea mirror",
+      codeberg: "Codeberg mirror",
       releases: "Releases",
       issues: "Issue tracker",
       changelog: "Changelog",
@@ -38,6 +40,8 @@ const FOOTER = {
       development: "开发指南",
       benchmarks: "性能基准",
       github: "GitHub 仓库",
+      gitea: "Gitea 镜像",
+      codeberg: "Codeberg 镜像",
       releases: "发布版本",
       issues: "问题跟踪",
       changelog: "变更日志",
@@ -72,6 +76,12 @@ export default function SiteFooter({ locale }: SiteFooterProps) {
           <h3>{copy.project}</h3>
           <a href={SITE.github} target="_blank" rel="noreferrer">
             {copy.links.github}
+          </a>
+          <a href={SITE.gitea} target="_blank" rel="noreferrer">
+            {copy.links.gitea}
+          </a>
+          <a href={SITE.codeberg} target="_blank" rel="noreferrer">
+            {copy.links.codeberg}
           </a>
           <a href={SITE.releases} target="_blank" rel="noreferrer">
             {copy.links.releases}

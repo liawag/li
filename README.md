@@ -4,11 +4,13 @@ English | [简体中文](README.zh-CN.md)
 
 li is a self-built compiler and toolchain for a statically typed, bilingual programming language. It emits native executables directly without a virtual machine, and its lexer, parser, semantic checker, IR, optimizer, native backends, object format, static linker, runtime, and package tools are all implemented in this repository in C11.
 
+Repository: [GitHub](https://github.com/liawag/li) · Mirrors: [Gitea](https://gitea.com/liawag/li) · [Codeberg](https://codeberg.org/liawag/li)
+
 Documentation: [docs/README.md](docs/README.md) · Website source: [website/](website/)
 
 ## Status
 
-Current release: **1.0.8**.
+Current release: **1.0.9**.
 
 > **Implementation boundary.** The compiler implements a subset of the language specification. The current front end supports `i32`/`bool`/`()`, functions, `let`/`if`/`while`/`return`, modules, and FFI declarations; structs, floating-point execution, full arrays/strings, and generics are specified but not implemented. See the [implementation boundary](docs/architecture/README.md#6-current-implementation-boundary) for the exact scope.
 

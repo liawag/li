@@ -34,6 +34,24 @@ const COPY = {
     lead: "li is a compiler and toolchain for a statically typed, bilingual language. One C11 codebase covers lexing, parsing, semantics, IR, optimization, native code generation, linking, runtime, packaging, and documentation.",
     primary: "Read the documentation",
     secondary: "View on GitHub",
+    reposLabel: "Repositories",
+    repoGithub: "GitHub",
+    repoGitea: "Gitea mirror",
+    repoCodeberg: "Codeberg mirror",
+    numbersKicker: "Scale",
+    numbersTitle: "A full toolchain, not a prototype wrapper.",
+    numbersLead:
+      "The repository ships the compiler, linker, runtime, tools, package manager, library tree, tests, and paired documentation as one auditable system.",
+    numbers: [
+      { value: "34,681", label: "lines of C11 in src/ and include/" },
+      { value: "0", label: "virtual machines in the delivered path" },
+      { value: "5", label: "native backends: x86_64, aarch64, riscv64, armv7, thumbv7em" },
+      { value: "4", label: "output formats: ELF64, ELF32, PE32+, Mach-O" },
+      { value: "134", label: "official library packages" },
+      { value: "20", label: "top-level library domain categories" },
+      { value: "134", label: "registered stable error codes" },
+      { value: "25", label: "CTest suites in the release build" },
+    ],
     installLabel: "Install the latest release",
     stats: [
       { value: "0", label: "virtual machines" },
@@ -143,6 +161,21 @@ const COPY = {
         title: "Supply chain built into the tool",
         body: "Manifest and lockfile validation, Ed25519 signing, content-addressed package installation, audit statistics, and 134 official bilingual library packages ship with the toolchain.",
       },
+      {
+        index: "07",
+        title: "20 domain categories, 134 official packages",
+        body: "The library tree spans 20 top-level domains from system and concurrency to AI, security, and FFI, with 134 official packages under libs/ carrying bilingual docs and manifest metadata.",
+      },
+      {
+        index: "08",
+        title: "Six tools, one distribution",
+        body: "li, li-fmt, li-lint, li-doc, li-lsp, and li-dap ship together with package management, lockfiles, and the capability sandbox instead of being assembled from separate projects.",
+      },
+      {
+        index: "09",
+        title: "Engineering that can be audited",
+        body: "68 Markdown documents in 34 English/Chinese pairs, 134 registered error codes, 25 CTest suites, and reproducible release archives for 20 targets keep every claim checkable.",
+      },
     ],
     comparisonTitle: "li compared with C, Rust, and Go",
     comparisonLead:
@@ -184,6 +217,26 @@ const COPY = {
         "Language subset: structs, floating-point execution, full arrays/strings, and generics are specified but not implemented; 134 official library packages.",
         "Mature, complete languages with large ecosystems.",
       ],
+      [
+        "Native targets and formats",
+        "Five native backends (x86_64, aarch64, riscv64, armv7, thumbv7em) and LIOBJ1 linking to ELF64, ELF32, PE32+, and Mach-O; releases publish 20 target archives.",
+        "Usually depend on LLVM/GCC and platform linkers; cross builds need external sysroots.",
+      ],
+      [
+        "Tooling in the box",
+        "li-fmt, li-lint, li-doc, li-lsp, li-dap, package manager, sandbox, and runtime are delivered together.",
+        "Usually separate packages and third-party tools.",
+      ],
+      [
+        "Diagnostics and documentation",
+        "134 registered stable error codes; 68 Markdown files in 34 English/Chinese pairs; the documentation site renders the same sources.",
+        "Varies by project; often English-only and separately maintained.",
+      ],
+      [
+        "License",
+        "Apache-2.0 for the compiler, toolchain, and all 134 official libraries.",
+        "Mixed or dual licenses across toolchains and ecosystems.",
+      ],
     ],
     benchmarksKicker: "Measured data",
     benchmarksTitle: "Real numbers from the 2027-01-02 benchmark record.",
@@ -210,6 +263,12 @@ const COPY = {
         value: "88.90 ms",
         detail: "P95, P50 86.91 ms; 7,499/7,501 functions reused; 20 samples",
       },
+    ],
+    scoreCards: [
+      { value: "1.134×", label: "geometric mean vs C -O3", detail: "4 supplementary microbenchmarks, P50, 30 samples" },
+      { value: "1.420×", label: "geometric mean vs Rust --release", detail: "minimum single-case ratio 1.270×" },
+      { value: "1.901 s", label: "1M-line cold build P95", detail: "P50 1.834 s; peak RSS 472,180 KB" },
+      { value: "88.90 ms", label: "60k-line incremental rebuild P95", detail: "P50 86.91 ms; 7,499/7,501 functions reused" },
     ],
     benchmarkCaveat:
       "Scope note: these four kernels are supplementary microbenchmarks (0.3–1.3 ms per run, so process startup is a visible share) and are not part of benchmark suite v1. None of the ten suite v1 kernels is implemented, and the formal runtime gate remains unevaluated.",
@@ -244,6 +303,24 @@ const COPY = {
     lead: "li 是面向静态类型双语编程语言的编译器与工具链。同一套 C11 代码覆盖词法、语法、语义、IR、优化、原生代码生成、链接、运行时、包管理与文档。",
     primary: "阅读文档",
     secondary: "在 GitHub 查看",
+    reposLabel: "仓库",
+    repoGithub: "GitHub",
+    repoGitea: "Gitea 镜像",
+    repoCodeberg: "Codeberg 镜像",
+    numbersKicker: "规模",
+    numbersTitle: "完整工具链，而不是原型包装。",
+    numbersLead:
+      "仓库把编译器、链接器、运行时、工具、包管理、官方库树、测试与成对文档作为一套可审计的系统交付。",
+    numbers: [
+      { value: "34,681", label: "src/ 与 include/ 的 C11 代码行数" },
+      { value: "0", label: "交付路径中的虚拟机" },
+      { value: "5", label: "原生后端：x86_64、aarch64、riscv64、armv7、thumbv7em" },
+      { value: "4", label: "输出格式：ELF64、ELF32、PE32+、Mach-O" },
+      { value: "134", label: "官方库包" },
+      { value: "20", label: "官方库一级领域分类" },
+      { value: "134", label: "已登记的稳定错误码" },
+      { value: "25", label: "发布构建中的 CTest 套件" },
+    ],
     installLabel: "安装最新发布版本",
     stats: [
       { value: "0", label: "虚拟机" },
@@ -353,6 +430,21 @@ const COPY = {
         title: "工具链内置供应链能力",
         body: "清单与锁文件校验、Ed25519 签名、内容寻址包安装、审计统计以及 134 个带双语文档的官方库包随工具链提供。",
       },
+      {
+        index: "07",
+        title: "20 个领域分类，134 个官方库包",
+        body: "官方库树覆盖从系统、并发到 AI、安全与 FFI 的 20 个一级领域，libs/ 下 134 个官方包均带双语文档与清单元数据。",
+      },
+      {
+        index: "08",
+        title: "六个工具，一次交付",
+        body: "li、li-fmt、li-lint、li-doc、li-lsp、li-dap 与包管理、锁文件、能力沙箱一起交付，而不是拼装多个独立项目。",
+      },
+      {
+        index: "09",
+        title: "可审计的工程体系",
+        body: "68 份 Markdown 文档组成 34 对中英文文档、134 个已登记错误码、25 个 CTest 套件，以及 20 个目标的可复现发布归档，让每项声明都可核验。",
+      },
     ],
     comparisonTitle: "li 与 C、Rust、Go 的对比",
     comparisonLead:
@@ -394,6 +486,26 @@ const COPY = {
         "语言子集：结构体、浮点执行、完整数组/字符串与泛型已在规范中定义但尚未实现；官方库包 134 个。",
         "成熟完整的语言与庞大生态。",
       ],
+      [
+        "原生目标与格式",
+        "五个原生后端（x86_64、aarch64、riscv64、armv7、thumbv7em），LIOBJ1 链接输出 ELF64、ELF32、PE32+ 与 Mach-O；发布提供 20 个目标归档。",
+        "通常依赖 LLVM/GCC 与平台链接器，交叉构建需要外部 sysroot。",
+      ],
+      [
+        "开箱即用的工具",
+        "li-fmt、li-lint、li-doc、li-lsp、li-dap、包管理、沙箱与运行时一起交付。",
+        "通常由多个独立包与第三方工具拼装。",
+      ],
+      [
+        "诊断与文档",
+        "134 个已登记稳定错误码；68 份 Markdown 文档组成 34 对中英文文档；官网直接渲染同一份源文件。",
+        "因项目而异，常见只有英文且单独维护。",
+      ],
+      [
+        "许可证",
+        "编译器、工具链与全部 134 个官方库统一为 Apache-2.0。",
+        "工具链与生态常混用多种或双许可证。",
+      ],
     ],
     benchmarksKicker: "实测数据",
     benchmarksTitle: "来自 2027-01-02 基准记录的真实数据。",
@@ -420,6 +532,12 @@ const COPY = {
         value: "88.90 毫秒",
         detail: "P95，P50 86.91 毫秒；复用 7,499/7,501 个函数；20 次采样",
       },
+    ],
+    scoreCards: [
+      { value: "1.134×", label: "相对 C -O3 几何平均", detail: "4 项补充微型基准，P50，30 次采样" },
+      { value: "1.420×", label: "相对 Rust --release 几何平均", detail: "单项最低比值 1.270×" },
+      { value: "1.901 秒", label: "100 万行冷编译 P95", detail: "P50 1.834 秒；峰值 RSS 472,180 KB" },
+      { value: "88.90 毫秒", label: "6 万行增量重建 P95", detail: "P50 86.91 毫秒；复用 7,499/7,501 个函数" },
     ],
     benchmarkCaveat:
       "范围说明：这 4 项属于补充微型基准（单次运行 0.3–1.3 毫秒，进程启动占可见比例），不属于基准集第一版；第一版的 10 项基准均未实现，正式运行时门禁保持未判定。",
@@ -491,6 +609,12 @@ echo $?`;
                 {copy.secondary}
               </a>
             </div>
+            <div className="hero-repos">
+              <span>{copy.reposLabel}</span>
+              <a href={SITE.github} target="_blank" rel="noreferrer">{copy.repoGithub}</a>
+              <a href={SITE.gitea} target="_blank" rel="noreferrer">{copy.repoGitea}</a>
+              <a href={SITE.codeberg} target="_blank" rel="noreferrer">{copy.repoCodeberg}</a>
+            </div>
             <div className="hero-install">
               <div className="hero-install-meta">
                 <span>{copy.installLabel}</span>
@@ -516,6 +640,24 @@ echo $?`;
                 </div>
               ))}
             </dl>
+          </div>
+        </section>
+
+        <section className="section section-soft" id="numbers">
+          <div className="container">
+            <div className="section-head compact">
+              <span className="section-kicker">{copy.numbersKicker}</span>
+              <h2>{copy.numbersTitle}</h2>
+              <p>{copy.numbersLead}</p>
+            </div>
+            <div className="numbers-grid">
+              {copy.numbers.map((item) => (
+                <div className="number-tile" key={item.label}>
+                  <strong>{item.value}</strong>
+                  <span>{item.label}</span>
+                </div>
+              ))}
+            </div>
           </div>
         </section>
 
@@ -587,6 +729,15 @@ echo $?`;
               <span className="section-kicker">{copy.benchmarksKicker}</span>
               <h2>{copy.benchmarksTitle}</h2>
               <p>{copy.benchmarksLead}</p>
+            </div>
+            <div className="score-grid">
+              {copy.scoreCards.map((card) => (
+                <div className="score-card" key={card.label}>
+                  <strong>{card.value}</strong>
+                  <span>{card.label}</span>
+                  <p>{card.detail}</p>
+                </div>
+              ))}
             </div>
             <div className="benchmark-block">
               <h3>{copy.runtimeTableTitle}</h3>
