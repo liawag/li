@@ -26,6 +26,15 @@ pub fn main() -> i32 {
 
 `li check` runs the front end and semantic checks without producing a binary. `li build` emits a statically linked native executable for x86_64 Linux by default.
 
+The same minimal program in Chinese keywords:
+
+```li
+@entry(main)
+公开 函 主() -> i32 {
+    返回 42;
+}
+```
+
 ## 2. Source Items, Visibility, and Keywords
 
 - Top-level items require explicit visibility: `pub` or `priv`.
@@ -74,6 +83,27 @@ pub fn main() -> i32 {
 }
 ```
 
+The same program in Chinese keywords:
+
+```li
+@entry(main)
+公开 函 主() -> i32 {
+    令 可变 和: i32 = 0;
+    令 可变 甲: i32 = 0;
+    当 甲 < 10 {
+        甲 = 甲 + 1;
+        若 甲 % 2 == 0 {
+            继续;
+        }
+        若 甲 > 7 {
+            跳出;
+        }
+        和 = 和 + 甲;
+    }
+    返回 和;
+}
+```
+
 - `let x: T = value;` declares an immutable local; `let mut x: T = value;` allows assignment.
 - `if` / `else if` / `else`, `while`, `loop`, `break`, and `continue` are supported.
 - Blocks use `{ }`; statements end with `;`.
@@ -91,6 +121,22 @@ priv fn fact(n: i32) -> i32 {
 @entry(main)
 pub fn main() -> i32 {
     return fact(4);
+}
+```
+
+The same program in Chinese keywords:
+
+```li
+私有 函 阶乘(n: i32) -> i32 {
+    若 n <= 1 {
+        返回 1;
+    }
+    返回 n * 阶乘(n - 1);
+}
+
+@entry(main)
+公开 函 主() -> i32 {
+    返回 阶乘(4);
 }
 ```
 
@@ -112,6 +158,22 @@ pub fn main() -> i32 {
 }
 ```
 
+The same program in Chinese keywords:
+
+```li
+公开 结构 点 {
+    公开 横: i32,
+    公开 纵: i32,
+}
+
+@entry(main)
+公开 函 主() -> i32 {
+    令 可变 p: 点 = 点 { 横: 10, 纵: 32 };
+    p.横 = p.横 + 5;
+    返回 p.横 + p.纵 - 5;
+}
+```
+
 Current struct support: scalar fields (`i32`, `bool`, `f32`, `f64`), nested structs with scalar leaves, local variables, struct literals in `let` initializers, field reads, and mutable field assignments. Struct parameters and returns and arrays inside structs are not implemented yet.
 
 ## 7. Fixed-Size Arrays
@@ -126,6 +188,21 @@ pub fn main() -> i32 {
         return 1;
     }
     return a[1] * 10 + 2;
+}
+```
+
+The same program in Chinese keywords:
+
+```li
+@entry(main)
+公开 函 主() -> i32 {
+    令 可变 甲: [i32; 3] = [1, 2, 3];
+    甲[1] = 甲[0] + 甲[2];
+    令 浮: [f64; 2] = [1.5, 2.5];
+    若 浮[0] + 浮[1] != 4.0 {
+        返回 1;
+    }
+    返回 甲[1] * 10 + 2;
 }
 ```
 

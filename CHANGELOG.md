@@ -4,6 +4,12 @@ All notable changes to li are documented in this file. Versions follow semantic 
 
 ## [Unreleased]
 
+## [1.6.2] - 2027-01-02
+
+### Added
+
+- Chinese-keyword counterparts for the quickstart, control-flow, function, struct, and array examples throughout `docs/guide/README.md` and `docs/guide/README.zh-CN.md`, so Chinese syntax is shown beside every English example instead of only in a separate appendix.
+
 ## [1.6.1] - 2027-01-02
 
 ### Added
