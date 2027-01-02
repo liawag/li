@@ -672,6 +672,44 @@ static const li_type *check_expr_inner(sema *s, li_expr *e,
                        "assignment target must be a variable");
             return li_ty_error();
         }
+        if (target->kind == LI_EXPR_INDEX &&
+            target->u.index.base != NULL &&
+            target->u.index.base->kind == LI_EXPR_IDENT) {
+            li_expr *base = target->u.index.base;
+            int idx = find_local(s, base->u.ident.name, base->u.ident.len);
+            if (idx < 0) {
+                sema_error(s, base->line, base->col, "LI-NAME-0001",
+                           "undeclared variable '%.*s'",
+                           (int)base->u.ident.len, base->u.ident.name);
+                return li_ty_error();
+            }
+            local_var *v = &s->locals[idx];
+            if (v->type == NULL || v->type->kind != LI_TK_ARRAY ||
+                target->u.index.index == NULL ||
+                target->u.index.index->kind != LI_EXPR_INT ||
+                target->u.index.index->u.int_value >= v->type->array_len) {
+                sema_error(s, target->line, target->col, "LI-TYPE-0001",
+                           "array assignment requires a local array and a constant in-range index");
+                return li_ty_error();
+            }
+            if (!v->is_mut) {
+                sema_error(s, target->line, target->col, "LI-OWN-0001",
+                           "cannot assign to immutable array variable '%.*s'",
+                           (int)v->len, v->name);
+            }
+            base->u.ident.slot = v->slot;
+            target->type = v->type->elem;
+            const li_type *vt = check_expr(s, e->u.assign.value, v->type->elem);
+            if (is_err(vt)) {
+                return li_ty_error();
+            }
+            if (!li_type_equal(vt, v->type->elem)) {
+                sema_error(s, e->line, e->col, "LI-TYPE-0001",
+                           "assignment type does not match array element type");
+                return li_ty_error();
+            }
+            return v->type->elem;
+        }
         if (target->kind == LI_EXPR_FIELD &&
             target->u.field.base != NULL &&
             target->u.field.base->kind == LI_EXPR_IDENT) {
@@ -1129,6 +1167,13 @@ static const li_type *check_expr_inner(sema *s, li_expr *e,
                        "LI-TYPE-0001", "array index must be an integer");
             return li_ty_error();
         }
+        if (e->u.index.base->kind != LI_EXPR_IDENT ||
+            e->u.index.index->kind != LI_EXPR_INT ||
+            e->u.index.index->u.int_value >= bt->array_len) {
+            sema_error(s, e->line, e->col, "LI-TYPE-0001",
+                       "array access currently requires a local array and a constant in-range index");
+            return li_ty_error();
+        }
         return bt->elem;
     }
     case LI_EXPR_FIELD: {
@@ -1334,7 +1379,16 @@ static void check_stmt(sema *s, const li_stmt *stmt,
         }
         size_t slots_needed = 1;
         const li_struct_def *let_sd = struct_def_of_type(s, final_type);
-        if (let_sd != NULL) {
+        if (final_type != NULL && final_type->kind == LI_TK_ARRAY) {
+            if (stmt->u.let.init == NULL ||
+                stmt->u.let.init->kind != LI_EXPR_ARRAY) {
+                sema_error(s, stmt->line, stmt->col, "LI-TYPE-0001",
+                           "array locals must be initialized by an array literal");
+            }
+            slots_needed = final_type->array_len == 0
+                               ? 1
+                               : (size_t)final_type->array_len;
+        } else if (let_sd != NULL) {
             if (stmt->u.let.init == NULL ||
                 stmt->u.let.init->kind != LI_EXPR_STRUCT_LIT) {
                 sema_error(s, stmt->line, stmt->col, "LI-TYPE-0001",

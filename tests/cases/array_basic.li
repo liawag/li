@@ -1,0 +1,11 @@
+// 中文：定长数组字面量、常量下标读写与浮点元素端到端用例。
+// English: fixed-size array literal, constant-index read/write, and float element end-to-end case.
+@entry(main)
+pub fn main() -> i32 {
+    let mut a: [i32; 3] = [1, 2, 3];
+    a[1] = a[0] + a[2];
+    if a[1] != 4 { return 1; }
+    let f: [f64; 2] = [1.5, 2.5];
+    if f[0] + f[1] != 4.0 { return 2; }
+    return a[1] * 10 + 2;
+}

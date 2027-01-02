@@ -4,6 +4,12 @@ All notable changes to li are documented in this file. Versions follow semantic 
 
 ## [Unreleased]
 
+## [1.4.0] - 2027-01-02
+
+### Added
+
+- Fixed-size scalar arrays on x86_64 Linux: local array literals (`[1, 2, 3]`), constant-index reads (`a[0]`), and mutable constant-index assignments (`a[1] = ...`) for `i32`/`bool`/`f32`/`f64` elements. Arrays are flattened into consecutive slots by semantic analysis. Dynamic indexing, array parameters/returns, strings, and generics remain unimplemented.
+
 ## [1.3.0] - 2027-01-02
 
 ### Added

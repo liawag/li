@@ -124,7 +124,7 @@ const COPY = {
     sourceLabel: "From source",
     boundaryTitle: "Implementation boundary",
     boundaryBody:
-      "The compiler implements a subset of the language specification: i32, bool, unit, f32/f64 (arithmetic, comparisons, parameters, and returns on x86_64 Linux), functions, let/if/while/return, modules, FFI declarations, and structs with scalar fields (local variables, literals, field reads/writes). Full arrays and strings and generics are specified but not yet implemented.",
+      "The compiler implements a subset of the language specification: i32, bool, unit, f32/f64, functions, let/if/while/return, modules, FFI declarations, scalar-field structs, and fixed-size scalar arrays with constant indexing on x86_64 Linux. Strings and generics are specified but not yet implemented.",
     boundaryLink: "Read the implementation boundary",
     advantagesKicker: "Why li",
     advantagesTitle: "What li does differently from mainstream languages.",
@@ -214,7 +214,7 @@ const COPY = {
       ],
       [
         "Language and ecosystem scope",
-        "Language subset: f32/f64 arithmetic and scalar-field structs work on x86_64 Linux; full arrays/strings and generics are specified but not implemented; 134 official library packages.",
+        "Language subset: f32/f64 arithmetic, scalar-field structs, and fixed-size arrays with constant indexing work on x86_64 Linux; strings and generics are specified but not implemented; 134 official library packages.",
         "Mature, complete languages with large ecosystems.",
       ],
       [
@@ -393,7 +393,7 @@ const COPY = {
     sourceLabel: "从源码构建",
     boundaryTitle: "实现边界",
     boundaryBody:
-      "编译器实现了语言规范的一个子集：i32、bool、unit、f32/f64（在 x86_64 Linux 上支持算术、比较、参数与返回值）、函数、let/if/while/return、模块、FFI 声明，以及带标量字段的结构体（局部变量、字面量、字段读写）。完整数组与字符串以及泛型已在规范中定义，但尚未实现。",
+      "编译器实现了语言规范的一个子集：i32、bool、unit、f32/f64、函数、let/if/while/return、模块、FFI 声明、标量字段结构体，以及支持常量下标的定长标量数组（x86_64 Linux）。字符串与泛型已在规范中定义，但尚未实现。",
     boundaryLink: "阅读实现边界",
     advantagesKicker: "为什么是 li",
     advantagesTitle: "li 与主流语言的不同之处。",
@@ -483,7 +483,7 @@ const COPY = {
       ],
       [
         "语言与生态范围",
-        "语言子集：f32/f64 算术与标量字段结构体已在 x86_64 Linux 实现；完整数组/字符串与泛型已在规范中定义但尚未实现；官方库包 134 个。",
+        "语言子集：f32/f64 算术、标量字段结构体与常量下标定长数组已在 x86_64 Linux 实现；字符串与泛型已在规范中定义但尚未实现；官方库包 134 个。",
         "成熟完整的语言与庞大生态。",
       ],
       [

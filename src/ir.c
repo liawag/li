@@ -406,6 +406,14 @@ static int lower_expr(ir_builder *b, const li_expr *e)
             int slot = e->u.assign.target->u.field.base->u.ident.slot +
                        (int)e->u.assign.target->u.field.field_index;
             emit_store(b, slot, value, fl);
+        } else if (e->u.assign.target->kind == LI_EXPR_INDEX &&
+                   e->u.assign.target->u.index.base != NULL &&
+                   e->u.assign.target->u.index.base->kind == LI_EXPR_IDENT &&
+                   e->u.assign.target->u.index.index != NULL &&
+                   e->u.assign.target->u.index.index->kind == LI_EXPR_INT) {
+            int slot = e->u.assign.target->u.index.base->u.ident.slot +
+                       (int)e->u.assign.target->u.index.index->u.int_value;
+            emit_store(b, slot, value, fl);
         }
         return value;
     }
@@ -415,9 +423,19 @@ static int lower_expr(ir_builder *b, const li_expr *e)
     case LI_EXPR_BORROW:
     case LI_EXPR_DEREF:
     case LI_EXPR_TUPLE:
-    case LI_EXPR_ARRAY:
-    case LI_EXPR_INDEX:
     case LI_EXPR_STRUCT_LIT:
+    case LI_EXPR_ARRAY:
+        mark_unsupported(b);
+        return emit_const(b, 0);
+    case LI_EXPR_INDEX:
+        if (e->u.index.base != NULL &&
+            e->u.index.base->kind == LI_EXPR_IDENT &&
+            e->u.index.index != NULL &&
+            e->u.index.index->kind == LI_EXPR_INT) {
+            int slot = e->u.index.base->u.ident.slot +
+                       (int)e->u.index.index->u.int_value;
+            return emit_load(b, slot, type_flags(e->type));
+        }
         mark_unsupported(b);
         return emit_const(b, 0);
     case LI_EXPR_FIELD:
@@ -462,6 +480,27 @@ static void lower_stmt(ir_builder *b, const li_stmt *s)
 {
     switch (s->kind) {
     case LI_STMT_LET: {
+        if (s->u.let.init != NULL &&
+            s->u.let.init->kind == LI_EXPR_ARRAY) {
+            const li_type *lt = s->u.let.declared_type != NULL
+                                    ? s->u.let.declared_type
+                                    : s->u.let.init->type;
+            if (lt == NULL || lt->kind != LI_TK_ARRAY) {
+                mark_unsupported(b);
+                break;
+            }
+            for (uint32_t ai = 0; ai < s->u.let.init->u.array.count; ai++) {
+                uint8_t afl = type_flags(lt->elem);
+                int slot = s->u.let.slot + (int)ai;
+                if (slot >= 0 && slot < b->local_count) {
+                    b->local_float[slot] =
+                        (afl & LI_IR_FLAG_FLOAT) != 0 ? 1u : 0u;
+                }
+                int v = lower_expr(b, s->u.let.init->u.array.items[ai]);
+                emit_store(b, slot, v, afl);
+            }
+            break;
+        }
         if (s->u.let.init != NULL &&
             s->u.let.init->kind == LI_EXPR_STRUCT_LIT) {
             const li_struct_def *sd = find_struct_ir(
