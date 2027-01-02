@@ -2,7 +2,7 @@
 
 **Simplified Chinese edition: [README.zh-CN.md](README.zh-CN.md)** · English edition (this file)
 
-> **Current status**: **M0** (specification freeze, 0.1.0), **M1** (basic compiler frontend, 0.2.0), **M2** (type system and ownership, 0.3.0), **M3** (self-built IR and all-domain semantic smoke tests, 0.4.0), and **M4** (first native backend x86_64, 0.5.0) are complete; **M5** (optimizer and performance targets, 0.6.0) is next. The repository is not yet a complete usable compiler.
+> **Current status**: **M0** (specification freeze, 0.1.0), **M1** (basic compiler frontend, 0.2.0), **M2** (type system and ownership, 0.3.0), **M3** (self-built IR and all-domain semantic smoke tests, 0.4.0), and **M4** (first native backend x86_64, 0.5.0) are complete; **M5** (optimizer and performance work) implementation is delivered with local verification, while its formal high-spec benchmark-host performance gates and compile-speed gates remain unverified, so M5 is not yet marked accepted and M6 is not started. The repository is not yet a complete usable compiler.
 >
 > Milestone records, acceptance evidence, and known limitations are indexed in [`docs/en/README.md`](docs/en/README.md).
 
@@ -47,7 +47,7 @@ The M3 IR interpreter/bytecode is a development-time internal semantic-smoke and
 |---|---|
 | [`AGENTS.md`](AGENTS.md) | Binding working rules and document conventions |
 | [`笔记.md`](笔记.md) | Live notes, decision log, and progress |
-| [`docs/en/README.md`](docs/en/README.md) | Documentation index and milestone records (M0–M4; later records added as `mN.md`) |
+| [`docs/en/README.md`](docs/en/README.md) | Documentation index and milestone records (M0–M5; later records added as `mN.md`) |
 | [`spec/en/README.md`](spec/en/README.md) | Master index of normative specifications (all M0 specifications; M4 additions registered there) |
 
 Chinese editions live under `spec/zh-CN/` and `docs/zh-CN/` with the same relative paths as the English trees.
