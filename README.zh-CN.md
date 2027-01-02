@@ -6,11 +6,13 @@ li 是一个面向静态类型双语编程语言的自研编译器与工具链�
 
 仓库：[GitHub](https://github.com/liawag/li) · 镜像：[Gitea](https://gitea.com/liawag/li) · [Codeberg](https://codeberg.org/liawag/li)
 
+官网：<https://liawag.github.io/li/>
+
 文档：[docs/README.zh-CN.md](docs/README.zh-CN.md) · 官网源码：[website/](website/)
 
 ## 当前状态
 
-当前发布版本：**1.0.9**。
+当前发布版本：**1.0.10**。
 
 > **实现边界。** 编译器实现了语言规范的一个子集。当前前端支持 `i32`/`bool`/`()`、函数、`let`/`if`/`while`/`return`、模块与 FFI 声明；结构体、浮点执行、完整数组/字符串与泛型已在规范中定义但尚未实现。准确范围见[当前实现边界](docs/architecture/README.zh-CN.md#6-当前实现边界)。
 
@@ -91,7 +93,8 @@ echo $?
 | [语言规范](docs/specification/language/README.zh-CN.md) | 词法、语法、类型、内存、并发、错误、FFI 与模块规范 |
 | [开发指南](docs/development/README.zh-CN.md) | 构建、测试、调试、CI、发布与门禁流程 |
 | [基准](docs/benchmarks/README.zh-CN.md) | 基准环境、测量方法与阈值 |
-| [官网源码](website/README.md) | Next.js 站点：默认英文、中文路由、浅色与深色主题 |
+| [官网](https://liawag.github.io/li/) | 在线文档网站：默认英文、中文路由、浅色与深色主题 |
+| [官网源码](website/README.zh-CN.md) | Next.js 官网源码与构建说明 |
 
 仓库文档均以英文与简体中文成对维护，官网从同一份文档源渲染两种语言。
 

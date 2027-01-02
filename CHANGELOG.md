@@ -4,6 +4,12 @@ All notable changes to li are documented in this file. Versions follow semantic 
 
 ## [Unreleased]
 
+## [1.0.10] - 2027-01-02
+
+### Added
+
+- Website link (`https://liawag.github.io/li/`) in the header and documentation table of `README.md` and `README.zh-CN.md`.
+
 ## [1.0.9] - 2027-01-02
 
 ### Added

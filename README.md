@@ -6,11 +6,13 @@ li is a self-built compiler and toolchain for a statically typed, bilingual prog
 
 Repository: [GitHub](https://github.com/liawag/li) · Mirrors: [Gitea](https://gitea.com/liawag/li) · [Codeberg](https://codeberg.org/liawag/li)
 
+Website: <https://liawag.github.io/li/>
+
 Documentation: [docs/README.md](docs/README.md) · Website source: [website/](website/)
 
 ## Status
 
-Current release: **1.0.9**.
+Current release: **1.0.10**.
 
 > **Implementation boundary.** The compiler implements a subset of the language specification. The current front end supports `i32`/`bool`/`()`, functions, `let`/`if`/`while`/`return`, modules, and FFI declarations; structs, floating-point execution, full arrays/strings, and generics are specified but not implemented. See the [implementation boundary](docs/architecture/README.md#6-current-implementation-boundary) for the exact scope.
 
@@ -91,7 +93,8 @@ The program exits with status `42`. `li check hello.li` runs the front end and s
 | [Language specification](docs/specification/language/README.md) | Lexical, grammar, type, memory, concurrency, error, FFI, and module specifications |
 | [Development guide](docs/development/README.md) | Build, test, debug, CI, release, and gate procedures |
 | [Benchmarks](docs/benchmarks/README.md) | Benchmark environment, measurement methods, and thresholds |
-| [Website source](website/README.md) | Next.js site: default English, Chinese routes, light and dark themes |
+| [Website](https://liawag.github.io/li/) | Online documentation site: default English, Chinese routes, light and dark themes |
+| [Website source](website/README.md) | Next.js site source and build instructions |
 
 All repository documentation is maintained as paired English and Simplified Chinese files. The website renders both languages from the same sources.
 
