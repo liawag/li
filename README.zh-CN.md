@@ -46,7 +46,7 @@ M3 的内部解释器/字节码仅用于语义冒烟与测试：不安装、不�
 | 文档 | 说明 |
 |---|---|
 | [`AGENTS.md`](AGENTS.md) | 强制工作规程与文档约定 |
-| [`笔记.md`](笔记.md) | 实时笔记、决策日志与验证记录（本地忽略文件，不入库） |
+| `笔记.md` | 实时笔记、决策日志与验证记录（本地忽略文件，不入库，仓库内不做链接） |
 | [`docs/quality/README.zh-CN.md`](docs/quality/README.zh-CN.md) | 文档索引与 M0–M10 里程碑记录 |
 | [`docs/README.zh-CN.md`](docs/README.zh-CN.md) | 规范总索引（语言、双语、领域、目标、基准、诊断、清单、权限、门禁、术语） |
 | [`docs/quality/m10.zh-CN.md`](docs/quality/m10.zh-CN.md) | 1.0.0 总验收证据、限制与偏差声明 |
@@ -163,4 +163,4 @@ irm https://raw.githubusercontent.com/liawag/li/main/install.ps1 -OutFile instal
 
 ## 参与
 
-先读 [`AGENTS.md`](AGENTS.md) 与 [`笔记.md`](笔记.md)。所有文档改动必须同步修改相同相对路径下的中文与英文文件，并在提交前运行 `python3 scripts/check_docs.py` 与 `li bilingual-check --root .`。
+先读 [`AGENTS.md`](AGENTS.md) 与本地 `笔记.md`。所有文档改动必须同步修改相同相对路径下的中文与英文文件，并在提交前运行 `python3 scripts/check_docs.py` 与 `li bilingual-check --root .`。

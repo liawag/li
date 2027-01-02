@@ -46,7 +46,7 @@ The M3 internal interpreter/bytecode is for semantic smoke tests and testing onl
 | Document | Purpose |
 |---|---|
 | [`AGENTS.md`](AGENTS.md) | Binding working rules and document conventions |
-| [`笔记.md`](笔记.md) | Live notes, decision log, and verification records (local ignored file, not committed) |
+| `笔记.md` | Live notes, decision log, and verification records (local ignored file, not committed; not linked in the repository) |
 | [`docs/quality/README.md`](docs/quality/README.md) | Milestone record index (M0–M10, non-normative) |
 | [`docs/README.md`](docs/README.md) | Master index of normative specifications (language, bilingual, domains, targets, benchmarks, diagnostics, manifest, permissions, gates, glossary) |
 | [`docs/quality/m10.en.md`](docs/quality/m10.en.md) | 1.0.0 overall acceptance evidence, limitations, and deviation statements |
