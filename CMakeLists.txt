@@ -1,7 +1,7 @@
 # 中文：li 编译器 CMake 构建（Clang 为主机编译器，目标语言 C11）。
 # English: li compiler CMake build (Clang as host compiler, target language C11).
 cmake_minimum_required(VERSION 3.20)
-project(li VERSION 1.0.0 LANGUAGES C)
+project(li VERSION 1.0.1 LANGUAGES C)
 
 find_package(Python3 REQUIRED COMPONENTS Interpreter)
 
@@ -209,6 +209,11 @@ if(UNIX AND NOT APPLE)
         COMMAND ${Python3_EXECUTABLE} ${CMAKE_CURRENT_SOURCE_DIR}/tests/run_pkg_tests.py
     )
     set_tests_properties(pkg_suite PROPERTIES ENVIRONMENT
+        "LI_BIN=$<TARGET_FILE:li>")
+    add_test(NAME bench_suite
+        COMMAND ${Python3_EXECUTABLE} ${CMAKE_CURRENT_SOURCE_DIR}/tests/run_benchmark_tests.py
+    )
+    set_tests_properties(bench_suite PROPERTIES ENVIRONMENT
         "LI_BIN=$<TARGET_FILE:li>")
 endif()
 

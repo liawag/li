@@ -6,7 +6,7 @@ li 是一个自研编译器与工具链，面向静态类型的双语编程语�
 
 ## 当前状态
 
-当前发布版本：**1.0.0**。
+当前发布版本：**1.0.1**。
 
 仓库包含编译器与 CLI（`li`）、独立工具（`li-fmt`、`li-lint`、`li-doc`、`li-lsp`、`li-dap`）、x86_64/aarch64/riscv64/armv7/thumbv7em 原生后端、LIOBJ1 目标格式与静态链接器、C/POSIX 兼容运行时对象、能力沙箱、清单/锁文件/包管理、双语文档检查，以及 `libs/` 下的官方包树。
 
@@ -40,6 +40,7 @@ ctest --test-dir build --output-on-failure
 | `LI_BIN=<build>/li python3 tests/run_tools_tests.py` | 格式化、lint、文档、LSP、DAP、沙箱、双语检查与独立工具 |
 | `LI_BIN=<build>/li python3 tests/run_pkg_tests.py` | 清单、锁文件、签名、包、审计与站点 |
 | `python3 tests/run_cross_tests.py` | 交叉目标对象与可执行文件格式检查 |
+| `LI_BIN=<build>/li python3 tests/run_benchmark_tests.py` | 基准脚本：计时/报告、冷编译/增量编译基准与运行套件冒烟 |
 | `python3 scripts/check_docs.py` | 配对、链接、标题、措辞与错误码登记 |
 | `<build>/li bilingual-check --root .` | 仓库双语检查 |
 | `<build>/li site --check` | 文档站点链接与配对检查 |
@@ -63,7 +64,7 @@ ctest --test-dir build --output-on-failure
 | `li keygen`、`li publish`、`li install` | 密钥、发布到索引、安装包 |
 | `li audit`、`li site`、`li targets` | 审计统计、文档站点、目标描述 |
 
-`li --version` 输出 `li 1.0.0`。
+`li --version` 输出 `li 1.0.1`。
 
 ## 安装
 
@@ -71,13 +72,13 @@ ctest --test-dir build --output-on-failure
 
 ```sh
 curl -fsSL https://raw.githubusercontent.com/liawag/li/main/install.sh | sh
-curl -fsSL https://raw.githubusercontent.com/liawag/li/main/install.sh | sh -s -- --version 1.0.0
+curl -fsSL https://raw.githubusercontent.com/liawag/li/main/install.sh | sh -s -- --version 1.0.1
 ```
 
 ```powershell
 irm https://raw.githubusercontent.com/liawag/li/main/install.ps1 -OutFile install.ps1
 .\install.ps1
-.\install.ps1 -Version 1.0.0
+.\install.ps1 -Version 1.0.1
 ```
 
 Linux/macOS 安装到 `~/.li/versions/<tag>`，启动器为 `~/.li/bin/li`；Windows 安装到 `%USERPROFILE%\.li\versions\<tag>`。发布归档包含编译器二进制与运行所需的随附共享库；`li build` 生成的程序由自研工具链直接写出，不依赖宿主 C 工具链。

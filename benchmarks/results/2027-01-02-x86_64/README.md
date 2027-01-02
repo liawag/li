@@ -35,9 +35,9 @@ taskset -c 0-3 python3 benchmarks/incremental_compile_bench.py \
 
 Raw files: `runtime/` (`metadata.txt`, `results.tsv`, `comparison.tsv`, `summary.txt`, `raw/*.tsv`), `cold-compile.{txt,json}`, `incremental-compile.{txt,json}`, `runtime-console.txt`.
 
-## 3. Runtime Benchmarks (4 of 10 Suite v1 Kernels)
+## 3. Supplementary Runtime Microbenchmarks (4 Kernels)
 
-All four kernels have semantically equivalent li, C, and Rust implementations under `benchmarks/li/`, `benchmarks/c/`, and `benchmarks/rust/`. Values are P50 wall-clock seconds from 30 timed samples after 5 warmups; ratios are reference P50 / li P50 (>1.00 means li faster). Raw samples include process startup.
+These four kernels form a supplementary microbenchmark set and are **not** part of the ten-kernel benchmark suite v1. All four have semantically equivalent li, C, and Rust implementations under `benchmarks/li/`, `benchmarks/c/`, and `benchmarks/rust/`. Values are P50 wall-clock seconds from 30 timed samples after 5 warmups; ratios are reference P50 / li P50 (>1.00 means li faster). Raw samples include process startup.
 
 | Kernel | li P50 (ms) | C -O3 P50 (ms) | Rust P50 (ms) | C/li | Rust/li | C `-march=native`/C |
 |---|---|---|---|---|---|---|
@@ -47,7 +47,7 @@ All four kernels have semantically equivalent li, C, and Rust implementations un
 | `branch_heavy` | 0.554 | 0.602 | 0.803 | 1.088 | 1.450 | 0.961 |
 | Geometric mean | — | — | — | 1.134355 | 1.419829 | — |
 
-Against the formal criteria in `docs/benchmarks/README.md` §4.1, this implemented subset meets them: geometric mean >1.00 against both C `-O3` and Rust, and no single case below 0.95. The full suite gate is **not evaluated** because 6 of 10 kernels are not implemented; see `docs/benchmarks/README.md` §4.2 for the blocking language features.
+Against the numeric criteria in `docs/benchmarks/README.md` §4.1, this supplementary set meets them: geometric mean >1.00 against both C `-O3` and Rust, and no single case below 0.95. The formal suite gate is **not evaluated** because none of the ten benchmark suite v1 kernels is implemented; see `docs/benchmarks/README.md` §4.2 for the blocking language features.
 
 ## 4. Cold Compile (1,000,000 Lines)
 
@@ -76,6 +76,6 @@ Against the threshold in `docs/benchmarks/README.md` §5.2 (P95 < 100 ms with ca
 
 ## 6. Limits of This Evidence
 
-- The runtime suite covers 4 of 10 kernels; the full performance gate remains blocked by missing language features listed in `docs/benchmarks/README.md` §4.2.
+- The runtime measurements cover only the four supplementary microbenchmarks; none of the ten benchmark suite v1 kernels is implemented, so the formal runtime performance gate remains unevaluated (see `docs/benchmarks/README.md` §4.2).
 - Measurements were taken on a container host with 4-CPU affinity and ~8.2 GiB RAM, not on a separately provisioned physical benchmark machine; exact kernel, CPU model, compiler versions, and commands are recorded above.
 - These results cover x86_64 Linux only; Tier 2/3 targets remain unverified on real hardware.

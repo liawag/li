@@ -6,7 +6,7 @@ li is a self-built compiler and toolchain for a statically typed, bilingual prog
 
 ## Status
 
-Current release: **1.0.0**.
+Current release: **1.0.1**.
 
 The repository contains the compiler and CLI (`li`), standalone tools (`li-fmt`, `li-lint`, `li-doc`, `li-lsp`, `li-dap`), native backends for x86_64, aarch64, riscv64, armv7, and thumbv7em, the LIOBJ1 object format and static linker, a C/POSIX compatibility runtime object, a capability sandbox, manifest/lockfile/package management, bilingual documentation checks, and the official package tree under `libs/`.
 
@@ -40,6 +40,7 @@ Additional test entry points:
 | `LI_BIN=<build>/li python3 tests/run_tools_tests.py` | Formatter, linter, doc, LSP, DAP, sandbox, bilingual check, standalone tools |
 | `LI_BIN=<build>/li python3 tests/run_pkg_tests.py` | Manifest, lockfile, signing, packages, audit, site |
 | `python3 tests/run_cross_tests.py` | Cross-target object and executable format checks |
+| `LI_BIN=<build>/li python3 tests/run_benchmark_tests.py` | Benchmark scripts: timer/report, cold/incremental benchmarks, runtime suite smoke |
 | `python3 scripts/check_docs.py` | Pairing, links, headings, wording, error-code registration |
 | `<build>/li bilingual-check --root .` | Repository bilingual checks |
 | `<build>/li site --check` | Documentation site link/pairing check |
@@ -63,7 +64,7 @@ See [`docs/development/README.md`](docs/development/README.md) for details and d
 | `li keygen`, `li publish`, `li install` | Keys, publishing to an index, package installation |
 | `li audit`, `li site`, `li targets` | Audit statistics, documentation site, target descriptions |
 
-`li --version` prints `li 1.0.0`.
+`li --version` prints `li 1.0.1`.
 
 ## Installation
 
@@ -71,13 +72,13 @@ Installers download a GitHub Release archive, verify its SHA-256 checksum, and i
 
 ```sh
 curl -fsSL https://raw.githubusercontent.com/liawag/li/main/install.sh | sh
-curl -fsSL https://raw.githubusercontent.com/liawag/li/main/install.sh | sh -s -- --version 1.0.0
+curl -fsSL https://raw.githubusercontent.com/liawag/li/main/install.sh | sh -s -- --version 1.0.1
 ```
 
 ```powershell
 irm https://raw.githubusercontent.com/liawag/li/main/install.ps1 -OutFile install.ps1
 .\install.ps1
-.\install.ps1 -Version 1.0.0
+.\install.ps1 -Version 1.0.1
 ```
 
 Linux/macOS installs under `~/.li/versions/<tag>` with launcher `~/.li/bin/li`; Windows installs under `%USERPROFILE%\.li\versions\<tag>`. Release archives contain the compiler binary and bundled shared libraries needed to run it; programs produced by `li build` are emitted by the self-built toolchain without a host C toolchain.

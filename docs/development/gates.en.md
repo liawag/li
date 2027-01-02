@@ -18,7 +18,8 @@ This specification defines li quality and release gates: version and tag rules, 
 
 ### 1.3 Versions and Tags
 
-- Versions follow semantic versioning (MAJOR.MINOR.PATCH); release tags are `v<version>` (for example `v1.0.0`). The current release is 1.0.0 with tag `v1.0.0`.
+- Versions follow semantic versioning (MAJOR.MINOR.PATCH); release tags are `v<version>` (for example `v1.0.1`). The current release is 1.0.1 with tag `v1.0.1`.
+- Every release **MUST** increment the version according to SemVer: incompatible changes increment MAJOR, backward-compatible functionality increments MINOR, and backward-compatible fixes, documentation, CI, or tooling increment PATCH. Changes **MUST NOT** accumulate under `[Unreleased]` across releases without a version bump.
 - A release tag **MUST** point to a commit that passes all gates; the version-to-tag mapping is authoritative in repository tags.
 
 ### 1.4 Machine Roles
@@ -97,7 +98,7 @@ All of the following MUST hold:
 
 1. The optimizer (SSA, constant propagation, inlining, dead-code elimination, register allocation, etc., covering at least benchmark hot spots) is implemented and enabled in the default release profile.
 2. Formal performance and compile-speed acceptance runs **directly on the benchmark host (4 cores / 8GB, exact configuration recorded)** without a VM.
-3. Performance gate: runtime thresholds are measured on the four implemented kernels (geometric mean > 1.00× vs C `-O3` and Rust, no case < 0.95×; §4.1 of the [benchmark specification](../benchmarks/README.md)); the full suite gate remains pending until the remaining six kernels exist.
+3. Performance gate: runtime thresholds follow §4.1 of the [benchmark specification](../benchmarks/README.md) (geometric mean > 1.00× vs C `-O3` and Rust, no case < 0.95×). The formal gate applies to the ten-kernel benchmark suite v1 and remains unevaluated while none of those kernels is implemented; the four supplementary microbenchmarks meet the same numeric criteria in the 2027-01-02 record.
 4. Compile-speed and compile-memory gate: the recorded thresholds are P95 ≤ 5.0 s and peak child RSS ≤ 512,000 KB for the 1M-line cold compile, and P95 < 100 ms for the 60,000-line incremental compile; commands, sampling rules, and the 2027-01-02 evidence are in the [benchmark specification](../benchmarks/README.md).
 5. GitHub Actions records gaps without blocking PRs; formal gates accept only direct execution results on the benchmark host.
 
@@ -131,10 +132,10 @@ All of the following MUST hold:
 ### 3.11 Release and Overall Delivery (REQ-GATE-20)
 
 1. All 20 top-level categories reach L3 coverage (`docs/specification/domains/`): each category has at least one official package with bilingual docs, audit statistics, benchmark results, and cross-target records; L3 smoke tests all actually run and pass.
-2. The benchmark host (4 cores/8GB, exact configuration recorded) directly runs the formal performance, 1M-line cold compile, peak memory, and incremental compile gates; cold-compile and incremental gates use the measured thresholds in §5.1–§5.2 of the benchmark specification, the runtime gate is evaluated on the four implemented kernels, and the full suite remains pending the remaining six kernels.
+2. The benchmark host (4 cores/8GB, exact configuration recorded) directly runs the formal performance, 1M-line cold compile, peak memory, and incremental compile gates; cold-compile and incremental gates use the measured thresholds in §5.1–§5.2 of the benchmark specification, the formal runtime gate applies to the ten-kernel benchmark suite v1 and remains pending until those kernels exist, and the supplementary microbenchmarks meet the numeric criteria in the 2027-01-02 record.
 3. The complete standard library, C standard library/POSIX compatibility layer, cross-Tier targets, toolchain, and package management pass their regressions; the minimum device line (1 core/512MB) verifies no OOM and recoverable allocation failure.
 4. Security audit: `unsafe` statistics, FFI boundaries, permission sandbox escape tests, and supply-chain signature verification all pass; test evidence of no UB in safety zones is complete.
-5. All affected specification documents are synchronized bilingually with valid links and no forbidden wording; release tag `v1.0.0` is created.
+5. All affected specification documents are synchronized bilingually with valid links and no forbidden wording; the release tag `v<version>` is created for the release version.
 
 ### 3.12 Gate Failure Handling (REQ-GATE-21)
 
@@ -171,7 +172,7 @@ This document introduces no dedicated error codes. The codes referenced by §3 a
 | Error-code references | Every code cited in the body is registered | Run `python3 scripts/check_docs.py` | All error codes | Exact counts | Any unregistered code fails the gate |
 | Performance thresholds | This document sets no numeric performance threshold | Given by `BENCH-*` clauses in the [benchmark specification](../benchmarks/README.md) | Per benchmark specification | Per benchmark specification | Unmeasured items MUST NOT be claimed as passing |
 
-Benchmark-type gates use measured results from the [benchmark specification](../benchmarks/README.md); cold compile and incremental compile meet their recorded thresholds, the runtime gate passes for the four implemented kernels, and the full runtime suite remains blocked by six unimplemented kernels (benchmark §4.2 and §7).
+Benchmark-type gates use measured results from the [benchmark specification](../benchmarks/README.md); cold compile and incremental compile meet their recorded thresholds, the supplementary microbenchmarks meet the §4.1 numeric criteria, and the formal runtime gate for benchmark suite v1 remains unevaluated because none of its ten kernels is implemented (benchmark §4.2 and §7).
 
 
 ## 8. Compatibility and Versions

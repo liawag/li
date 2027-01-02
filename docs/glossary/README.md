@@ -109,7 +109,7 @@ This table and the specifications citing it use RFC 2119 wording: **MUST** (必�
 | lifetime | 生命周期 | Static region in which a reference is valid; verified by the borrow checker, with elision rules that are safety-equivalent. |
 | lifetime elision | 生命周期省略 | Compiler completion of lifetime parameters per explicit rules without weakening borrow checking. |
 | manifest | 清单 | `li.toml`: declarative package metadata, dependencies, build profiles, targets, features, permissions, and exported interfaces; no arbitrary embedded build scripts. |
-| MAJOR.MINOR.PATCH | 主版本 / 次版本 / 补丁 | Semantic version numbers; the current release is 1.0.0. |
+| MAJOR.MINOR.PATCH | 主版本 / 次版本 / 补丁 | Semantic version numbers; the current release is 1.0.1. |
 | medium dependency tree | 中等依赖树 | Dependency shape of the 1M-line / 500–1000-package benchmark; depth and branching fixed in the benchmark list. |
 | minimal runtime | 最小运行时 | Smallest self-built runtime support for native binary startup and basic services; no GC, no implicit constructors. |
 | minimum device line | 最低设备线 | 1 core / 512MB device; proves no OOM, graceful degradation, and recoverable allocation failure; verification method is in [benchmarks](../benchmarks/README.md). |

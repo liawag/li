@@ -35,9 +35,9 @@ taskset -c 0-3 python3 benchmarks/incremental_compile_bench.py \
 
 原始文件：`runtime/`（`metadata.txt`、`results.tsv`、`comparison.tsv`、`summary.txt`、`raw/*.tsv`）、`cold-compile.{txt,json}`、`incremental-compile.{txt,json}`、`runtime-console.txt`。
 
-## 3. 运行基准（套件第一版 10 项中的 4 项）
+## 3. 补充运行微型基准（4 项）
 
-四项基准在 `benchmarks/li/`、`benchmarks/c/` 与 `benchmarks/rust/` 中均提供 li、C、Rust 语义等价实现。数值为 5 次预热后 30 个计时样本的 P50 墙钟秒数；比值为参考实现 P50 / li P50（>1.00 表示 li 更快）。原始样本包含进程启动开销。
+这 4 项基准构成补充微型基准集，**不属于**基准集第一版的 10 项基准。四项在 `benchmarks/li/`、`benchmarks/c/` 与 `benchmarks/rust/` 中均提供 li、C、Rust 语义等价实现。数值为 5 次预热后 30 个计时样本的 P50 墙钟秒数；比值为参考实现 P50 / li P50（>1.00 表示 li 更快）。原始样本包含进程启动开销。
 
 | 基准 | li P50（ms） | C -O3 P50（ms） | Rust P50（ms） | C/li | Rust/li | C `-march=native`/C |
 |---|---|---|---|---|---|---|
@@ -47,7 +47,7 @@ taskset -c 0-3 python3 benchmarks/incremental_compile_bench.py \
 | `branch_heavy` | 0.554 | 0.602 | 0.803 | 1.088 | 1.450 | 0.961 |
 | 几何平均 | — | — | — | 1.134355 | 1.419829 | — |
 
-按 `docs/benchmarks/README.zh-CN.md` §4.1 的正式判定标准，已实现子集满足要求：相对 C `-O3` 与 Rust 的几何平均均 >1.00，且无单项低于 0.95。完整套件门禁**未判定**，因为 10 项中的 6 项尚未实现；阻塞的语言特性见 `docs/benchmarks/README.zh-CN.md` §4.2。
+按 `docs/benchmarks/README.zh-CN.md` §4.1 的数值标准，该补充集合满足要求：相对 C `-O3` 与 Rust 的几何平均均 >1.00，且无单项低于 0.95。正式套件门禁**未判定**，因为基准集第一版的 10 项基准均未实现；阻塞的语言特性见 `docs/benchmarks/README.zh-CN.md` §4.2。
 
 ## 4. 冷编译（1,000,000 行）
 
@@ -76,6 +76,6 @@ taskset -c 0-3 python3 benchmarks/incremental_compile_bench.py \
 
 ## 6. 本证据的边界
 
-- 运行基准只覆盖 10 项中的 4 项；完整性能门禁仍被 `docs/benchmarks/README.zh-CN.md` §4.2 所列缺失语言特性阻塞。
+- 运行基准只覆盖 4 项补充微型基准；基准集第一版的 10 项基准均未实现，正式运行性能门禁仍未判定（见 `docs/benchmarks/README.zh-CN.md` §4.2）。
 - 测量在 4 CPU 亲和、约 8.2 GiB 内存的容器宿主上完成，不是单独准备的物理基准机；内核、CPU 型号、编译器版本与命令已完整记录于上。
 - 结果仅覆盖 x86_64 Linux；Tier 2/3 目标尚未在真实硬件验证。

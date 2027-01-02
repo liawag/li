@@ -4,9 +4,12 @@ All notable changes to li are documented in this file. Versions follow semantic 
 
 ## [Unreleased]
 
+## [1.0.1] - 2027-01-02
+
 ### Added
 
-- Rust reference implementations for the four implemented runtime benchmarks (`int_loop_sum`, `fib_rec`, `arith_mix`, `branch_heavy`) plus C `-O3 -march=native` comparison runs.
+- Benchmark regression suite (`tests/run_benchmark_tests.py`) covering manifest checks, timer/report logic, cold/incremental JSON output, and a small runtime smoke run when Rust is available.
+- Rust reference implementations for the four supplementary runtime microbenchmarks (`int_loop_sum`, `fib_rec`, `arith_mix`, `branch_heavy`) plus C `-O3 -march=native` comparison runs.
 - Benchmark timing reports min/P50/P95/P99/mean with Tukey IQR outlier removal; the runtime runner records C, Rust, and li ratios and geometric means.
 - Archived benchmark evidence for 2027-01-02 on a 4-CPU-affinity / ~8.2 GiB x86_64 host under `benchmarks/results/2027-01-02-x86_64/`.
 
@@ -15,7 +18,12 @@ All notable changes to li are documented in this file. Versions follow semantic 
 - Documentation rebuilt into a single `docs/` tree grouped as `specification/`, `architecture/`, `development/`, `benchmarks/`, `adr/`, and `glossary/`.
 - Milestone progress records removed from the documentation; durable technical facts moved into the owning specification or architecture document.
 - Removed repository-internal working-rules and handover notes from the tracked tree; contributor conventions live in `CONTRIBUTING.md` and the development documents.
-- Cold-compile and incremental-compile thresholds are grounded in recorded measurements: 1M-line `li build --no-cache` P50 1.834 s / P95 1.901 s with 472,180 KB peak RSS; 60k-line incremental P50 86.91 ms / P95 88.90 ms with 7,499/7,501 functions reused. The runtime gate criteria are evaluated on the four implemented kernels (geometric mean 1.134× vs C `-O3`, 1.420× vs Rust); the full runtime suite remains blocked by the six unimplemented kernels.
+- Cold-compile and incremental-compile thresholds are grounded in recorded measurements: 1M-line `li build --no-cache` P50 1.834 s / P95 1.901 s with 472,180 KB peak RSS; 60k-line incremental P50 86.91 ms / P95 88.90 ms with 7,499/7,501 functions reused. The four supplementary microbenchmarks meet the pairwise §4.1 numeric criteria (geometric mean 1.134× vs C `-O3`, 1.420× vs Rust); the formal runtime gate for benchmark suite v1 remains unevaluated because none of its ten kernels is implemented.
+- Version policy now requires a SemVer bump for every release; this release increments PATCH to 1.0.1 because changes since 1.0.0 are backward-compatible documentation, benchmark, test, and CI updates with no compiler API or language behavior change.
+
+### Fixed
+
+- Benchmark documentation no longer conflates the four supplementary microbenchmarks with benchmark suite v1: suite v1 has ten kernels, none is implemented yet, and the formal suite runtime gate remains unevaluated.
 
 ## [1.0.0] - 2027-01-02
 

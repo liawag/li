@@ -42,6 +42,7 @@ ctest --test-dir build --output-on-failure
 | `LI_BIN=<build>/li python3 tests/run_tools_tests.py` | `fmt`、`lint`、`doc`、LSP、DAP、沙箱、双语检查与独立工具 |
 | `LI_BIN=<build>/li python3 tests/run_pkg_tests.py` | 清单、锁文件、签名、包构建/发布/安装、审计、站点与官方包 |
 | `python3 tests/run_cross_tests.py` | 交叉目标对象与可执行文件格式检查 |
+| `LI_BIN=<build>/li python3 tests/run_benchmark_tests.py` | 基准脚本：计时/报告逻辑、冷编译/增量编译基准与运行套件冒烟 |
 
 非 Linux 宿主上部分 ELF 执行用例由测试脚本跳过；发布工作流在原生 Linux x86_64 上运行完整套件。
 

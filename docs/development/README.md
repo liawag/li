@@ -42,6 +42,7 @@ Build outputs include `li`, the standalone tools `li-fmt`, `li-lint`, `li-doc`, 
 | `LI_BIN=<build>/li python3 tests/run_tools_tests.py` | `fmt`, `lint`, `doc`, LSP, DAP, sandbox, bilingual check, standalone tools |
 | `LI_BIN=<build>/li python3 tests/run_pkg_tests.py` | Manifest, lockfile, signing, package build/publish/install, audit, site, official packages |
 | `python3 tests/run_cross_tests.py` | Cross-target object/executable format checks |
+| `LI_BIN=<build>/li python3 tests/run_benchmark_tests.py` | Benchmark scripts: timer/report logic, cold/incremental benchmarks, runtime suite smoke |
 
 On non-Linux hosts some ELF execution cases are skipped by the test scripts; the release workflow runs the native Linux x86_64 suite.
 

@@ -52,11 +52,11 @@ English | [简体中文](README.zh-CN.md)
 #### §4.1 Formal Gate Criteria
 
 - **Formal gate**: li release build (`release` profile, optimizer enabled) compared with C `-O3` and Rust `--release` on the 4-core/8GB benchmark host, using the median (P50) of at least 30 samples per kernel; li **MUST** achieve a geometric-mean ratio > 1.00× against each reference (ratio = reference P50 / li P50) and **MUST NOT** have any single case below 0.95×.
-- **Recorded basis (2027-01-02, x86_64, 4-CPU affinity / ~8.2 GiB)**: the four implemented kernels meet these criteria with geometric mean 1.134355× vs C `-O3` and 1.419829× vs Rust; minimum single-case ratios are 1.087875× (C) and 1.269987× (Rust). The full suite gate is **not evaluated** because six kernels are not implemented (§4.2). Raw data and commands: [measurement record](../../benchmarks/results/2027-01-02-x86_64/README.md).
+- **Recorded basis (2027-01-02, x86_64, 4-CPU affinity / ~8.2 GiB)**: the supplementary microbenchmark set (`int_loop_sum`, `fib_rec`, `arith_mix`, `branch_heavy`) meets these numeric criteria with geometric mean 1.134355× vs C `-O3` and 1.419829× vs Rust; minimum single-case ratios are 1.087875× (C) and 1.269987× (Rust). This set is not part of benchmark suite v1. The formal suite gate is **not evaluated** because none of the ten suite v1 kernels is implemented (§4.2). Raw data and commands: [measurement record](../../benchmarks/results/2027-01-02-x86_64/README.md).
 
 #### §4.2 Benchmark Suite v1
 
-Benchmark suite v1 (only grows thereafter; replacements require recorded rationale and before/after comparisons). Four kernels (`int_loop_sum`, `fib_rec`, `arith_mix`, `branch_heavy`) have semantic-equivalent li, C, and Rust implementations in `benchmarks/li/`, `benchmarks/c/`, and `benchmarks/rust/`, and are measured in the 2027-01-02 record. The other six kernels are not implemented (no li implementation); their three-language comparison and thresholds stay `TBD (缺少测量依据)` until the blocking language features exist:
+Benchmark suite v1 (only grows thereafter; replacements require recorded rationale and before/after comparisons) consists of the ten kernels below. None has a li implementation yet, so their three-language comparison and thresholds stay `TBD (缺少测量依据)` until the blocking language features exist. Separately, four supplementary microbenchmarks (`int_loop_sum`, `fib_rec`, `arith_mix`, `branch_heavy`) have semantic-equivalent li, C, and Rust implementations in `benchmarks/li/`, `benchmarks/c/`, and `benchmarks/rust/`; they were measured in the 2027-01-02 record as a pre-screening comparison, are not part of suite v1, and do not substitute for the suite gate:
 
 | Benchmark | Workload | Notes | Status |
 |---|---|---|---|
@@ -74,7 +74,7 @@ Benchmark suite v1 (only grows thereafter; replacements require recorded rationa
 #### §4.3 Reference Implementations and Comparison
 
 - Each benchmark provides semantically equivalent C, Rust, and li implementations; C is recorded with both `-O3 -march=native` and `-O3`; the main gate compares against Rust `--release` and C `-O3` (without `-march=native`). Standard-library differences must be disclosed in the report.
-- For the four measured kernels, C `-O3 -march=native` P50 ranged from 0.545× to 0.989× of C `-O3`. Wall-clock time includes process startup and standard-library/runtime startup (li links a static self-built runtime; C and Rust link their standard runtimes), and the four kernels run in 0.3–1.3 ms, so startup is a visible share of the measured time. Per-kernel values are in the [measurement record](../../benchmarks/results/2027-01-02-x86_64/README.md).
+- For the four supplementary microbenchmarks, C `-O3 -march=native` P50 ranged from 0.545× to 0.989× of C `-O3`. Wall-clock time includes process startup and standard-library/runtime startup (li links a static self-built runtime; C and Rust link their standard runtimes), and these four kernels run in 0.3–1.3 ms, so startup is a visible share of the measured time. Per-kernel values are in the [measurement record](../../benchmarks/results/2027-01-02-x86_64/README.md).
 
 #### §4.4 Parallel/Multithreaded Benchmarks
 
@@ -117,7 +117,7 @@ Benchmark suite v1 (only grows thereafter; replacements require recorded rationa
 | Scenario | Failure condition | Normative basis |
 |---|---|---|
 | Formal gate machine | Running outside the benchmark host (4 cores / 8GB), or using a VM/container resource limits, or treating CI results as formal gate evidence | §3 |
-| Runtime performance | Any ratio below the §4.1 criteria on the implemented kernels; full suite not evaluated while six kernels remain unimplemented | §4.1 |
+| Runtime performance | Any ratio below the §4.1 criteria on the supplementary microbenchmarks; formal suite gate not evaluated until all ten suite v1 kernels are implemented | §4.1 |
 | Benchmark fairness | Standard-library differences undisclosed, semantically equivalent three-language implementations missing, or parallel benchmarks mixed into the single-thread geometric mean | §4.3, §4.4 |
 | Cold compile | P95 > 5.0 s or peak RSS > 512,000 KB; failure also when build and query caches are not cleared | §5.1 |
 | Incremental compile | P95 ≥ 100 ms, fewer than 20 measured modifications, or cache reuse not recorded | §5.2 |
@@ -155,11 +155,12 @@ This document introduces no error codes of its own. The codes cited in §3 are a
 | Metric | Target | Measurement method | Sample | Counting rule | Fallback |
 |---|---|---|---|---|---|
 | Error-code citations | Every cited code is registered | Run `python3 scripts/check_docs.py` | All error codes | Exact counts | Any unregistered code fails the gate |
-| Runtime performance (4 implemented kernels) | Geometric mean >1.00× vs C `-O3` and Rust; every case ≥0.95× | `benchmarks/run_benchmarks.sh` | 30 per kernel | P50; reference/li | Any missed target fails that gate; full suite blocked by six missing kernels |
+| Runtime performance (suite v1) | P50 ratios per §4.1: geometric mean >1.00× vs C `-O3` and Rust; every case ≥0.95× | `benchmarks/run_benchmarks.sh` on the ten suite v1 kernels | 30 per kernel | P50; reference/li | Any missed target fails the gate; unevaluated while no suite v1 kernel is implemented |
+| Supplementary microbenchmarks (4) | P50 ratios per §4.1: geometric mean >1.00× vs C `-O3` and Rust; every case ≥0.95× | `benchmarks/run_benchmarks.sh` | 30 per kernel | P50; reference/li | Any missed target fails this pre-screening check; does not replace the suite v1 gate |
 | Cold compile (1M lines) | P95 ≤ 5.0 s; peak RSS ≤ 512,000 KB | `benchmarks/cold_compile_bench.py --samples 5 --lines 1000000` | 5 | wall time; child `ru_maxrss` | Any missed target fails the gate |
 | Incremental compile (60k lines) | P95 < 100 ms | `benchmarks/incremental_compile_bench.py --samples 20 --lines 60000` | 20 | wall time; cache reuse | Any missed target fails the gate |
 
-Recorded basis (2027-01-02, 4-CPU-affinity / ~8.2 GiB x86_64 host): the four implemented runtime kernels meet the subset criteria; the cold-compile and incremental-compile gates meet their thresholds; the full runtime gate remains blocked by the six unimplemented kernels listed in §4.2. Evidence: [measurement record](../../benchmarks/results/2027-01-02-x86_64/README.md).
+Recorded basis (2027-01-02, 4-CPU-affinity / ~8.2 GiB x86_64 host): the four supplementary microbenchmarks meet the §4.1 numeric criteria; the cold-compile and incremental-compile gates meet their thresholds; the formal runtime gate for suite v1 remains unevaluated because none of the ten kernels listed in §4.2 is implemented. Evidence: [measurement record](../../benchmarks/results/2027-01-02-x86_64/README.md).
 
 
 ## 8. Compatibility and Versions
@@ -172,6 +173,6 @@ Recorded basis (2027-01-02, 4-CPU-affinity / ~8.2 GiB x86_64 host): the four imp
 
 | Case | Type | Test | Pass criterion |
 |---|---|---|---|
-| AC-PERF-02 | Explicit test item | On the 4-core/8GB benchmark host run `benchmarks/run_benchmarks.sh` (30 samples), `cold_compile_bench.py` (5 samples, 1M lines), and `incremental_compile_bench.py` (20 samples, 60k lines); the four implemented kernels pass, six kernels remain unimplemented | Cold and incremental gates pass; runtime gate passes for the implemented subset; full runtime suite pending |
+| AC-PERF-02 | Explicit test item | On the 4-core/8GB benchmark host run `benchmarks/run_benchmarks.sh` (30 samples), `cold_compile_bench.py` (5 samples, 1M lines), and `incremental_compile_bench.py` (20 samples, 60k lines); the supplementary microbenchmarks pass, while none of the ten suite v1 kernels is implemented | Cold and incremental gates pass; supplementary microbenchmark check passes; formal suite v1 runtime gate pending |
 | AC-PERF-03 | Automated script | Check every error code cited in the body is registered | 0 unregistered codes |
 
