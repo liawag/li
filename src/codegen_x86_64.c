@@ -1629,10 +1629,10 @@ static bool emit_function(x64_builder *b, size_t fn_index)
             emit_u8(b, 0xE8);
             size_t disp_pos = b->obj->text.len;
             emit_u32(b, 0);
-            int callee_sym = b->fn_symbols[callee];
+            int callee_sym;
             if (b->split) {
-                /* 中文：拆分模式下被调符号按名解析；自递归直接命中本对象内的定义符号。 */
-                /* English: In split mode the callee symbol resolves by name; self-recursion hits this object's own defined symbol. */
+                /* 中文：拆分模式下被调符号按名解析（fn_symbols 仅单对象模式分配）；自递归直接命中本对象内的定义符号。 */
+                /* English: In split mode the callee symbol resolves by name (fn_symbols is only allocated in whole-module mode); self-recursion hits this object's own defined symbol. */
                 callee_sym = li_object_find_symbol(b->obj, in->callee,
                                                    in->callee_len);
                 if (callee_sym < 0) {
@@ -1644,6 +1644,8 @@ static bool emit_function(x64_builder *b, size_t fn_index)
                     b->oom = true;
                     goto fail;
                 }
+            } else {
+                callee_sym = b->fn_symbols[callee];
             }
             if (li_object_add_reloc(b->obj, (uint32_t)disp_pos,
                                     (uint32_t)callee_sym,

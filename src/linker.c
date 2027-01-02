@@ -368,3 +368,16 @@ fail:
     free(places);
     return false;
 }
+
+/* 中文：释放 li_link_objects 生成的镜像；对零初始化结构安全。
+ * English: Free an image produced by li_link_objects; safe on zero-initialized structs. */
+void li_image_free(li_image *image)
+{
+    if (image == NULL) {
+        return;
+    }
+    free(image->data);
+    image->data = NULL;
+    image->size = 0;
+    image->oom = false;
+}

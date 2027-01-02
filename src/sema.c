@@ -7,6 +7,17 @@
 #include <stdlib.h>
 #include <string.h>
 
+/* 中文：诊断类型文本缓冲刻意使用“尽力而为”构造——深层嵌套类型的文本在 64 字节
+ * 缓冲内必然截断，snprintf 的安全截断正是预期行为；禁用 GCC -O2 下的
+ * format-truncation 提醒（clang 与 ASan 构建不产生该提醒）。
+ * English: Diagnostic type-text buffers are deliberately best-effort—the text of
+ * deeply nested types necessarily truncates within 64-byte buffers, and snprintf's
+ * safe truncation is the intended behavior; silence the GCC -O2 format-truncation
+ * reminder (clang and ASan builds do not produce it). */
+#if defined(__GNUC__) && !defined(__clang__)
+#pragma GCC diagnostic ignored "-Wformat-truncation"
+#endif
+
 #define LI_MAX_LOCALS 60
 #define LI_MAX_TUPLE_ARITY 64
 

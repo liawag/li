@@ -1,710 +1,1311 @@
-/* 中文：AArch64 Linux 自研后端：直接生成 ELF64 可执行映像与机器码。 */
-/* English: Self-built AArch64 Linux backend: directly emits ELF64 executable images and machine code. */
-#include "li/codegen.h"
+/* 中文：AArch64 Linux 自研后端（M6）：IR -> 自研 LIOBJ1 对象（LI_OBJ_ARCH_AARCH64），
+ *      调用重定位 LI_RELOC_AARCH64_CALL26，自研链接器合并为静态 ELF64。
+ *      寄存器分配：活跃区间线性扫描，分配 w19–w28（被调用者保存，跨调用存活，
+ *      与 x86_64 非易失方案对应）；瞬时草稿寄存器 w9/w10；返回值/参数经 w0。
+ *      帧布局（fp=x29，函数体期 SP=fp）：[SP,#0]=x29、[SP,#8]=x30、保存的 W 对自
+ *      [SP,#16+16i]、溢出槽 [SP,#16+16*对数+4k]；调用时先 SUB SP,#args 在调用者帧
+ *      下方开辟参数区（被调者帧再落于其下，与调用者帧绝不重叠），参数写 [SP,#8a]，
+ *      BL 时被调者入口 SP=S、参数位于 S+8a，即被调者 fp+被调者total+8a，返回后
+ *      ADD SP,#args 回收。
+ *      除零：SDIV 前以 CBZ->BRK 陷阱守卫（近似 panic=abort，LI-PANIC-0002；
+ *      MIN/-1 与溢出检查与 x86_64 同为后续工作）。
+ * English: Self-built AArch64 Linux backend (M6): IR -> self-built LIOBJ1 objects
+ *      (LI_OBJ_ARCH_AARCH64) with LI_RELOC_AARCH64_CALL26 call relocations, merged
+ *      by the self-built linker into a static ELF64 image. Register allocation:
+ *      linear scan over live intervals assigning w19-w28 (callee-saved, survive
+ *      calls, mirroring the x86_64 non-volatile scheme); transient scratch w9/w10;
+ *      return value and parameters flow through w0. Frame layout (fp=x29, body-time
+ *      SP=fp): [SP,#0]=x29, [SP,#8]=x30, saved W pairs at [SP,#16+16i], spill slots
+ *      at [SP,#16+16*pairs+4k]; at calls SUB SP,#args first opens the argument
+ *      area below the caller's frame (the callee's frame lands below it and never
+ *      overlaps the caller's frame), arguments go to [SP,#8a]; at BL the callee's
+ *      entry SP=S with arguments at S+8a, i.e. callee fp + callee total + 8a; ADD
+ *      SP,#args reclaims the area after return.
+ *      Divide-by-zero: a CBZ->BRK trap guard precedes SDIV (panic=abort
+ *      approximation, LI-PANIC-0002; MIN/-1 and overflow checks remain future work
+ *      identically to x86_64). */
+#include "li/aarch64.h"
 
+#include <limits.h>
 #include <stdlib.h>
 #include <string.h>
 
 #include "li/base.h"
 #include "li/lexer.h"
+#include "li/object.h"
 
-#define ELF_BASE 0x400000u
-#define ELF_HDR_SIZE 64u
-#define ELF_PHDR_SIZE 56u
-#define ELF_CODE_OFFSET (ELF_HDR_SIZE + ELF_PHDR_SIZE)
+/* 中文：分配的内部寄存器（被调用者保存）。 / English: Allocated internal registers (callee-saved). */
+#define AA64_FIRST_REG 19
+#define AA64_MAX_REG_SLOTS 10
+/* 中文：瞬时草稿寄存器。 / English: Transient scratch registers. */
+#define AA64_SCRATCH1 9
+#define AA64_SCRATCH2 10
+/* 中文：取余序列的商临时寄存器（调用者保存，仅在除法序列内存活）。
+ * English: Quotient temp for the remainder sequence (caller-saved, lives only within the division sequence). */
+#define AA64_SCRATCH_REM 11
+#define AA64_RESULT 0
+#define AA64_FP 29
+#define AA64_SP 31
 
-/* 中文：AArch64 条件码。 / English: AArch64 condition codes. */
-#define COND_EQ 0u
-#define COND_NE 1u
-#define COND_GE 10u
-#define COND_LT 11u
-#define COND_GT 12u
-#define COND_LE 13u
+/* 中文：SP 相对寻址的 4 字节缩放立即数上限（imm12）。 / English: Max 4-byte-scaled SP-relative offset (imm12). */
+#define AA64_MAX_SP_OFFSET 16380u
 
-static uint32_t invert_cond(uint32_t cond)
-{
-    switch (cond) {
-    case COND_EQ: return COND_NE;
-    case COND_NE: return COND_EQ;
-    case COND_GE: return COND_LT;
-    case COND_LT: return COND_GE;
-    case COND_GT: return COND_LE;
-    case COND_LE: return COND_GT;
-    default: return cond ^ 1u;
-    }
-}
+/* 中文：条件码。 / English: Condition codes. */
+#define AA64_EQ 0u
+#define AA64_NE 1u
+#define AA64_GE 10u
+#define AA64_LT 11u
+#define AA64_GT 12u
+#define AA64_LE 13u
 
-typedef struct {
-    size_t pos;             /* 中文：待回填指令在代码缓冲区中的字节偏移。 / English: byte offset of the instruction to patch. */
-    int target_fn;          /* 中文：仅 BL 使用；分支为 -1。 / English: used for BL only; -1 for branches. */
-} fixup;
-
-#define CODEGEN_LOOP_MAX 64
+typedef enum {
+    AA64_LOC_STACK = 0,
+    AA64_LOC_REG
+} aa64_loc_kind;
 
 typedef struct {
-    size_t *breaks;
-    size_t break_count;
-    size_t break_cap;
-    size_t continue_target;
-} loop_frame;
+    aa64_loc_kind kind;
+    int reg;   /* 中文：W 寄存器编号（kind==REG）。 / English: W register number (kind==REG). */
+    int disp;  /* 中文：SP 相对字节偏移（kind==STACK）。 / English: SP-relative byte offset (kind==STACK). */
+} aa64_loc;
 
 typedef struct {
-    li_buf *code;
-    size_t fn_start[256];
-    loop_frame loops[CODEGEN_LOOP_MAX];
-    int loop_depth;
-    bool oom;
-    bool unsupported; /* 中文：程序含 M1 代码生成子集之外的语法，必须显式失败。 / English: program contains syntax outside the M1 codegen subset; must fail explicitly. */
-} emitter;
+    aa64_loc *slots;
+    int regs[AA64_MAX_REG_SLOTS];
+    int reg_count;
+    int stack_count;
+} aa64_alloc;
 
-static void emit_insn(emitter *e, uint32_t insn)
-{
-    uint8_t bytes[4];
-    bytes[0] = (uint8_t)(insn & 0xFFu);
-    bytes[1] = (uint8_t)((insn >> 8) & 0xFFu);
-    bytes[2] = (uint8_t)((insn >> 16) & 0xFFu);
-    bytes[3] = (uint8_t)((insn >> 24) & 0xFFu);
-    if (!li_buf_append(e->code, bytes, 4)) {
-        e->oom = true;
-    }
-}
-
-static void patch_u32(li_buf *code, size_t pos, uint32_t insn)
-{
-    if (pos + 4 <= code->len) {
-        code->data[pos + 0] = (uint8_t)(insn & 0xFFu);
-        code->data[pos + 1] = (uint8_t)((insn >> 8) & 0xFFu);
-        code->data[pos + 2] = (uint8_t)((insn >> 16) & 0xFFu);
-        code->data[pos + 3] = (uint8_t)((insn >> 24) & 0xFFu);
-    }
-}
-
-static uint32_t read_u32(const li_buf *code, size_t pos)
-{
-    return (uint32_t)code->data[pos] | ((uint32_t)code->data[pos + 1] << 8) |
-           ((uint32_t)code->data[pos + 2] << 16) |
-           ((uint32_t)code->data[pos + 3] << 24);
-}
-
-/* 中文：发射立即数载入 w0（32 位）。 / English: Emit immediate load into w0 (32-bit). */
-static void emit_mov_w0_imm(emitter *e, uint32_t value)
-{
-    emit_insn(e, 0x52800000u | ((value & 0xFFFFu) << 5)); /* movz w0, #lo */
-    if ((value >> 16) != 0) {
-        emit_insn(e, 0x72800000u | (1u << 21) | (((value >> 16) & 0xFFFFu) << 5));
-    }
-}
-
-/* 中文：发射条件置位 w0（CSET 使用反转条件码）。 / English: Emit conditional set of w0 (CSET uses inverted condition). */
-static void emit_cset(emitter *e, uint32_t cond)
-{
-    emit_insn(e, 0x1A9F07E0u | (invert_cond(cond) << 12));
-}
-
-/* 中文：发射对局部槽位的存储（w0 写入槽）。 / English: Emit store of w0 into a local slot. */
-static void emit_store_slot(emitter *e, int slot)
-{
-    int off = -4 * (slot + 1);
-    uint32_t imm9 = (uint32_t)(off & 0x1FF);
-    emit_insn(e, 0xB8000000u | (imm9 << 12) | (29u << 5) | 0u);
-}
-
-static void emit_store_reg_slot(emitter *e, unsigned reg, int slot)
-{
-    int off = -4 * (slot + 1);
-    uint32_t imm9 = (uint32_t)(off & 0x1FF);
-    emit_insn(e, 0xB8000000u | (imm9 << 12) | (29u << 5) | reg);
-}
-
-static void emit_load_w0_slot(emitter *e, int slot)
-{
-    int off = -4 * (slot + 1);
-    uint32_t imm9 = (uint32_t)(off & 0x1FF);
-    emit_insn(e, 0xB8400000u | (imm9 << 12) | (29u << 5) | 0u);
-}
-
-static void emit_push_x0(emitter *e)
-{
-    emit_insn(e, 0xF81F0FE0u); /* str x0, [sp, #-16]! */
-}
-
-static void emit_pop_x(emitter *e, unsigned reg)
-{
-    emit_insn(e, 0xF84107E0u | reg); /* ldr xN, [sp], #16 */
-}
-
-static void patch_branch(li_buf *code, size_t pos, size_t target);
-
-static size_t emit_branch_cond(emitter *e, uint32_t cond)
-{
-    size_t pos = e->code->len;
-    emit_insn(e, 0x54000000u | (cond & 0xFu));
-    return pos;
-}
-
-static size_t emit_branch(emitter *e)
-{
-    size_t pos = e->code->len;
-    emit_insn(e, 0x14000000u);
-    return pos;
-}
-
-static void loop_push(emitter *e, size_t continue_target)
-{
-    if (e->loop_depth >= CODEGEN_LOOP_MAX) {
-        e->oom = true;
-        return;
-    }
-    loop_frame *f = &e->loops[e->loop_depth++];
-    f->breaks = NULL;
-    f->break_count = 0;
-    f->break_cap = 0;
-    f->continue_target = continue_target;
-}
-
-static void loop_add_break(emitter *e, size_t pos)
-{
-    if (e->loop_depth == 0) {
-        return;
-    }
-    loop_frame *f = &e->loops[e->loop_depth - 1];
-    if (f->break_count == f->break_cap) {
-        size_t new_cap = f->break_cap == 0 ? 8 : f->break_cap * 2;
-        size_t *grown = (size_t *)realloc(f->breaks, new_cap * sizeof(size_t));
-        if (grown == NULL) {
-            e->oom = true;
-            return;
-        }
-        f->breaks = grown;
-        f->break_cap = new_cap;
-    }
-    f->breaks[f->break_count++] = pos;
-}
-
-static void loop_pop(emitter *e, size_t end)
-{
-    if (e->loop_depth == 0) {
-        return;
-    }
-    loop_frame *f = &e->loops[--e->loop_depth];
-    for (size_t i = 0; i < f->break_count; i++) {
-        patch_branch(e->code, f->breaks[i], end);
-    }
-    free(f->breaks);
-    f->breaks = NULL;
-    f->break_count = 0;
-    f->break_cap = 0;
-}
+typedef enum {
+    AA64_FIXUP_B26 = 0,
+    AA64_FIXUP_CBZ19,
+    AA64_FIXUP_CBNZ19
+} aa64_fixup_kind;
 
 typedef struct {
-    fixup *items;
+    size_t pos;        /* 中文：待回填指令字偏移。 / English: offset of the instruction word to patch. */
+    uint32_t label;
+    uint8_t kind;
+    uint8_t aux;       /* 中文：CBZ/CBNZ 的寄存器编号。 / English: register number for CBZ/CBNZ. */
+} aa64_fixup_item;
+
+typedef struct {
+    aa64_fixup_item *items;
     size_t count;
     size_t cap;
-} fixup_list;
-
-static void fixup_push(fixup_list *list, size_t pos, int target_fn)
-{
-    if (list->count == list->cap) {
-        size_t new_cap = list->cap == 0 ? 16 : list->cap * 2;
-        fixup *grown = (fixup *)realloc(list->items, new_cap * sizeof(fixup));
-        if (grown == NULL) {
-            return;
-        }
-        list->items = grown;
-        list->cap = new_cap;
-    }
-    list->items[list->count].pos = pos;
-    list->items[list->count].target_fn = target_fn;
-    list->count++;
-}
-
-static void patch_branch_cond(li_buf *code, size_t pos, size_t target)
-{
-    int delta = (int)(target - pos);
-    uint32_t insn = read_u32(code, pos);
-    uint32_t imm19 = ((uint32_t)(delta >> 2)) & 0x7FFFFu;
-    insn = (insn & ~(0x7FFFFu << 5)) | (imm19 << 5);
-    patch_u32(code, pos, insn);
-}
-
-static void patch_branch(li_buf *code, size_t pos, size_t target)
-{
-    int delta = (int)(target - pos);
-    uint32_t insn = read_u32(code, pos);
-    uint32_t imm26 = ((uint32_t)(delta >> 2)) & 0x03FFFFFFu;
-    insn = (insn & 0xFC000000u) | imm26;
-    patch_u32(code, pos, insn);
-}
-
-static void patch_bl(li_buf *code, size_t pos, size_t target)
-{
-    int delta = (int)(target - pos);
-    uint32_t insn = read_u32(code, pos);
-    uint32_t imm26 = ((uint32_t)(delta >> 2)) & 0x03FFFFFFu;
-    insn = (insn & 0xFC000000u) | imm26;
-    patch_u32(code, pos, insn);
-}
-
-static void emit_expr(emitter *e, const li_expr *expr, fixup_list *calls);
-
-static void emit_truthy_branch_false(emitter *e, const li_expr *expr,
-                                     fixup_list *calls, size_t *patch_out)
-{
-    emit_expr(e, expr, calls);
-    emit_insn(e, 0x6B1F001Fu); /* cmp w0, wzr */
-    *patch_out = emit_branch_cond(e, COND_EQ);
-}
-
-static void emit_call(emitter *e, const li_expr *expr, fixup_list *calls)
-{
-    for (size_t i = 0; i < expr->u.call.arg_count; i++) {
-        emit_expr(e, expr->u.call.args[i], calls);
-        emit_push_x0(e);
-    }
-    for (size_t i = expr->u.call.arg_count; i > 0; i--) {
-        emit_pop_x(e, (unsigned)(i - 1));
-    }
-    size_t pos = e->code->len;
-    emit_insn(e, 0x94000000u);
-    fixup_push(calls, pos, expr->u.call.fn_index);
-}
-
-static void emit_expr(emitter *e, const li_expr *expr, fixup_list *calls)
-{
-    if (expr == NULL) {
-        emit_insn(e, 0x52800000u); /* movz w0, #0 */
-        return;
-    }
-    switch (expr->kind) {
-    case LI_EXPR_INT:
-        emit_mov_w0_imm(e, (uint32_t)expr->u.int_value);
-        break;
-    case LI_EXPR_BOOL:
-        emit_insn(e, expr->u.bool_value ? 0x52800020u : 0x52800000u);
-        break;
-    case LI_EXPR_IDENT:
-        emit_load_w0_slot(e, expr->u.ident.slot);
-        break;
-    case LI_EXPR_UNARY:
-        emit_expr(e, expr->u.unary.operand, calls);
-        if (expr->u.unary.op == LI_TT_MINUS) {
-            emit_insn(e, 0x4B0003E0u); /* neg w0, w0 */
-        } else {
-            emit_insn(e, 0x6B1F001Fu); /* cmp w0, wzr */
-            emit_cset(e, COND_EQ);
-        }
-        break;
-    case LI_EXPR_BINARY: {
-        int op = expr->u.binary.op;
-        if (op == LI_TT_AMPAMP || op == LI_TT_PIPEPIPE) {
-            size_t jump;
-            if (op == LI_TT_AMPAMP) {
-                emit_truthy_branch_false(e, expr->u.binary.lhs, calls, &jump);
-                emit_expr(e, expr->u.binary.rhs, calls);
-                emit_insn(e, 0x6B1F001Fu);
-                emit_cset(e, COND_NE); /* cset w0, ne */
-                size_t end_jump = emit_branch(e);
-                patch_branch_cond(e->code, jump, e->code->len);
-                emit_insn(e, 0x52800000u); /* false -> 0 */
-                patch_branch(e->code, end_jump, e->code->len);
-            } else {
-                emit_expr(e, expr->u.binary.lhs, calls);
-                emit_insn(e, 0x6B1F001Fu);
-                size_t eval_rhs = emit_branch_cond(e, COND_EQ);
-                emit_insn(e, 0x52800020u); /* true -> 1 */
-                size_t end_jump = emit_branch(e);
-                patch_branch_cond(e->code, eval_rhs, e->code->len);
-                emit_expr(e, expr->u.binary.rhs, calls);
-                emit_insn(e, 0x6B1F001Fu);
-                emit_cset(e, COND_NE);
-                patch_branch(e->code, end_jump, e->code->len);
-            }
-            break;
-        }
-        emit_expr(e, expr->u.binary.lhs, calls);
-        emit_push_x0(e);
-        emit_expr(e, expr->u.binary.rhs, calls);
-        emit_insn(e, 0x2A0003E1u); /* mov w1, w0 */
-        emit_pop_x(e, 0);
-        switch (op) {
-        case LI_TT_PLUS:
-            emit_insn(e, 0x0B010000u); /* add w0, w0, w1 */
-            break;
-        case LI_TT_MINUS:
-            emit_insn(e, 0x4B010000u); /* sub w0, w0, w1 */
-            break;
-        case LI_TT_STAR:
-            emit_insn(e, 0x1B017C00u); /* mul w0, w0, w1 */
-            break;
-        case LI_TT_SLASH:
-            emit_insn(e, 0x1AC10C00u); /* sdiv w0, w0, w1 */
-            break;
-        case LI_TT_PERCENT:
-            emit_insn(e, 0x1AC10C02u); /* sdiv w2, w0, w1 */
-            emit_insn(e, 0x1B018040u); /* msub w0, w2, w1, w0 */
-            break;
-        case LI_TT_EQEQ:
-            emit_insn(e, 0x6B01001Fu);
-            emit_cset(e, COND_EQ);
-            break;
-        case LI_TT_NE:
-            emit_insn(e, 0x6B01001Fu);
-            emit_cset(e, COND_NE);
-            break;
-        case LI_TT_LT:
-            emit_insn(e, 0x6B01001Fu);
-            emit_cset(e, COND_LT);
-            break;
-        case LI_TT_LE:
-            emit_insn(e, 0x6B01001Fu);
-            emit_cset(e, COND_LE);
-            break;
-        case LI_TT_GT:
-            emit_insn(e, 0x6B01001Fu);
-            emit_cset(e, COND_GT);
-            break;
-        case LI_TT_GE:
-            emit_insn(e, 0x6B01001Fu);
-            emit_cset(e, COND_GE);
-            break;
-        default:
-            emit_insn(e, 0x52800000u);
-            break;
-        }
-        break;
-    }
-    case LI_EXPR_CALL:
-        emit_call(e, expr, calls);
-        break;
-    case LI_EXPR_ASSIGN:
-        emit_expr(e, expr->u.assign.value, calls);
-        if (expr->u.assign.target->kind == LI_EXPR_IDENT) {
-            emit_store_slot(e, expr->u.assign.target->u.ident.slot);
-        }
-        break;
-    /* 中文：以下 M2 语法超出 M1 代码生成子集，显式标记失败，不得静默生成错误机器码。 */
-    /* English: the following M2 syntax exceeds the M1 codegen subset; mark failure explicitly instead of silently emitting wrong machine code. */
-    case LI_EXPR_FLOAT:
-    case LI_EXPR_CHAR:
-    case LI_EXPR_BORROW:
-    case LI_EXPR_DEREF:
-    case LI_EXPR_TUPLE:
-    case LI_EXPR_ARRAY:
-    case LI_EXPR_INDEX:
-    case LI_EXPR_FIELD:
-        e->unsupported = true;
-        emit_insn(e, 0x52800000u); /* movz w0, #0（占位，随后整体失败）。 / placeholder; whole build fails afterwards. */
-        break;
-    }
-}
+    bool oom;
+} aa64_fixups;
 
 typedef struct {
-    size_t pos;
-} return_fixup;
+    li_object *obj;
+    const li_program *program;
+    const li_ir_module *module;
+    int *fn_symbols;
+    size_t fn_count;
+    bool split; /* 中文：按函数拆分对象模式；调用重定位以被调名导入符号解析。 / English: per-function object mode; call relocations resolve via callee-name import symbols. */
+    bool oom;
+} aa64_builder;
 
-static void emit_block(emitter *e, const li_block *block, fixup_list *calls,
-                       return_fixup **rets, size_t *ret_count, size_t *ret_cap);
-
-static void return_push(return_fixup **rets, size_t *count, size_t *cap,
-                        size_t pos)
+static void emit_u32n(aa64_builder *b, uint32_t insn)
 {
-    if (*count == *cap) {
-        size_t new_cap = *cap == 0 ? 8 : *cap * 2;
-        return_fixup *grown = (return_fixup *)realloc(
-            *rets, new_cap * sizeof(return_fixup));
-        if (grown == NULL) {
-            return;
-        }
-        *rets = grown;
-        *cap = new_cap;
-    }
-    (*rets)[(*count)++].pos = pos;
-}
-
-static void emit_stmt(emitter *e, const li_stmt *stmt, fixup_list *calls,
-                      return_fixup **rets, size_t *ret_count, size_t *ret_cap)
-{
-    switch (stmt->kind) {
-    case LI_STMT_LET:
-        emit_expr(e, stmt->u.let.init, calls);
-        emit_store_slot(e, stmt->u.let.slot);
-        break;
-    case LI_STMT_RETURN:
-        emit_expr(e, stmt->u.ret.value, calls);
-        return_push(rets, ret_count, ret_cap, emit_branch(e));
-        break;
-    case LI_STMT_EXPR:
-        emit_expr(e, stmt->u.expr.value, calls);
-        break;
-    case LI_STMT_IF: {
-        size_t jump_else;
-        emit_truthy_branch_false(e, stmt->u.if_stmt.cond, calls, &jump_else);
-        emit_block(e, stmt->u.if_stmt.then_block, calls, rets, ret_count,
-                   ret_cap);
-        if (stmt->u.if_stmt.else_block != NULL) {
-            size_t jump_end = emit_branch(e);
-            patch_branch_cond(e->code, jump_else, e->code->len);
-            emit_block(e, stmt->u.if_stmt.else_block, calls, rets, ret_count,
-                       ret_cap);
-            patch_branch(e->code, jump_end, e->code->len);
-        } else {
-            patch_branch_cond(e->code, jump_else, e->code->len);
-        }
-        break;
-    }
-    case LI_STMT_WHILE: {
-        size_t start = e->code->len;
-        size_t jump_end;
-        emit_truthy_branch_false(e, stmt->u.while_stmt.cond, calls, &jump_end);
-        loop_push(e, start);
-        emit_block(e, stmt->u.while_stmt.body, calls, rets, ret_count,
-                   ret_cap);
-        size_t back = emit_branch(e);
-        patch_branch(e->code, back, start);
-        size_t end = e->code->len;
-        patch_branch_cond(e->code, jump_end, end);
-        loop_pop(e, end);
-        break;
-    }
-    case LI_STMT_LOOP: {
-        size_t start = e->code->len;
-        loop_push(e, start);
-        emit_block(e, stmt->u.loop_stmt.body, calls, rets, ret_count,
-                   ret_cap);
-        size_t back = emit_branch(e);
-        patch_branch(e->code, back, start);
-        size_t end = e->code->len;
-        loop_pop(e, end);
-        break;
-    }
-    case LI_STMT_BREAK: {
-        size_t pos = emit_branch(e);
-        loop_add_break(e, pos);
-        break;
-    }
-    case LI_STMT_CONTINUE: {
-        size_t pos = emit_branch(e);
-        if (e->loop_depth > 0) {
-            patch_branch(e->code, pos,
-                         e->loops[e->loop_depth - 1].continue_target);
-        }
-        break;
-    }
-    case LI_STMT_UNSAFE:
-        /* 中文：unsafe 块对代码生成透明，直接生成其内部语句。 */
-        /* English: unsafe blocks are transparent to codegen; emit their inner statements directly. */
-        emit_block(e, stmt->u.unsafe_stmt.body, calls, rets, ret_count,
-                   ret_cap);
-        break;
-    }
-}
-
-static void emit_block(emitter *e, const li_block *block, fixup_list *calls,
-                       return_fixup **rets, size_t *ret_count, size_t *ret_cap)
-{
-    if (block == NULL) {
+    if (b->oom) {
         return;
     }
-    for (size_t i = 0; i < block->stmt_count; i++) {
-        emit_stmt(e, block->stmts[i], calls, rets, ret_count, ret_cap);
+    uint8_t raw[4] = {
+        (uint8_t)(insn & 0xFFu),
+        (uint8_t)((insn >> 8) & 0xFFu),
+        (uint8_t)((insn >> 16) & 0xFFu),
+        (uint8_t)((insn >> 24) & 0xFFu)
+    };
+    if (b->obj->text.len > UINT32_MAX - 4u ||
+        !li_object_append_text(b->obj, raw, sizeof(raw))) {
+        b->oom = true;
     }
 }
 
-static void emit_function(emitter *e, const li_program *program, size_t index,
-                          fixup_list *calls)
+static void emit_fixup_push(aa64_fixups *f, size_t pos, uint32_t label,
+                            aa64_fixup_kind kind, uint8_t aux)
 {
-    const li_fn *fn = &program->fns[index];
-    e->fn_start[index] = e->code->len;
-    e->loop_depth = 0;
-
-    /* 中文：序言：保存 x29/x30，建立帧指针，分配局部槽位（16 字节对齐）。 */
-    /* English: Prologue: save x29/x30, establish frame pointer, allocate locals (16-byte aligned). */
-    emit_insn(e, 0xA9BF7BFDu); /* stp x29, x30, [sp, #-16]! */
-    emit_insn(e, 0x910003FDu); /* mov x29, sp */
-    uint32_t frame = 0;
-    if (fn->local_count > 0) {
-        frame = (uint32_t)(((size_t)fn->local_count * 4u + 15u) & ~(size_t)15u);
-        emit_insn(e, 0xD10003FFu | (frame << 10)); /* sub sp, sp, #frame */
+    if (f->oom) {
+        return;
     }
-    /* 中文：把寄存器传入的参数写入各自的局部槽位。 */
-    /* English: Spill register-passed parameters into their local slots. */
-    for (size_t i = 0; i < fn->param_count; i++) {
-        emit_store_reg_slot(e, (unsigned)i, fn->params[i].slot);
+    if (f->count == f->cap) {
+        size_t cap = f->cap == 0 ? 16 : f->cap * 2u;
+        aa64_fixup_item *items = (aa64_fixup_item *)
+            realloc(f->items, cap * sizeof(aa64_fixup_item));
+        if (items == NULL) {
+            f->oom = true;
+            return;
+        }
+        f->items = items;
+        f->cap = cap;
     }
-    if (fn->return_type == li_ty_unit()) {
-        emit_insn(e, 0x52800000u); /* 缺省返回值 0。 / Default return value 0. */
-    }
-
-    fixup_list local_calls = {0};
-    return_fixup *rets = NULL;
-    size_t ret_count = 0;
-    size_t ret_cap = 0;
-    emit_block(e, &fn->body, &local_calls, &rets, &ret_count, &ret_cap);
-    size_t epilogue = e->code->len;
-    for (size_t i = 0; i < ret_count; i++) {
-        patch_branch(e->code, rets[i].pos, epilogue);
-    }
-    free(rets);
-
-    emit_insn(e, 0x910003BFu); /* mov sp, x29 */
-    emit_insn(e, 0xA8C17BFDu); /* ldp x29, x30, [sp], #16 */
-    emit_insn(e, 0xD65F03C0u); /* ret */
-
-    /* 中文：把本函数内的调用修正合并到全局调用表。 */
-    /* English: Merge this function's call fixups into the global call table. */
-    for (size_t i = 0; i < local_calls.count; i++) {
-        fixup_push(calls, local_calls.items[i].pos, local_calls.items[i].target_fn);
-    }
-    free(local_calls.items);
+    f->items[f->count].pos = pos;
+    f->items[f->count].label = label;
+    f->items[f->count].kind = (uint8_t)kind;
+    f->items[f->count].aux = aux;
+    f->count++;
 }
 
-static void put_u16(uint8_t *p, uint16_t v)
+static int find_function_aa64(const li_program *program, const char *name,
+                              size_t len)
 {
-    p[0] = (uint8_t)(v & 0xFFu);
-    p[1] = (uint8_t)((v >> 8) & 0xFFu);
-}
-
-static void put_u32(uint8_t *p, uint32_t v)
-{
-    p[0] = (uint8_t)(v & 0xFFu);
-    p[1] = (uint8_t)((v >> 8) & 0xFFu);
-    p[2] = (uint8_t)((v >> 16) & 0xFFu);
-    p[3] = (uint8_t)((v >> 24) & 0xFFu);
-}
-
-static void put_u64(uint8_t *p, uint64_t v)
-{
-    put_u32(p, (uint32_t)(v & 0xFFFFFFFFu));
-    put_u32(p + 4, (uint32_t)(v >> 32));
-}
-
-bool li_codegen_aarch64_linux(const li_program *program, int entry_fn,
-                              li_image *out)
-{
-    if (program == NULL || out == NULL || entry_fn < 0 ||
-        (size_t)entry_fn >= program->fn_count) {
-        return false;
-    }
-    memset(out, 0, sizeof(*out));
-    if (program->fn_count > 256) {
-        /* 中文：试点限制：单文件最多 256 个函数。 / English: Pilot limit: at most 256 functions per file. */
-        return false;
-    }
-
-    /* 中文：M1 代码生成子集守卫：返回类型只允许 unit/i32/bool，参数只允许
-     * i32/bool；超出即显式失败，绝不静默生成错误机器码。 */
-    /* English: M1 codegen subset guard: return types limited to unit/i32/bool,
-     * params to i32/bool; fail explicitly instead of silently emitting wrong
-     * machine code. */
     for (size_t i = 0; i < program->fn_count; i++) {
         const li_fn *fn = &program->fns[i];
-        if (fn->type_param_count != 0) {
-            /* 中文：泛型函数不在代码生成子集内，显式失败。 / English: Generic functions are outside the codegen subset; fail explicitly. */
-            return false;
-        }
-        li_type_kind ret_kind =
-            fn->return_type == NULL ? LI_TK_ERROR : fn->return_type->kind;
-        if (ret_kind != LI_TK_UNIT && ret_kind != LI_TK_I32 &&
-            ret_kind != LI_TK_BOOL) {
-            return false;
-        }
-        for (size_t j = 0; j < fn->param_count; j++) {
-            const li_type *pt = fn->params[j].type;
-            li_type_kind pkind = pt == NULL ? LI_TK_ERROR : pt->kind;
-            if (pkind != LI_TK_I32 && pkind != LI_TK_BOOL) {
-                return false;
-            }
+        if (fn->len == len &&
+            (len == 0 || memcmp(fn->name, name, len) == 0)) {
+            return (int)i;
         }
     }
+    return -1;
+}
 
-    li_buf code;
-    li_buf_init(&code);
-    emitter e;
-    memset(&e, 0, sizeof(e));
-    e.code = &code;
+static bool temp_ok(int temp, int temp_count)
+{
+    return temp >= 0 && temp < temp_count;
+}
 
-    /* 中文：_start：调用入口函数，然后以入口返回值执行 exit_group 系统调用。 */
-    /* English: _start: call the entry function, then exit_group with its return value. */
-    size_t entry_bl = code.len;
-    emit_insn(&e, 0x94000000u);
-    emit_insn(&e, 0xD2800BC8u); /* movz x8, #94 (exit_group) */
-    emit_insn(&e, 0xD4000001u); /* svc #0 */
+static bool basic_type(const li_type *t)
+{
+    return t != NULL && (t->kind == LI_TK_UNIT || t->kind == LI_TK_I32 ||
+                         t->kind == LI_TK_BOOL);
+}
 
-    fixup_list calls = {0};
-    fixup_push(&calls, entry_bl, entry_fn);
-
-    for (size_t i = 0; i < program->fn_count; i++) {
-        emit_function(&e, program, i, &calls);
-    }
-    if (e.oom || code.oom || e.unsupported) {
-        free(calls.items);
-        li_buf_free(&code);
+static bool signature_supported(const li_fn *fn)
+{
+    if (fn->type_param_count != 0 || !basic_type(fn->return_type)) {
         return false;
     }
-    for (size_t i = 0; i < calls.count; i++) {
-        int target = calls.items[i].target_fn;
-        if (target >= 0 && (size_t)target < program->fn_count) {
-            patch_bl(&code, calls.items[i].pos, e.fn_start[target]);
+    for (size_t i = 0; i < fn->param_count; i++) {
+        if (!basic_type(fn->params[i].type)) {
+            return false;
         }
     }
-    free(calls.items);
-
-    size_t total = ELF_CODE_OFFSET + code.len;
-    uint8_t *image = (uint8_t *)calloc(1, total);
-    if (image == NULL) {
-        li_buf_free(&code);
-        out->oom = true;
-        return false;
-    }
-
-    /* 中文：ELF64 头（小端、AArch64、ET_EXEC）。 */
-    /* English: ELF64 header (little-endian, AArch64, ET_EXEC). */
-    uint8_t *h = image;
-    h[0] = 0x7Fu;
-    h[1] = 'E';
-    h[2] = 'L';
-    h[3] = 'F';
-    h[4] = 2; /* ELFCLASS64 */
-    h[5] = 1; /* ELFDATA2LSB */
-    h[6] = 1; /* EV_CURRENT */
-    put_u16(h + 16, 2);        /* e_type = ET_EXEC */
-    put_u16(h + 18, 183);      /* e_machine = EM_AARCH64 */
-    put_u32(h + 20, 1);        /* e_version */
-    put_u64(h + 24, (uint64_t)ELF_BASE + ELF_CODE_OFFSET); /* e_entry */
-    put_u64(h + 32, ELF_HDR_SIZE); /* e_phoff */
-    put_u64(h + 40, 0);        /* e_shoff */
-    put_u32(h + 48, 0);        /* e_flags */
-    put_u16(h + 52, ELF_HDR_SIZE); /* e_ehsize */
-    put_u16(h + 54, ELF_PHDR_SIZE); /* e_phentsize */
-    put_u16(h + 56, 1);        /* e_phnum */
-    put_u16(h + 58, 64);       /* e_shentsize */
-    put_u16(h + 60, 0);        /* e_shnum */
-    put_u16(h + 62, 0);        /* e_shstrndx */
-
-    /* 中文：单个 PT_LOAD 段，覆盖整个映像，可读可执行。 */
-    /* English: Single PT_LOAD covering the whole image, readable and executable. */
-    uint8_t *ph = image + ELF_HDR_SIZE;
-    put_u32(ph + 0, 1);        /* p_type = PT_LOAD */
-    put_u32(ph + 4, 5);        /* p_flags = PF_R | PF_X */
-    put_u64(ph + 8, 0);        /* p_offset */
-    put_u64(ph + 16, ELF_BASE); /* p_vaddr */
-    put_u64(ph + 24, ELF_BASE); /* p_paddr */
-    put_u64(ph + 32, (uint64_t)total); /* p_filesz */
-    put_u64(ph + 40, (uint64_t)total); /* p_memsz */
-    put_u64(ph + 48, 0x1000);  /* p_align */
-
-    memcpy(image + ELF_CODE_OFFSET, code.data, code.len);
-    li_buf_free(&code);
-    out->data = image;
-    out->size = total;
     return true;
 }
 
-void li_image_free(li_image *image)
+/* 中文：编码辅助。 / English: Encoding helpers. */
+static uint32_t aa64_nop(void)
 {
-    if (image == NULL) {
+    return 0xD503201Fu;
+}
+
+static uint32_t aa64_brk(void)
+{
+    return 0xD4200000u;
+}
+
+static uint32_t aa64_movz_w(int rd, uint32_t imm16)
+{
+    return 0x52800000u | ((imm16 & 0xFFFFu) << 5) | (uint32_t)(rd & 31);
+}
+
+static uint32_t aa64_movk_w_hi(int rd, uint32_t imm16)
+{
+    return 0x72A00000u | ((imm16 & 0xFFFFu) << 5) | (uint32_t)(rd & 31);
+}
+
+static uint32_t aa64_mov_w_reg(int rd, int rm)
+{
+    return 0x2A0003E0u | ((uint32_t)(rm & 31) << 16) | (uint32_t)(rd & 31);
+}
+
+static uint32_t aa64_add_reg(int rd, int rn, int rm)
+{
+    return 0x0B000000u | ((uint32_t)(rm & 31) << 16) |
+           ((uint32_t)(rn & 31) << 5) | (uint32_t)(rd & 31);
+}
+
+static uint32_t aa64_sub_reg(int rd, int rn, int rm)
+{
+    return 0x4B000000u | ((uint32_t)(rm & 31) << 16) |
+           ((uint32_t)(rn & 31) << 5) | (uint32_t)(rd & 31);
+}
+
+static uint32_t aa64_neg(int rd, int rm)
+{
+    return 0x4B0003E0u | ((uint32_t)(rm & 31) << 16) | (uint32_t)(rd & 31);
+}
+
+static uint32_t aa64_cmp_reg(int rn, int rm)
+{
+    return 0x6B00001Fu | ((uint32_t)(rm & 31) << 16) |
+           ((uint32_t)(rn & 31) << 5);
+}
+
+static uint32_t aa64_cmp_imm(int rn, uint32_t imm12)
+{
+    return 0x71000000u | ((imm12 & 0xFFFu) << 10) |
+           ((uint32_t)(rn & 31) << 5) | 31u;
+}
+
+static uint32_t aa64_madd(int rd, int rn, int rm)
+{
+    return 0x1B000000u | ((uint32_t)(rm & 31) << 16) | (31u << 10) |
+           ((uint32_t)(rn & 31) << 5) | (uint32_t)(rd & 31);
+}
+
+static uint32_t aa64_msub(int rd, int rn, int rm, int ra)
+{
+    return 0x1B008000u | ((uint32_t)(rm & 31) << 16) |
+           ((uint32_t)(ra & 31) << 10) | ((uint32_t)(rn & 31) << 5) |
+           (uint32_t)(rd & 31);
+}
+
+static uint32_t aa64_sdiv(int rd, int rn, int rm)
+{
+    return 0x1AC00C00u | ((uint32_t)(rm & 31) << 16) |
+           ((uint32_t)(rn & 31) << 5) | (uint32_t)(rd & 31);
+}
+
+static uint32_t aa64_cset(int rd, uint32_t cond)
+{
+    /* 中文：CSET Wd, cc = CSINC Wd, WZR, WZR, cc^1（Rn 与 Rm 均为 WZR）。
+     * English: CSET Wd, cc = CSINC Wd, WZR, WZR, cc^1 (both Rn and Rm are WZR). */
+    return 0x1A800400u | (((cond ^ 1u) & 15u) << 12) | (31u << 16) |
+           (31u << 5) | (uint32_t)(rd & 31);
+}
+
+static uint32_t aa64_ldr_w_sp(int rt, uint32_t byte_off)
+{
+    return 0xB9400000u | ((byte_off / 4u) << 10) | (31u << 5) |
+           (uint32_t)(rt & 31);
+}
+
+static uint32_t aa64_str_w_sp(int rt, uint32_t byte_off)
+{
+    return 0xB9000000u | ((byte_off / 4u) << 10) | (31u << 5) |
+           (uint32_t)(rt & 31);
+}
+
+static uint32_t aa64_ldr_w_fp(int rt, uint32_t byte_off)
+{
+    return 0xB9400000u | ((byte_off / 4u) << 10) |
+           ((uint32_t)(AA64_FP & 31) << 5) | (uint32_t)(rt & 31);
+}
+
+static uint32_t aa64_stp_x29_x30(void)
+{
+    return 0xA9000000u | (30u << 10) | (31u << 5) | 29u;
+}
+
+static uint32_t aa64_ldp_x29_x30(void)
+{
+    return 0xA9400000u | (30u << 10) | (31u << 5) | 29u;
+}
+
+static uint32_t aa64_mov_x29_sp(void)
+{
+    return 0x91000000u | (31u << 5) | (uint32_t)(AA64_FP & 31);
+}
+
+static uint32_t aa64_stp_w(int rt1, int rt2, uint32_t byte_off)
+{
+    return 0x29000000u | ((byte_off / 4u) << 15) |
+           ((uint32_t)(rt2 & 31) << 10) | (31u << 5) | (uint32_t)(rt1 & 31);
+}
+
+static uint32_t aa64_ldp_w(int rt1, int rt2, uint32_t byte_off)
+{
+    return 0x29400000u | ((byte_off / 4u) << 15) |
+           ((uint32_t)(rt2 & 31) << 10) | (31u << 5) | (uint32_t)(rt1 & 31);
+}
+
+static uint32_t aa64_ret(void)
+{
+    return 0xD65F03C0u;
+}
+
+/* 中文：ADD/SUB SP, SP, #N；N>4095 时拆为 LSL#12 高位与低位两条。 */
+/* English: ADD/SUB SP, SP, #N; split into high (LSL #12) and low instructions when N>4095. */
+static void emit_sp_adjust(aa64_builder *b, bool add, uint32_t value)
+{
+    if (b->oom) {
         return;
     }
-    free(image->data);
-    memset(image, 0, sizeof(*image));
+    uint32_t hi = value >> 12;
+    uint32_t lo = value & 0xFFFu;
+    if (hi != 0) {
+        uint32_t base = add ? 0x91400000u : 0xD1400000u;
+        emit_u32n(b, base | (hi << 10) | (31u << 5) | 31u);
+    }
+    if (lo != 0 || hi == 0) {
+        uint32_t base = add ? 0x91000000u : 0xD1000000u;
+        emit_u32n(b, base | (lo << 10) | (31u << 5) | 31u);
+    }
+}
+
+/* 中文：发射把 32 位常量写入寄存器的 MOVZ/MOVK 序列。 */
+/* English: Emit the MOVZ/MOVK sequence writing a 32-bit constant into a register. */
+static void emit_load_const(aa64_builder *b, int rd, uint32_t value)
+{
+    emit_u32n(b, aa64_movz_w(rd, value & 0xFFFFu));
+    if ((value >> 16) != 0) {
+        emit_u32n(b, aa64_movk_w_hi(rd, value >> 16));
+    }
+}
+
+/* 中文：槽位读取到寄存器（寄存器槽位直接换名）。 */
+/* English: Read a slot into a register (register slots move by name). */
+static void emit_load_slot(aa64_builder *b, const aa64_loc *loc, int rd)
+{
+    if (loc->kind == AA64_LOC_REG) {
+        if (loc->reg != rd) {
+            emit_u32n(b, aa64_mov_w_reg(rd, loc->reg));
+        }
+    } else {
+        emit_u32n(b, aa64_ldr_w_sp(rd, (uint32_t)loc->disp));
+    }
+}
+
+/* 中文：寄存器写入槽位。 / English: Write a register into a slot. */
+static void emit_store_slot(aa64_builder *b, const aa64_loc *loc, int rs)
+{
+    if (loc->kind == AA64_LOC_REG) {
+        if (loc->reg != rs) {
+            emit_u32n(b, aa64_mov_w_reg(loc->reg, rs));
+        }
+    } else {
+        emit_u32n(b, aa64_str_w_sp(rs, (uint32_t)loc->disp));
+    }
+}
+
+/* 中文：槽位到槽位拷贝。 / English: Slot-to-slot copy. */
+static void emit_copy_slot(aa64_builder *b, const aa64_loc *dst,
+                           const aa64_loc *src)
+{
+    if (dst->kind == AA64_LOC_REG && src->kind == AA64_LOC_REG) {
+        if (dst->reg != src->reg) {
+            emit_u32n(b, aa64_mov_w_reg(dst->reg, src->reg));
+        }
+        return;
+    }
+    if (src->kind == AA64_LOC_STACK && dst->kind == AA64_LOC_STACK) {
+        emit_u32n(b, aa64_ldr_w_sp(AA64_SCRATCH1, (uint32_t)src->disp));
+        emit_u32n(b, aa64_str_w_sp(AA64_SCRATCH1, (uint32_t)dst->disp));
+        return;
+    }
+    if (src->kind == AA64_LOC_STACK) {
+        emit_u32n(b, aa64_ldr_w_sp(dst->reg, (uint32_t)src->disp));
+        return;
+    }
+    emit_u32n(b, aa64_str_w_sp(src->reg, (uint32_t)dst->disp));
+}
+
+typedef struct {
+    int first;
+    int last;
+} aa64_interval;
+
+static void aa64_mark_interval(aa64_interval *iv, int total_slots, int slot,
+                               int pos)
+{
+    if (slot < 0 || slot >= total_slots) {
+        return;
+    }
+    if (iv[slot].first == INT_MAX || pos < iv[slot].first) {
+        iv[slot].first = pos;
+    }
+    if (pos > iv[slot].last) {
+        iv[slot].last = pos;
+    }
+}
+
+static void aa64_bitset_set(uint64_t *bs, int bit)
+{
+    bs[bit >> 6] |= (uint64_t)1u << (bit & 63);
+}
+
+static void aa64_bitset_clear(uint64_t *bs, int bit)
+{
+    bs[bit >> 6] &= ~((uint64_t)1u << (bit & 63));
+}
+
+static void aa64_bitset_union(uint64_t *dst, const uint64_t *src, size_t words)
+{
+    for (size_t w = 0; w < words; w++) {
+        dst[w] |= src[w];
+    }
+}
+
+/* 中文：按指令读写语义返回 def 槽位号（-1 表示无），use 槽位写入 uses[0..2]；CALL 参数由调用方处理。 */
+/* English: Return the def slot id (-1 if none) per instruction read/write semantics, write use slots into uses[0..2]; CALL arguments handled by the caller. */
+static void aa64_insn_use_def_sets(const li_ir_insn *in, int local_count,
+                                   uint64_t *def_bits, int *def_slot,
+                                   int *uses, int *use_count)
+{
+    int def = -1;
+    int uc = 0;
+    int us[3] = {-1, -1, -1};
+    switch (in->op) {
+    case LI_IR_CONST:
+        def = local_count + in->dst;
+        break;
+    case LI_IR_LOAD:
+        us[uc++] = in->src1;
+        def = local_count + in->dst;
+        break;
+    case LI_IR_STORE:
+        us[uc++] = local_count + in->src2;
+        def = in->src1;
+        break;
+    case LI_IR_MOVE:
+    case LI_IR_UNARY:
+        us[uc++] = local_count + in->src1;
+        def = local_count + in->dst;
+        break;
+    case LI_IR_BINARY:
+        us[uc++] = local_count + in->src1;
+        us[uc++] = local_count + in->src2;
+        def = local_count + in->dst;
+        break;
+    case LI_IR_CALL:
+        def = local_count + in->dst;
+        break;
+    case LI_IR_JUMP_IF_FALSE:
+    case LI_IR_JUMP_IF_TRUE:
+        us[uc++] = local_count + in->src1;
+        break;
+    case LI_IR_RETURN:
+        if (in->src1 >= 0) {
+            us[uc++] = local_count + in->src1;
+        }
+        break;
+    case LI_IR_LABEL:
+    case LI_IR_JUMP:
+    default:
+        break;
+    }
+    if (def_bits != NULL && def >= 0) {
+        aa64_bitset_set(def_bits, def);
+    }
+    if (def_slot != NULL) {
+        *def_slot = def;
+    }
+    if (uses != NULL) {
+        for (int i = 0; i < uc; i++) {
+            uses[i] = us[i];
+        }
+    }
+    if (use_count != NULL) {
+        *use_count = uc;
+    }
+}
+
+/* 中文：反向数据流不动点活跃分析，构造每个槽位的活跃区间 [first, last]；循环回边携带的活跃变量会覆盖整个循环范围（与 x86_64 后端同源实现）。 */
+/* English: Backward dataflow fixed-point liveness analysis building the live interval [first, last] for each slot; loop-carried live values cover the whole loop (same scheme as the x86_64 backend). */
+static bool aa64_compute_intervals(const li_ir_function *irfn,
+                                   const li_fn *src, int local_count,
+                                   int temp_count, aa64_interval *iv)
+{
+    int total_slots = local_count + temp_count;
+    size_t n = irfn->insn_count;
+    size_t words = ((size_t)total_slots + 63u) / 64u;
+    if (n == 0 || words == 0) {
+        for (size_t i = 0; i < src->param_count; i++) {
+            aa64_mark_interval(iv, total_slots, src->params[i].slot, 0);
+        }
+        return true;
+    }
+    int *label_pos = NULL;
+    if (irfn->label_count > 0) {
+        label_pos = (int *)malloc((size_t)irfn->label_count * sizeof(int));
+        if (label_pos == NULL) {
+            return false;
+        }
+        for (int l = 0; l < irfn->label_count; l++) {
+            label_pos[l] = -1;
+        }
+        for (size_t i = 0; i < n; i++) {
+            const li_ir_insn *in = &irfn->insns[i];
+            if (in->op == LI_IR_LABEL && in->dst >= 0 &&
+                in->dst < irfn->label_count) {
+                label_pos[in->dst] = (int)i;
+            }
+        }
+    }
+    bool ok = true;
+    /* 中文：超大函数回退为全函数区间（保守但正确），避免活跃位图占用过多内存。 */
+    /* English: Huge functions fall back to whole-function intervals (conservative but correct) to bound bitmap memory. */
+    if (n > 4000000u || n * words > 4u * 1024u * 1024u) {
+        for (int s = 0; s < total_slots; s++) {
+            iv[s].first = 0;
+            iv[s].last = (int)n - 1;
+        }
+        free(label_pos);
+        return true;
+    }
+    uint64_t *live = (uint64_t *)calloc(n * words, sizeof(uint64_t));
+    uint64_t *cur = (uint64_t *)malloc(words * sizeof(uint64_t));
+    uint64_t *def_bits = (uint64_t *)malloc(words * sizeof(uint64_t));
+    if (live == NULL || cur == NULL || def_bits == NULL) {
+        free(label_pos);
+        free(live);
+        free(cur);
+        free(def_bits);
+        return false;
+    }
+    bool changed = true;
+    size_t rounds = 0;
+    while (changed && ok) {
+        changed = false;
+        rounds++;
+        if (rounds > n + 1u) {
+            ok = false;
+            break;
+        }
+        for (long i = (long)n - 1; i >= 0; i--) {
+            const li_ir_insn *in = &irfn->insns[i];
+            uint64_t *in_row = live + (size_t)i * words;
+            memset(cur, 0, words * sizeof(uint64_t));
+            if (in->op != LI_IR_RETURN) {
+                if (in->op == LI_IR_JUMP || in->op == LI_IR_JUMP_IF_FALSE ||
+                    in->op == LI_IR_JUMP_IF_TRUE) {
+                    if (in->dst < 0 || in->dst >= irfn->label_count ||
+                        label_pos == NULL || label_pos[in->dst] < 0) {
+                        ok = false;
+                        break;
+                    }
+                    aa64_bitset_union(
+                        cur, live + (size_t)label_pos[in->dst] * words, words);
+                }
+                if (in->op != LI_IR_JUMP && (size_t)(i + 1) < n) {
+                    aa64_bitset_union(cur, live + (size_t)(i + 1) * words,
+                                      words);
+                }
+            }
+            memset(def_bits, 0, words * sizeof(uint64_t));
+            int def_slot = -1;
+            int uses[3];
+            int use_count = 0;
+            aa64_insn_use_def_sets(in, local_count, def_bits, &def_slot, uses,
+                                   &use_count);
+            if (def_slot >= 0) {
+                aa64_bitset_clear(cur, def_slot);
+            }
+            for (int u = 0; u < use_count; u++) {
+                if (uses[u] >= 0) {
+                    aa64_bitset_set(cur, uses[u]);
+                }
+            }
+            if (in->op == LI_IR_CALL) {
+                for (int a = 0; a < in->arg_count; a++) {
+                    aa64_bitset_set(cur, local_count + in->args[a]);
+                }
+            }
+            if (memcmp(cur, in_row, words * sizeof(uint64_t)) != 0) {
+                memcpy(in_row, cur, words * sizeof(uint64_t));
+                changed = true;
+            }
+        }
+    }
+    if (ok) {
+        for (size_t i = 0; i < n; i++) {
+            const uint64_t *row = live + i * words;
+            for (size_t w = 0; w < words; w++) {
+                uint64_t bits = row[w];
+                while (bits != 0) {
+                    int b = 0;
+                    while (((bits >> b) & 1u) == 0) {
+                        b++;
+                    }
+                    int slot = (int)(w * 64u) + b;
+                    if (slot < total_slots) {
+                        aa64_mark_interval(iv, total_slots, slot, (int)i);
+                    }
+                    bits &= bits - 1u;
+                }
+            }
+            const li_ir_insn *in = &irfn->insns[i];
+            int def_slot = -1;
+            aa64_insn_use_def_sets(in, local_count, NULL, &def_slot, NULL,
+                                   NULL);
+            if (def_slot >= 0) {
+                aa64_mark_interval(iv, total_slots, def_slot, (int)i);
+            }
+        }
+    }
+    if (ok) {
+        for (size_t i = 0; i < src->param_count; i++) {
+            aa64_mark_interval(iv, total_slots, src->params[i].slot, 0);
+        }
+    }
+    free(label_pos);
+    free(live);
+    free(cur);
+    free(def_bits);
+    return ok;
+}
+
+/* 中文：活跃区间线性扫描分配 w19–w28；重叠则溢出到 SP 相对栈槽。 */
+/* English: Linear-scan allocation over live intervals for w19-w28; overlaps spill to SP-relative stack slots. */
+static bool aa64_alloc_slots(aa64_alloc *alloc, const li_ir_function *irfn,
+                             const li_fn *src, int local_count,
+                             int temp_count)
+{
+    int total_slots = local_count + temp_count;
+    memset(alloc, 0, sizeof(*alloc));
+    if (total_slots == 0) {
+        return true;
+    }
+    alloc->slots = (aa64_loc *)calloc((size_t)total_slots, sizeof(aa64_loc));
+    aa64_interval *iv =
+        (aa64_interval *)malloc((size_t)total_slots * sizeof(aa64_interval));
+    int *next = (int *)malloc((size_t)total_slots * sizeof(int));
+    size_t bucket_count = irfn->insn_count + 1u;
+    int *head = (int *)malloc(bucket_count * sizeof(int));
+    if (alloc->slots == NULL || iv == NULL || next == NULL || head == NULL) {
+        free(alloc->slots);
+        free(iv);
+        free(next);
+        free(head);
+        alloc->slots = NULL;
+        return false;
+    }
+    for (int i = 0; i < total_slots; i++) {
+        alloc->slots[i].kind = AA64_LOC_STACK;
+        alloc->slots[i].reg = -1;
+        alloc->slots[i].disp = -1;
+        iv[i].first = INT_MAX;
+        iv[i].last = -1;
+        next[i] = -1;
+    }
+    for (size_t i = 0; i < bucket_count; i++) {
+        head[i] = -1;
+    }
+    if (!aa64_compute_intervals(irfn, src, local_count, temp_count, iv)) {
+        free(alloc->slots);
+        free(iv);
+        free(next);
+        free(head);
+        alloc->slots = NULL;
+        return false;
+    }
+    for (int i = total_slots - 1; i >= 0; i--) {
+        if (iv[i].first == INT_MAX) {
+            continue;
+        }
+        if (iv[i].first < 0 || (size_t)iv[i].first >= bucket_count) {
+            free(alloc->slots);
+            free(iv);
+            free(next);
+            free(head);
+            alloc->slots = NULL;
+            return false;
+        }
+        next[i] = head[iv[i].first];
+        head[iv[i].first] = i;
+    }
+    int preferred[AA64_MAX_REG_SLOTS];
+    for (int r = 0; r < AA64_MAX_REG_SLOTS; r++) {
+        preferred[r] = AA64_FIRST_REG + r;
+    }
+    bool reg_used[AA64_MAX_REG_SLOTS];
+    bool reg_ever[AA64_MAX_REG_SLOTS];
+    int reg_last[AA64_MAX_REG_SLOTS];
+    for (int r = 0; r < AA64_MAX_REG_SLOTS; r++) {
+        reg_used[r] = false;
+        reg_ever[r] = false;
+        reg_last[r] = -1;
+    }
+    for (size_t bkt = 0; bkt < bucket_count; bkt++) {
+        for (int slot = head[bkt]; slot >= 0; slot = next[slot]) {
+            int chosen = -1;
+            for (int r = 0; r < AA64_MAX_REG_SLOTS; r++) {
+                if (reg_used[r] && reg_last[r] < iv[slot].first) {
+                    reg_used[r] = false;
+                }
+                if (!reg_used[r] && chosen < 0) {
+                    chosen = r;
+                }
+            }
+            if (chosen >= 0) {
+                alloc->slots[slot].kind = AA64_LOC_REG;
+                alloc->slots[slot].reg = preferred[chosen];
+                reg_used[chosen] = true;
+                reg_ever[chosen] = true;
+                reg_last[chosen] = iv[slot].last;
+            }
+        }
+    }
+    /* 中文：为所有栈槽位分配连续编号；最终偏移在帧大小确定后重写。 */
+    /* English: Assign contiguous ids to all stack slots; final offsets are rewritten once the frame size is known. */
+    int spill_count = 0;
+    for (int i = 0; i < total_slots; i++) {
+        if (alloc->slots[i].kind == AA64_LOC_STACK) {
+            alloc->slots[i].disp = spill_count;
+            spill_count++;
+        }
+    }
+    alloc->stack_count = spill_count;
+    for (int r = 0; r < AA64_MAX_REG_SLOTS; r++) {
+        if (reg_ever[r]) {
+            alloc->regs[alloc->reg_count++] = preferred[r];
+        }
+    }
+    free(iv);
+    free(next);
+    free(head);
+    return true;
+}
+
+static bool aa64_emit_function(aa64_builder *b, size_t fn_index)
+{
+    const li_program *program = b->program;
+    const li_ir_function *irfn = &b->module->fns[fn_index];
+    const li_fn *src = &program->fns[fn_index];
+    int local_count = src->local_count;
+    int temp_count = irfn->temp_count;
+    int label_count = irfn->label_count;
+    if (local_count < 0 || temp_count < 0 || label_count < 0) {
+        return false;
+    }
+    size_t total_slots = (size_t)local_count + (size_t)temp_count;
+    if (total_slots > (1u << 20)) {
+        return false;
+    }
+    aa64_alloc alloc;
+    if (!aa64_alloc_slots(&alloc, irfn, src, local_count, temp_count)) {
+        return false;
+    }
+    int saved_pairs = (alloc.reg_count + 1) / 2;
+    uint32_t save_base = 16u + (uint32_t)saved_pairs * 16u;
+    uint32_t frame = ((uint32_t)alloc.stack_count * 4u + 15u) & ~15u;
+    uint32_t total = save_base + frame;
+    if (total > AA64_MAX_SP_OFFSET) {
+        /* 中文：超过 SP 相对 imm12 寻址范围时显式失败。 */
+        /* English: Fail explicitly beyond the SP-relative imm12 addressing range. */
+        free(alloc.slots);
+        return false;
+    }
+    /* 中文：溢出槽最终偏移 = save_base + 4*k。 */
+    /* English: Final spill offset = save_base + 4*k. */
+    for (int i = 0; i < local_count + temp_count; i++) {
+        if (alloc.slots[i].kind == AA64_LOC_STACK) {
+            alloc.slots[i].disp = (int)(save_base +
+                                        (uint32_t)alloc.slots[i].disp * 4u);
+        }
+    }
+
+    /* 中文：函数间 16 字节对齐。 / English: Align functions to 16 bytes. */
+    while ((b->obj->text.len % 16u) != 0) {
+        emit_u32n(b, aa64_nop());
+    }
+    if (b->oom || b->obj->text.len > UINT32_MAX) {
+        free(alloc.slots);
+        return false;
+    }
+    b->obj->symbols[b->split ? 0 : (size_t)b->fn_symbols[fn_index]]
+        .offset = (uint32_t)b->obj->text.len;
+
+    uint32_t *label_offsets =
+        (uint32_t *)malloc((size_t)(label_count + 1) * sizeof(uint32_t));
+    if (label_offsets == NULL) {
+        b->oom = true;
+        free(alloc.slots);
+        return false;
+    }
+    for (int i = 0; i <= label_count; i++) {
+        label_offsets[i] = UINT32_MAX;
+    }
+    uint32_t ret_label = (uint32_t)label_count;
+    aa64_fixups fixups = {0};
+
+    /* 中文：序言：SUB SP,#total；STP x29,x30,[SP]；MOV x29,SP；保存 W 对；单元返回清 w0。 */
+    /* English: Prologue: SUB SP,#total; STP x29,x30,[SP]; MOV x29,SP; save W pairs; clear w0 for unit returns. */
+    emit_sp_adjust(b, false, total);
+    emit_u32n(b, aa64_stp_x29_x30());
+    emit_u32n(b, aa64_mov_x29_sp());
+    for (int i = 0; i < alloc.reg_count; i += 2) {
+        uint32_t off = 16u + (uint32_t)(i / 2) * 16u;
+        if (i + 1 < alloc.reg_count) {
+            emit_u32n(b, aa64_stp_w(alloc.regs[i], alloc.regs[i + 1], off));
+        } else {
+            emit_u32n(b, aa64_str_w_sp(alloc.regs[i], off));
+        }
+    }
+    if (src->return_type != NULL && src->return_type->kind == LI_TK_UNIT) {
+        emit_u32n(b, aa64_movz_w(AA64_RESULT, 0));
+    }
+    for (size_t i = 0; i < src->param_count; i++) {
+        int slot = src->params[i].slot;
+        if (slot < 0 || slot >= local_count) {
+            free(label_offsets);
+            free(fixups.items);
+            free(alloc.slots);
+            return false;
+        }
+        /* 中文：栈上传参布局 [fp+total+8*i]，写入局部槽位。 */
+        /* English: Stack argument layout [fp+total+8*i], stored into the local slot. */
+        uint32_t arg_off = total + (uint32_t)i * 8u;
+        if (arg_off > AA64_MAX_SP_OFFSET - 4u) {
+            free(label_offsets);
+            free(fixups.items);
+            free(alloc.slots);
+            return false;
+        }
+        const aa64_loc *pslot = &alloc.slots[slot];
+        if (pslot->kind == AA64_LOC_REG) {
+            emit_u32n(b, aa64_ldr_w_fp(pslot->reg, arg_off));
+        } else {
+            emit_u32n(b, aa64_ldr_w_fp(AA64_SCRATCH1, arg_off));
+            emit_store_slot(b, pslot, AA64_SCRATCH1);
+        }
+    }
+
+    for (size_t idx = 0; idx < irfn->insn_count && !b->oom; idx++) {
+        const li_ir_insn *in = &irfn->insns[idx];
+        switch (in->op) {
+        case LI_IR_CONST:
+            if (!temp_ok(in->dst, temp_count)) {
+                goto fail;
+            }
+            emit_load_const(b, AA64_SCRATCH1, in->imm);
+            emit_store_slot(b, &alloc.slots[local_count + in->dst],
+                            AA64_SCRATCH1);
+            break;
+        case LI_IR_LOAD:
+            if (!temp_ok(in->dst, temp_count) ||
+                in->src1 < 0 || in->src1 >= local_count) {
+                goto fail;
+            }
+            emit_copy_slot(b, &alloc.slots[local_count + in->dst],
+                           &alloc.slots[in->src1]);
+            break;
+        case LI_IR_STORE:
+            if (in->src1 < 0 || in->src1 >= local_count ||
+                !temp_ok(in->src2, temp_count)) {
+                goto fail;
+            }
+            emit_copy_slot(b, &alloc.slots[in->src1],
+                           &alloc.slots[local_count + in->src2]);
+            break;
+        case LI_IR_MOVE:
+            if (!temp_ok(in->dst, temp_count) ||
+                !temp_ok(in->src1, temp_count)) {
+                goto fail;
+            }
+            emit_copy_slot(b, &alloc.slots[local_count + in->dst],
+                           &alloc.slots[local_count + in->src1]);
+            break;
+        case LI_IR_UNARY: {
+            if (!temp_ok(in->dst, temp_count) ||
+                !temp_ok(in->src1, temp_count)) {
+                goto fail;
+            }
+            if (in->imm != LI_TT_MINUS && in->imm != LI_TT_BANG) {
+                goto fail;
+            }
+            const aa64_loc *udst = &alloc.slots[local_count + in->dst];
+            const aa64_loc *usrc = &alloc.slots[local_count + in->src1];
+            emit_load_slot(b, usrc, AA64_SCRATCH1);
+            if (in->imm == LI_TT_MINUS) {
+                emit_u32n(b, aa64_neg(AA64_SCRATCH1, AA64_SCRATCH1));
+            } else {
+                emit_u32n(b, aa64_cmp_imm(AA64_SCRATCH1, 0));
+                emit_u32n(b, aa64_cset(AA64_SCRATCH1, AA64_EQ));
+            }
+            emit_store_slot(b, udst, AA64_SCRATCH1);
+            break;
+        }
+        case LI_IR_BINARY: {
+            if (!temp_ok(in->dst, temp_count) ||
+                !temp_ok(in->src1, temp_count) ||
+                !temp_ok(in->src2, temp_count)) {
+                goto fail;
+            }
+            if (in->imm == LI_TT_AMPAMP || in->imm == LI_TT_PIPEPIPE) {
+                goto fail;
+            }
+            const aa64_loc *bdst = &alloc.slots[local_count + in->dst];
+            const aa64_loc *bs1 = &alloc.slots[local_count + in->src1];
+            const aa64_loc *bs2 = &alloc.slots[local_count + in->src2];
+            emit_load_slot(b, bs1, AA64_SCRATCH1);
+            emit_load_slot(b, bs2, AA64_SCRATCH2);
+            switch (in->imm) {
+            case LI_TT_PLUS:
+                emit_u32n(b, aa64_add_reg(AA64_SCRATCH1, AA64_SCRATCH1,
+                                          AA64_SCRATCH2));
+                break;
+            case LI_TT_MINUS:
+                emit_u32n(b, aa64_sub_reg(AA64_SCRATCH1, AA64_SCRATCH1,
+                                          AA64_SCRATCH2));
+                break;
+            case LI_TT_STAR:
+                emit_u32n(b, aa64_madd(AA64_SCRATCH1, AA64_SCRATCH1,
+                                       AA64_SCRATCH2));
+                break;
+            case LI_TT_SLASH:
+            case LI_TT_PERCENT: {
+                /* 中文：除零陷阱守卫（LI-PANIC-0002 近似）：除数为零时 BRK 陷阱。 */
+                /* English: Divide-by-zero trap guard (LI-PANIC-0002 approximation): BRK trap when the divisor is zero. */
+                /* 中文：除零守卫：CBNZ w10,+8（除数非 0 跳过 BRK），为 0 落入
+                 * BRK（panic=abort 近似，LI-PANIC-0002，与 x86_64 idiv 陷阱对齐）。 */
+                /* English: Divide-by-zero guard: CBNZ w10,+8 (skip BRK when the
+                 * divisor is non-zero); zero falls into BRK (panic=abort
+                 * approximation, LI-PANIC-0002, aligned with the x86_64 idiv trap). */
+                emit_u32n(b, 0x35000040u |
+                              (uint32_t)(AA64_SCRATCH2 & 31));
+                emit_u32n(b, aa64_brk());
+                if (in->imm == LI_TT_SLASH) {
+                    emit_u32n(b, aa64_sdiv(AA64_SCRATCH1, AA64_SCRATCH1,
+                                           AA64_SCRATCH2));
+                } else {
+                    /* 中文：余数 = 被除数 - 商 * 除数（MSUB）；商写入临时寄存器 w11，
+                     * 保留除数在 SCRATCH2，避免被覆盖导致 MSUB 乘错。 */
+                    /* English: remainder = dividend - quotient * divisor (MSUB); the
+                     * quotient goes to temp w11 so the divisor in SCRATCH2 survives
+                     * for MSUB. */
+                    emit_u32n(b, aa64_sdiv(AA64_SCRATCH_REM, AA64_SCRATCH1,
+                                           AA64_SCRATCH2));
+                    emit_u32n(b, aa64_msub(AA64_SCRATCH1, AA64_SCRATCH_REM,
+                                           AA64_SCRATCH2, AA64_SCRATCH1));
+                }
+                break;
+            }
+            case LI_TT_EQEQ:
+            case LI_TT_NE:
+            case LI_TT_LT:
+            case LI_TT_LE:
+            case LI_TT_GT:
+            case LI_TT_GE: {
+                uint32_t cond;
+                switch (in->imm) {
+                case LI_TT_EQEQ: cond = AA64_EQ; break;
+                case LI_TT_NE: cond = AA64_NE; break;
+                case LI_TT_LT: cond = AA64_LT; break;
+                case LI_TT_LE: cond = AA64_LE; break;
+                case LI_TT_GT: cond = AA64_GT; break;
+                default: cond = AA64_GE; break;
+                }
+                emit_u32n(b, aa64_cmp_reg(AA64_SCRATCH1, AA64_SCRATCH2));
+                emit_u32n(b, aa64_cset(AA64_SCRATCH1, cond));
+                break;
+            }
+            default:
+                goto fail;
+            }
+            emit_store_slot(b, bdst, AA64_SCRATCH1);
+            break;
+        }
+        case LI_IR_CALL: {
+            if (in->arg_count > 8 ||
+                (in->arg_count > 0 && in->args == NULL) ||
+                in->callee == NULL || !temp_ok(in->dst, temp_count)) {
+                goto fail;
+            }
+            int callee = find_function_aa64(program, in->callee,
+                                            in->callee_len);
+            if (callee < 0 || (size_t)callee >= b->fn_count) {
+                goto fail;
+            }
+            for (int a = 0; a < in->arg_count; a++) {
+                if (!temp_ok(in->args[a], temp_count)) {
+                    goto fail;
+                }
+            }
+            /* 中文：先 SUB SP,#args 把被调者入口 SP 降到 S=fp-args（参数区 [S,S+args)
+             * 位于调用者帧之下、被调者帧之上，三者互不重叠，保护 x29/x30 与被调者
+             * 保存寄存器的溢出槽），参数写入 [SP,#8a]；BL 时被调者入口 SP=S、参数
+             * 位于 S+8a，即被调者 fp+被调者total+8a；返回后 ADD SP,#args 回收。
+             * 注意：参数中的溢出槽用 fp（x29）相对寻址读取，因为此时 SP 已下移。 */
+            /* English: SUB SP,#args first lowers the callee's entry SP to S=fp-args
+             * (the argument area [S,S+args) sits below the caller's frame and above
+             * the callee's frame — the three never overlap, protecting the x29/x30
+             * and callee-saved spill slots), arguments are written to [SP,#8a]; at
+             * BL the callee's entry SP=S with arguments at S+8a, i.e. callee fp +
+             * callee total + 8a; ADD SP,#args reclaims the area after return.
+             * Note: spill slots among the arguments are read fp-relative (x29)
+             * because SP has already been lowered. */
+            uint32_t args_bytes = (uint32_t)in->arg_count * 8u;
+            emit_sp_adjust(b, false, args_bytes);
+            for (int a = 0; a < in->arg_count; a++) {
+                uint32_t arg_off = (uint32_t)a * 8u;
+                if (arg_off > AA64_MAX_SP_OFFSET - 4u) {
+                    goto fail;
+                }
+                const aa64_loc *argloc =
+                    &alloc.slots[local_count + in->args[a]];
+                if (argloc->kind == AA64_LOC_REG) {
+                    emit_u32n(b, aa64_str_w_sp(argloc->reg, arg_off));
+                } else {
+                    emit_u32n(b,
+                              aa64_ldr_w_fp(AA64_SCRATCH1,
+                                            (uint32_t)argloc->disp));
+                    emit_u32n(b, aa64_str_w_sp(AA64_SCRATCH1, arg_off));
+                }
+            }
+            if (b->oom || b->obj->text.len > UINT32_MAX - 4u) {
+                goto fail;
+            }
+            size_t insn_pos = b->obj->text.len;
+            emit_u32n(b, 0x94000000u); /* 中文：bl 占位；imm26 由链接器回填。 / English: bl placeholder; imm26 patched by the linker. */
+            int callee_sym;
+            if (b->split) {
+                /* 中文：拆分模式下被调符号按名解析（fn_symbols 仅单对象模式分配）；自递归直接命中本对象内的定义符号。 */
+                /* English: In split mode the callee symbol resolves by name (fn_symbols is only allocated in whole-module mode); self-recursion hits this object's own defined symbol. */
+                callee_sym = li_object_find_symbol(b->obj, in->callee,
+                                                   in->callee_len);
+                if (callee_sym < 0) {
+                    callee_sym = li_object_add_symbol(
+                        b->obj, in->callee, in->callee_len,
+                        LI_OBJ_BIND_GLOBAL, LI_OBJ_SEC_UNDEFINED, 0);
+                }
+                if (callee_sym < 0) {
+                    b->oom = true;
+                    goto fail;
+                }
+            } else {
+                callee_sym = b->fn_symbols[callee];
+            }
+            if (li_object_add_reloc(b->obj, (uint32_t)insn_pos,
+                                    (uint32_t)callee_sym,
+                                    LI_RELOC_AARCH64_CALL26, 0) < 0) {
+                b->oom = true;
+                goto fail;
+            }
+            emit_sp_adjust(b, true, args_bytes);
+            emit_store_slot(b, &alloc.slots[local_count + in->dst],
+                            AA64_RESULT);
+            break;
+        }
+        case LI_IR_LABEL:
+            if (in->dst < 0 || in->dst >= label_count ||
+                label_offsets[in->dst] != UINT32_MAX) {
+                goto fail;
+            }
+            if (b->obj->text.len > UINT32_MAX) {
+                goto fail;
+            }
+            label_offsets[in->dst] = (uint32_t)b->obj->text.len;
+            break;
+        case LI_IR_JUMP:
+            if (in->dst < 0 || in->dst >= label_count ||
+                b->obj->text.len > UINT32_MAX - 4u) {
+                goto fail;
+            }
+            emit_fixup_push(&fixups, b->obj->text.len, (uint32_t)in->dst,
+                            AA64_FIXUP_B26, 0);
+            emit_u32n(b, 0x14000000u);
+            break;
+        case LI_IR_JUMP_IF_FALSE:
+        case LI_IR_JUMP_IF_TRUE:
+            if (!temp_ok(in->src1, temp_count) ||
+                in->dst < 0 || in->dst >= label_count ||
+                b->obj->text.len > UINT32_MAX - 4u) {
+                goto fail;
+            }
+            {
+                const aa64_loc *cloc =
+                    &alloc.slots[local_count + in->src1];
+                int cond_reg = AA64_SCRATCH1;
+                if (cloc->kind == AA64_LOC_REG) {
+                    cond_reg = cloc->reg;
+                } else {
+                    emit_u32n(b, aa64_ldr_w_sp(AA64_SCRATCH1,
+                                               (uint32_t)cloc->disp));
+                }
+                if (in->op == LI_IR_JUMP_IF_FALSE) {
+                    emit_fixup_push(&fixups, b->obj->text.len,
+                                    (uint32_t)in->dst, AA64_FIXUP_CBZ19,
+                                    (uint8_t)cond_reg);
+                } else {
+                    emit_fixup_push(&fixups, b->obj->text.len,
+                                    (uint32_t)in->dst, AA64_FIXUP_CBNZ19,
+                                    (uint8_t)cond_reg);
+                }
+                emit_u32n(b, aa64_brk()); /* 中文：占位指令字，回填覆盖。 / English: placeholder word overwritten by patching. */
+            }
+            break;
+        case LI_IR_RETURN:
+            if (in->src1 >= 0 && !temp_ok(in->src1, temp_count)) {
+                goto fail;
+            }
+            if (in->src1 < 0) {
+                emit_u32n(b, aa64_movz_w(AA64_RESULT, 0));
+            } else {
+                emit_load_slot(b, &alloc.slots[local_count + in->src1],
+                               AA64_RESULT);
+            }
+            if (b->obj->text.len > UINT32_MAX - 4u) {
+                goto fail;
+            }
+            emit_fixup_push(&fixups, b->obj->text.len, ret_label,
+                            AA64_FIXUP_B26, 0);
+            emit_u32n(b, 0x14000000u);
+            break;
+        default:
+            goto fail;
+        }
+    }
+    if (b->oom || fixups.oom || b->obj->text.len > UINT32_MAX - 4u) {
+        goto fail;
+    }
+    label_offsets[ret_label] = (uint32_t)b->obj->text.len;
+    /* 中文：收尾：恢复 W 对、LDP x29,x30、ADD SP、RET。 */
+    /* English: Epilogue: restore W pairs, LDP x29,x30, ADD SP, RET. */
+    for (int i = alloc.reg_count - 1; i >= 0; i -= 2) {
+        uint32_t off = 16u + (uint32_t)(i / 2) * 16u;
+        if (i - 1 >= 0) {
+            emit_u32n(b, aa64_ldp_w(alloc.regs[i - 1], alloc.regs[i], off));
+        } else {
+            emit_u32n(b, aa64_ldr_w_sp(alloc.regs[i], off));
+        }
+    }
+    emit_u32n(b, aa64_ldp_x29_x30());
+    emit_sp_adjust(b, true, total);
+    emit_u32n(b, aa64_ret());
+    if (b->oom) {
+        goto fail;
+    }
+    for (size_t i = 0; i < fixups.count; i++) {
+        const aa64_fixup_item *f = &fixups.items[i];
+        if (f->label > ret_label ||
+            label_offsets[f->label] == UINT32_MAX) {
+            goto fail;
+        }
+        size_t pos = f->pos;
+        if (pos > b->obj->text.len || b->obj->text.len - pos < 4u ||
+            (pos & 3u) != 0u) {
+            goto fail;
+        }
+        int64_t delta = (int64_t)label_offsets[f->label] - (int64_t)pos;
+        uint32_t insn;
+        if (f->kind == (uint8_t)AA64_FIXUP_B26) {
+            if (delta < -(1LL << 27) || delta > (1LL << 27) - 4 ||
+                (delta & 3) != 0) {
+                goto fail;
+            }
+            insn = 0x14000000u | (uint32_t)((delta >> 2) & 0x03FFFFFFu);
+        } else {
+            if (delta < -(1LL << 20) || delta > (1LL << 20) - 4 ||
+                (delta & 3) != 0) {
+                goto fail;
+            }
+            uint32_t imm19 = (uint32_t)((delta >> 2) & 0x7FFFFu);
+            if (f->kind == (uint8_t)AA64_FIXUP_CBZ19) {
+                insn = 0x34000000u | (imm19 << 5) | (uint32_t)f->aux;
+            } else if (f->kind == (uint8_t)AA64_FIXUP_CBNZ19) {
+                insn = 0x35000000u | (imm19 << 5) | (uint32_t)f->aux;
+            } else {
+                goto fail;
+            }
+        }
+        b->obj->text.data[pos + 0] = (uint8_t)(insn & 0xFFu);
+        b->obj->text.data[pos + 1] = (uint8_t)((insn >> 8) & 0xFFu);
+        b->obj->text.data[pos + 2] = (uint8_t)((insn >> 16) & 0xFFu);
+        b->obj->text.data[pos + 3] = (uint8_t)((insn >> 24) & 0xFFu);
+    }
+    free(label_offsets);
+    free(fixups.items);
+    free(alloc.slots);
+    return !b->oom;
+
+fail:
+    free(label_offsets);
+    free(fixups.items);
+    free(alloc.slots);
+    return false;
+}
+
+bool li_aarch64_codegen_object(const li_program *program,
+                               const li_ir_module *module, li_object *out)
+{
+    if (program == NULL || module == NULL || out == NULL) {
+        return false;
+    }
+    li_object_init(out, LI_OBJ_ARCH_AARCH64);
+    if (module->oom || module->unsupported ||
+        module->fn_count != program->fn_count ||
+        module->entry_fn < 0 ||
+        (size_t)module->entry_fn >= program->fn_count) {
+        li_object_free(out);
+        return false;
+    }
+    aa64_builder b;
+    memset(&b, 0, sizeof(b));
+    b.obj = out;
+    b.program = program;
+    b.module = module;
+    b.fn_count = program->fn_count;
+    if (program->fn_count != 0) {
+        b.fn_symbols =
+            (int *)calloc(program->fn_count, sizeof(int));
+        if (b.fn_symbols == NULL) {
+            li_object_free(out);
+            return false;
+        }
+    }
+    for (size_t i = 0; i < program->fn_count; i++) {
+        const li_fn *fn = &program->fns[i];
+        if (!signature_supported(fn)) {
+            goto fail;
+        }
+        int sym = li_object_add_symbol(out, fn->name, fn->len,
+                                       LI_OBJ_BIND_GLOBAL,
+                                       LI_OBJ_SEC_TEXT, 0);
+        if (sym < 0) {
+            goto fail;
+        }
+        b.fn_symbols[i] = sym;
+    }
+    for (size_t i = 0; i < program->fn_count; i++) {
+        if (!aa64_emit_function(&b, i)) {
+            goto fail;
+        }
+        if (b.oom) {
+            goto fail;
+        }
+    }
+    free(b.fn_symbols);
+    return true;
+
+fail:
+    free(b.fn_symbols);
+    li_object_free(out);
+    return false;
+}
+
+/* 中文：按函数拆分生成目标对象；select 非空时仅生成 select[i] 非零的函数，未选中的 out_objs[i] 保持调用方原状；失败时已初始化对象由调用方统一释放。 */
+/* English: Emit per-function objects; when select is non-NULL only functions with select[i] nonzero are emitted and unselected out_objs[i] are left untouched; initialized objects are freed uniformly by the caller on failure. */
+bool li_aarch64_codegen_objects(const li_program *program,
+                                const li_ir_module *module,
+                                const uint8_t *select, li_object *out_objs)
+{
+    if (program == NULL || module == NULL || out_objs == NULL) {
+        return false;
+    }
+    if (module->oom || module->unsupported ||
+        module->fn_count != program->fn_count ||
+        module->entry_fn < 0 ||
+        (size_t)module->entry_fn >= program->fn_count) {
+        return false;
+    }
+    aa64_builder b;
+    memset(&b, 0, sizeof(b));
+    b.program = program;
+    b.module = module;
+    b.fn_count = program->fn_count;
+    b.split = true;
+    for (size_t i = 0; i < program->fn_count; i++) {
+        if (select != NULL && select[i] == 0) {
+            continue;
+        }
+        const li_fn *fn = &program->fns[i];
+        if (!signature_supported(fn)) {
+            return false;
+        }
+        li_object *obj = &out_objs[i];
+        li_object_init(obj, LI_OBJ_ARCH_AARCH64);
+        b.obj = obj;
+        if (li_object_add_symbol(obj, fn->name, fn->len,
+                                 LI_OBJ_BIND_GLOBAL, LI_OBJ_SEC_TEXT,
+                                 0) != 0) {
+            return false;
+        }
+        if (!aa64_emit_function(&b, i) || b.oom) {
+            return false;
+        }
+    }
+    return true;
 }

@@ -5,6 +5,7 @@
 #endif
 #include "li/base.h"
 #include "li/cache.h"
+#include "li/aarch64.h"
 #include "li/codegen.h"
 #include "li/inline.h"
 #include "li/ir.h"
@@ -15,14 +16,20 @@
 #include "li/parser.h"
 #include "li/progress.h"
 #include "li/sema.h"
+#include "li/targets.h"
 #include "li/x86_64.h"
 
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
 #ifndef LI_VERSION
-#define LI_VERSION "0.6.0"
+#define LI_VERSION "0.7.0"
 #endif
+/* 中文：编译器实现修订号；任何影响生成代码或缓存格式的实现变更都必须递增，
+ * 使既有 .liinc 缓存整体失效，避免命中旧实现产物（M6 教训：addend 修正后旧缓存仍命中）。
+ * English: Compiler implementation revision; bump on any change affecting emitted code or
+ * cache format so stale .liinc caches from older implementations are invalidated. */
+#define LI_CODEGEN_REV 7
 #ifdef _WIN32
 #include <io.h>
 #define li_chmod _chmod
@@ -47,7 +54,8 @@ static void usage(FILE *out)
             "  li check [--lang zh-CN|en] <file.li>\n"
             "  li ast <file.li>\n"
             "  li ir <file.li>\n"
-            "  li build [--lang zh-CN|en] [--progress|--no-progress] [--no-cache] <file.li> -o <output>\n");
+            "  li build [--lang zh-CN|en] [--target <triple>] [--progress|--no-progress] [--no-cache] <file.li> -o <output>\n"
+            "  li targets\n");
 }
 
 /* 中文：判断 stderr 是否连接到交互式终端；终端下默认显示编译进度，重定向时默认静默。 */
@@ -386,9 +394,12 @@ static int cmd_build(int argc, char **argv)
     bool stderr_tty = stderr_is_tty();
     bool show_progress = stderr_tty;
     bool cache_enabled = true;
+    const char *target_triple = NULL;
     for (int i = 0; i < argc; i++) {
         if (strcmp(argv[i], "--lang") == 0 && i + 1 < argc) {
             lang = argv[++i];
+        } else if (strcmp(argv[i], "--target") == 0 && i + 1 < argc) {
+            target_triple = argv[++i];
         } else if (strcmp(argv[i], "-o") == 0 && i + 1 < argc) {
             output = argv[++i];
         } else if (strcmp(argv[i], "--progress") == 0) {
@@ -409,6 +420,19 @@ static int cmd_build(int argc, char **argv)
         return 2;
     }
     bool zh = strcmp(lang, "zh-CN") == 0;
+    /* 中文：目标描述来自内置冻结表（M6）；未知三元组显式失败；描述哈希进入缓存键（目标规格 §3.4）。 */
+    /* English: the target description comes from the built-in frozen table (M6); unknown triples fail explicitly; the description hash enters the cache key (targets spec §3.4). */
+    const li_target_desc *target =
+        target_triple != NULL
+            ? li_target_find(target_triple, strlen(target_triple))
+            : li_target_default();
+    if (target == NULL) {
+        fprintf(stderr, "unknown target: %s\n", target_triple);
+        return 2;
+    }
+    bool is_aarch64 = strcmp(target->backend, "aarch64") == 0;
+    li_obj_arch arch =
+        is_aarch64 ? LI_OBJ_ARCH_AARCH64 : LI_OBJ_ARCH_X86_64;
     /* 中文：缓存文件 <output>.liinc 与输出同目录，属于输出写入范围；缺席或损坏时静默回退冷编译。 */
     /* English: the cache file <output>.liinc lives next to the output within the output-write scope; a missing or corrupt cache silently falls back to a cold compile. */
     char *cache_path = (char *)malloc(strlen(output) + 8);
@@ -417,7 +441,9 @@ static int cmd_build(int argc, char **argv)
     }
     sprintf(cache_path, "%s.liinc", output);
     uint64_t options_hash =
-        li_fnv1a64((const uint8_t *)LI_VERSION, strlen(LI_VERSION));
+        li_fnv1a64((const uint8_t *)LI_VERSION, strlen(LI_VERSION)) ^
+        (target->description_hash * 0x100000001b3ULL) ^
+        ((uint64_t)LI_CODEGEN_REV * 0x9E3779B97F4A7C15ULL);
     li_cache cache;
     memset(&cache, 0, sizeof(cache));
     bool cache_loaded = false;
@@ -587,24 +613,34 @@ static int cmd_build(int argc, char **argv)
     li_object program_obj;
     li_object startup_obj;
     li_object runtime_obj;
-    li_object_init(&program_obj, LI_OBJ_ARCH_X86_64);
-    li_object_init(&startup_obj, LI_OBJ_ARCH_X86_64);
-    li_object_init(&runtime_obj, LI_OBJ_ARCH_X86_64);
+    li_object_init(&program_obj, arch);
+    li_object_init(&startup_obj, arch);
+    li_object_init(&runtime_obj, arch);
     li_image image;
     memset(&image, 0, sizeof(image));
     const li_fn *entry = &fe.parse.program.fns[entry_fn];
     li_progress_step(&progress, 81, "代码生成", "code generation");
     bool built;
-    if (split_mode) {
-        built = li_x86_64_codegen_objects(&fe.parse.program, &module, need,
-                                          fn_objs);
+    if (is_aarch64) {
+        built = split_mode
+                    ? li_aarch64_codegen_objects(&fe.parse.program, &module,
+                                                 need, fn_objs)
+                    : li_aarch64_codegen_object(&fe.parse.program, &module,
+                                                &program_obj);
+        if (built) {
+            built = li_aarch64_runtime_objects(entry->name, entry->len,
+                                               &startup_obj, &runtime_obj);
+        }
     } else {
-        built = li_x86_64_codegen_object(&fe.parse.program, &module,
-                                         &program_obj);
-    }
-    if (built) {
-        built = li_x86_64_runtime_objects(entry->name, entry->len,
-                                          &startup_obj, &runtime_obj);
+        built = split_mode
+                    ? li_x86_64_codegen_objects(&fe.parse.program, &module,
+                                                need, fn_objs)
+                    : li_x86_64_codegen_object(&fe.parse.program, &module,
+                                               &program_obj);
+        if (built) {
+            built = li_x86_64_runtime_objects(entry->name, entry->len,
+                                              &startup_obj, &runtime_obj);
+        }
     }
     if (built) {
         li_progress_step(&progress, 93, "链接", "linking");
@@ -619,13 +655,13 @@ static int cmd_build(int argc, char **argv)
                     objs[i + 1] = &fn_objs[i];
                 }
                 objs[fn_count + 1] = &runtime_obj;
-                built = li_link_objects(objs, fn_count + 2, "_start", &image);
+                built = li_link_objects(objs, fn_count + 2, target->entry_symbol, &image);
                 free(objs);
             }
         } else {
             const li_object *objects[3] = {&startup_obj, &program_obj,
                                            &runtime_obj};
-            built = li_link_objects(objects, 3, "_start", &image);
+            built = li_link_objects(objects, 3, target->entry_symbol, &image);
         }
     }
     /* 中文：先保存缓存（IR 与对象此刻仍存活），再统一释放对象、IR 与前端数据。 */
@@ -697,6 +733,21 @@ static int cmd_build(int argc, char **argv)
     return 0;
 }
 
+/* 中文：列出内置目标描述（三元组、Tier、后端、验证方式）。
+ * English: List the built-in target descriptions (triple, tier, backend, verification). */
+static int cmd_targets(void)
+{
+    for (size_t i = 0; i < li_target_count(); i++) {
+        const li_target_desc *t = li_target_at(i);
+        if (t == NULL) {
+            return 2;
+        }
+        printf("%-32s tier=%d arch=%-12s backend=%-10s verification=%s\n",
+               t->triple, t->tier, t->arch, t->backend, t->verification);
+    }
+    return 0;
+}
+
 int main(int argc, char **argv)
 {
     if (argc < 2) {
@@ -704,7 +755,7 @@ int main(int argc, char **argv)
         return 2;
     }
     if (strcmp(argv[1], "--version") == 0) {
-        printf("li %s (M5)\n", LI_VERSION);
+        printf("li %s (M6)\n", LI_VERSION);
         return 0;
     }
     if (strcmp(argv[1], "--help") == 0 || strcmp(argv[1], "-h") == 0) {
@@ -725,6 +776,9 @@ int main(int argc, char **argv)
     }
     if (strcmp(argv[1], "build") == 0) {
         return cmd_build(argc - 2, argv + 2);
+    }
+    if (strcmp(argv[1], "targets") == 0) {
+        return cmd_targets();
     }
     fprintf(stderr, "unknown command: %s\n", argv[1]);
     usage(stderr);

@@ -1,7 +1,9 @@
 # 中文：li 编译器 CMake 构建（Clang 为主机编译器，目标语言 C11）。
 # English: li compiler CMake build (Clang as host compiler, target language C11).
 cmake_minimum_required(VERSION 3.20)
-project(li VERSION 0.6.0 LANGUAGES C)
+project(li VERSION 0.7.0 LANGUAGES C)
+
+find_package(Python3 REQUIRED COMPONENTS Interpreter)
 
 set(CMAKE_C_STANDARD 11)
 set(CMAKE_C_STANDARD_REQUIRED ON)
@@ -21,6 +23,7 @@ add_library(li_core STATIC
     src/sema.c
     src/ir.c
     src/cache.c
+    src/targets.c
     src/opt.c
     src/inline.c
     src/ast_dump.c
@@ -29,9 +32,27 @@ add_library(li_core STATIC
     src/linker.c
     src/codegen_x86_64.c
     src/runtime_x86_64.c
+    src/runtime_aarch64.c
     src/progress.c
 )
-target_include_directories(li_core PUBLIC ${CMAKE_CURRENT_SOURCE_DIR}/include)
+
+# 中文：从冻结的 targets/targets.json 生成内置目标描述表（单一事实来源，勿手改生成文件）。
+# English: generate the built-in target description table from the frozen targets/targets.json (single source of truth; do not edit the generated file).
+set(LI_TARGET_GEN_DIR ${CMAKE_BINARY_DIR}/gen)
+file(MAKE_DIRECTORY ${LI_TARGET_GEN_DIR})
+add_custom_command(
+    OUTPUT ${LI_TARGET_GEN_DIR}/target_table.gen.h
+    COMMAND ${Python3_EXECUTABLE} ${CMAKE_CURRENT_SOURCE_DIR}/scripts/gen_targets.py
+            ${CMAKE_CURRENT_SOURCE_DIR}/targets/targets.json
+            ${LI_TARGET_GEN_DIR}/target_table.gen.h
+    DEPENDS ${CMAKE_CURRENT_SOURCE_DIR}/targets/targets.json
+            ${CMAKE_CURRENT_SOURCE_DIR}/scripts/gen_targets.py
+    COMMENT "Generating target table from targets/targets.json"
+    VERBATIM
+)
+add_custom_target(li_gen_targets DEPENDS ${LI_TARGET_GEN_DIR}/target_table.gen.h)
+add_dependencies(li_core li_gen_targets)
+target_include_directories(li_core PUBLIC ${CMAKE_CURRENT_SOURCE_DIR}/include ${LI_TARGET_GEN_DIR})
 
 add_executable(li src/main.c)
 target_link_libraries(li PRIVATE li_core)
@@ -86,6 +107,10 @@ add_test(NAME test_progress COMMAND test_progress)
 add_executable(test_cache tests/test_cache.c)
 target_link_libraries(test_cache PRIVATE li_core)
 add_test(NAME test_cache COMMAND test_cache)
+
+add_executable(test_targets tests/test_targets.c)
+target_link_libraries(test_targets PRIVATE li_core)
+add_test(NAME test_targets COMMAND test_targets)
 
 if(UNIX)
     add_test(NAME e2e
