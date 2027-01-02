@@ -34,7 +34,7 @@ export const SITE = {
   codeberg: "https://codeberg.org/liawag/li",
   releases: "https://github.com/liawag/li/releases",
   issues: "https://github.com/liawag/li/issues",
-  version: "1.5.0",
+  version: "1.6.0",
   installCommand:
     "curl -fsSL https://raw.githubusercontent.com/liawag/li/main/install.sh | sh",
 };

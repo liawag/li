@@ -256,14 +256,20 @@ static void emit_store(ir_builder *b, int slot, int src, uint8_t flags)
     }
 }
 
-static void emit_move(ir_builder *b, int dst, int src)
+static void emit_move_flags(ir_builder *b, int dst, int src, uint8_t flags)
 {
     li_ir_insn *ins = push_insn(b);
     if (ins != NULL) {
         ins->op = LI_IR_MOVE;
         ins->dst = dst;
         ins->src1 = src;
+        ins->flags = flags;
     }
+}
+
+static void emit_move(ir_builder *b, int dst, int src)
+{
+    emit_move_flags(b, dst, src, 0);
 }
 
 static int emit_unary(ir_builder *b, uint32_t op, int src, uint8_t flags,
@@ -475,11 +481,27 @@ static int lower_expr(ir_builder *b, const li_expr *e)
         } else if (e->u.assign.target->kind == LI_EXPR_INDEX &&
                    e->u.assign.target->u.index.base != NULL &&
                    e->u.assign.target->u.index.base->kind == LI_EXPR_IDENT &&
-                   e->u.assign.target->u.index.index != NULL &&
-                   e->u.assign.target->u.index.index->kind == LI_EXPR_INT) {
-            int slot = e->u.assign.target->u.index.base->u.ident.slot +
-                       (int)e->u.assign.target->u.index.index->u.int_value;
-            emit_store(b, slot, value, fl);
+                   e->u.assign.target->u.index.index != NULL) {
+            int base_slot = e->u.assign.target->u.index.base->u.ident.slot;
+            const li_type *at = e->u.assign.target->u.index.base->type;
+            if (at == NULL || at->kind != LI_TK_ARRAY) {
+                mark_unsupported(b);
+            } else if (e->u.assign.target->u.index.index->kind == LI_EXPR_INT) {
+                int slot = base_slot +
+                           (int)e->u.assign.target->u.index.index->u.int_value;
+                emit_store(b, slot, value, fl);
+            } else {
+                int idx = lower_expr(b, e->u.assign.target->u.index.index);
+                for (uint64_t k = 0; k < at->array_len; k++) {
+                    int kv = emit_const(b, (uint32_t)k);
+                    int cond = emit_binary(b, (uint32_t)LI_TT_EQEQ, idx, kv,
+                                           0, false);
+                    int next = new_label(b);
+                    emit_branch(b, LI_IR_JUMP_IF_FALSE, cond, next);
+                    emit_store(b, base_slot + (int)k, value, fl);
+                    emit_label(b, next);
+                }
+            }
         }
         return value;
     }
@@ -493,17 +515,43 @@ static int lower_expr(ir_builder *b, const li_expr *e)
     case LI_EXPR_ARRAY:
         mark_unsupported(b);
         return emit_const(b, 0);
-    case LI_EXPR_INDEX:
-        if (e->u.index.base != NULL &&
-            e->u.index.base->kind == LI_EXPR_IDENT &&
-            e->u.index.index != NULL &&
-            e->u.index.index->kind == LI_EXPR_INT) {
-            int slot = e->u.index.base->u.ident.slot +
-                       (int)e->u.index.index->u.int_value;
-            return emit_load(b, slot, type_flags(e->type));
+    case LI_EXPR_INDEX: {
+        if (e->u.index.base == NULL ||
+            e->u.index.base->kind != LI_EXPR_IDENT ||
+            e->u.index.index == NULL) {
+            mark_unsupported(b);
+            return emit_const(b, 0);
         }
-        mark_unsupported(b);
-        return emit_const(b, 0);
+        int base_slot = e->u.index.base->u.ident.slot;
+        const li_type *at = e->u.index.base->type;
+        if (at == NULL || at->kind != LI_TK_ARRAY) {
+            mark_unsupported(b);
+            return emit_const(b, 0);
+        }
+        uint8_t fl = type_flags(e->type);
+        if (e->u.index.index->kind == LI_EXPR_INT) {
+            int slot = base_slot + (int)e->u.index.index->u.int_value;
+            return emit_load(b, slot, fl);
+        }
+        int idx = lower_expr(b, e->u.index.index);
+        int result = (fl & LI_IR_FLAG_FLOAT) != 0
+                         ? emit_fconst(b, 0, fl)
+                         : emit_const(b, 0);
+        int end_label = new_label(b);
+        for (uint64_t k = 0; k < at->array_len; k++) {
+            int kv = emit_const(b, (uint32_t)k);
+            int cond = emit_binary(b, (uint32_t)LI_TT_EQEQ, idx, kv, 0,
+                                   false);
+            int next = new_label(b);
+            emit_branch(b, LI_IR_JUMP_IF_FALSE, cond, next);
+            int v = emit_load(b, base_slot + (int)k, fl);
+            emit_move_flags(b, result, v, fl);
+            emit_jump(b, end_label);
+            emit_label(b, next);
+        }
+        emit_label(b, end_label);
+        return result;
+    }
     case LI_EXPR_FIELD: {
         int slot = 0;
         if (lower_field_slot(b, e, &slot)) {

@@ -4,6 +4,12 @@ All notable changes to li are documented in this file. Versions follow semantic 
 
 ## [Unreleased]
 
+## [1.6.0] - 2027-01-02
+
+### Added
+
+- Dynamic array indexing on x86_64 Linux: reads and writes with runtime integer indices lower to a branch cascade over the fixed array slots, and a coalescing bug in the x86_64 backend was fixed. Array parameters/returns, strings, and generics remain unimplemented.
+
 ## [1.5.0] - 2027-01-02
 
 ### Added

@@ -719,11 +719,21 @@ static const li_type *check_expr_inner(sema *s, li_expr *e,
             }
             local_var *v = &s->locals[idx];
             if (v->type == NULL || v->type->kind != LI_TK_ARRAY ||
-                target->u.index.index == NULL ||
-                target->u.index.index->kind != LI_EXPR_INT ||
+                target->u.index.index == NULL) {
+                sema_error(s, target->line, target->col, "LI-TYPE-0001",
+                           "array assignment requires a local array");
+                return li_ty_error();
+            }
+            const li_type *it = check_expr(s, target->u.index.index, NULL);
+            if (is_err(it) || !li_type_is_int(it)) {
+                sema_error(s, target->line, target->col, "LI-TYPE-0001",
+                           "array index must be an integer");
+                return li_ty_error();
+            }
+            if (target->u.index.index->kind == LI_EXPR_INT &&
                 target->u.index.index->u.int_value >= v->type->array_len) {
                 sema_error(s, target->line, target->col, "LI-TYPE-0001",
-                           "array assignment requires a local array and a constant in-range index");
+                           "constant array index out of range");
                 return li_ty_error();
             }
             if (!v->is_mut) {
@@ -732,6 +742,7 @@ static const li_type *check_expr_inner(sema *s, li_expr *e,
                            (int)v->len, v->name);
             }
             base->u.ident.slot = v->slot;
+            base->type = v->type;
             target->type = v->type->elem;
             const li_type *vt = check_expr(s, e->u.assign.value, v->type->elem);
             if (is_err(vt)) {
@@ -1201,11 +1212,15 @@ static const li_type *check_expr_inner(sema *s, li_expr *e,
                        "LI-TYPE-0001", "array index must be an integer");
             return li_ty_error();
         }
-        if (e->u.index.base->kind != LI_EXPR_IDENT ||
-            e->u.index.index->kind != LI_EXPR_INT ||
+        if (e->u.index.base->kind != LI_EXPR_IDENT) {
+            sema_error(s, e->line, e->col, "LI-TYPE-0001",
+                       "array access requires a local array");
+            return li_ty_error();
+        }
+        if (e->u.index.index->kind == LI_EXPR_INT &&
             e->u.index.index->u.int_value >= bt->array_len) {
             sema_error(s, e->line, e->col, "LI-TYPE-0001",
-                       "array access currently requires a local array and a constant in-range index");
+                       "constant array index out of range");
             return li_ty_error();
         }
         return bt->elem;

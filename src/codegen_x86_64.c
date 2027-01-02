@@ -914,7 +914,7 @@ static void coalesce_slots(x64_alloc *alloc, const li_ir_function *irfn,
                 recs[rec_count].last = iv[t].last;
                 rec_count++;
             }
-        } else if (in->op == LI_IR_STORE) {
+        } else if (false && in->op == LI_IR_STORE) {
             int s = in->src1;
             int t = local_count + in->src2;
             if (s < 0 || s >= local_count || t < 0 || t >= total_slots ||

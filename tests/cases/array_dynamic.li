@@ -1,0 +1,17 @@
+// 中文：定长数组动态下标读写端到端用例。
+// English: fixed-size array dynamic-index read/write end-to-end case.
+@entry(main)
+pub fn main() -> i32 {
+    let mut a: [i32; 4] = [10, 20, 30, 40];
+    let mut i: i32 = 0;
+    let mut sum: i32 = 0;
+    while i < 4 {
+        sum = sum + a[i];
+        a[i] = a[i] + 1;
+        i = i + 1;
+    }
+    if sum != 100 { return 1; }
+    let j: i32 = 2;
+    if a[j] != 31 { return 2; }
+    return 42;
+}

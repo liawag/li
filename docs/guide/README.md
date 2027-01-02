@@ -129,7 +129,7 @@ pub fn main() -> i32 {
 }
 ```
 
-Current array support: fixed-size arrays of scalar types, local array literals in `let` initializers, and constant-index reads/writes. Dynamic indexing, array parameters/returns, and slices are not implemented yet.
+Current array support: fixed-size arrays of scalar types, local array literals in `let` initializers, and dynamic-index reads/writes. Array parameters/returns and slices are not implemented yet.
 
 ## 8. FFI Declarations
 
@@ -155,7 +155,7 @@ The compiler implements a subset of the specification. The following are specifi
 
 - `char` execution, references, raw pointers, borrows, tuples, and generics
 - strings, string literals, and string operations
-- dynamic array indexing, array parameters/returns, and slices
+- array parameters/returns and slices
 - struct parameters/returns and structs containing arrays
 - traits, enums, unions, macros, and pattern matching
 
