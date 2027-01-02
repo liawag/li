@@ -54,6 +54,7 @@
 EBNF：`[ x ]` 可选，`{ x }` 零次或多次，`( x | y )` 分组，`"x"` 终结符（关键字按 `01-lexical` 的同一记号种类匹配，中英等价）。`IDENT` 为标识符，`STRING`/`INTEGER_LITERAL`/`FLOAT_LITERAL` 等为字面量记号，`<...>` 为属性相关输入。`path`、`generic_args`、`literal`、`token_tree` 在 §9 给出。
 
 - 块使用显式定界符 `{ }`；不使用缩进定界。
+- 关键字终结符同时列出中英文拼写：`("kw" | "中文")` 表示英文与中文关键字映射到同一 token 种类（例如 `("pub" | "公开")`），同一文件可以混用。
 - 每个项、结构体字段**必须**有显式可见性（`01-lexical` §4 的关键字 `pub`、`pub(pkg)`、`pub(super)` 或 `priv`）；枚举变体、trait 成员、trait 实现成员**不得**写可见性。
 - 模块、语句、表达式、模式均无隐式分号插入。
 
@@ -64,7 +65,7 @@ EBNF：`[ x ]` 可选，`{ x }` 零次或多次，`( x | y )` 分组，`"x"` 终
 ```
 file            = { item } ;
 item            = { attribute } visibility item_kind ;
-visibility      = "pub" [ "(" ( "pkg" | "super" ) ")" ] | "priv" ;
+visibility      = ("pub" | "公开") [ "(" ( ("pkg" | "包内") | ("super" | "父模块") ) ")" ] | ("priv" | "私有") ;
 item_kind       = fn_item | struct_item | enum_item | union_item | trait_item | impl_item
                 | type_item | const_item | static_item | mod_item | use_item
                 | macro_item | extern_block | exception_item | init_item ;
@@ -73,13 +74,13 @@ item_kind       = fn_item | struct_item | enum_item | union_item | trait_item | 
 #### §2.1 函数与参数
 
 ```
-fn_item         = [ "async" ] [ "unsafe" ] [ "const" ] "fn" IDENT [ generics ]
+fn_item         = [ ("async" | "异步") ] [ ("unsafe" | "不安全") ] [ ("const" | "常量") ] ("fn" | "函") IDENT [ generics ]
                   "(" [ params ] ")" [ throws_clause ] [ "->" type ] [ where_clause ]
                   ( block | ";" ) ;
-throws_clause   = "throws" type ;
+throws_clause   = ("throws" | "可抛") type ;
 params          = self_param { "," param } [ "," ]
                 | param { "," param } [ "," ] ;
-self_param      = "self" | "mut" "self" | "&" [ "mut" ] "self" ;
+self_param      = ("self" | "自身") | ("mut" | "可变") ("self" | "自身") | "&" [ ("mut" | "可变") ] ("self" | "自身") ;
 param           = pattern ":" type ;
 ```
 
@@ -93,14 +94,14 @@ param           = pattern ":" type ;
 #### §2.2 结构体、枚举、联合
 
 ```
-struct_item     = "struct" IDENT [ generics ]
+struct_item     = ("struct" | "结构") IDENT [ generics ]
                   ( "{" [ struct_fields ] "}" | tuple_fields ";" | ";" ) [ where_clause ] ;
 struct_fields   = struct_field { "," struct_field } [ "," ] ;
 struct_field    = { attribute } visibility IDENT ":" type ;
 tuple_fields    = tuple_field { "," tuple_field } [ "," ] ;
 tuple_field     = { attribute } visibility type ;
 
-enum_item       = "enum" IDENT [ generics ] "{" [ enum_variants ] "}" [ where_clause ] ;
+enum_item       = ("enum" | "枚举") IDENT [ generics ] "{" [ enum_variants ] "}" [ where_clause ] ;
 enum_variants   = variant { "," variant } [ "," ] ;
 variant         = { attribute } IDENT ( variant_fields | [ "=" expr ] ) ;
 variant_fields  = "(" [ variant_field { "," variant_field } [ "," ] ] ")"
@@ -108,7 +109,7 @@ variant_fields  = "(" [ variant_field { "," variant_field } [ "," ] ] ")"
 variant_field       = { attribute } type ;
 variant_named_field = { attribute } IDENT ":" type ;
 
-union_item      = "union" IDENT [ generics ] "{" [ struct_fields ] "}" [ where_clause ] ;
+union_item      = ("union" | "联合") IDENT [ generics ] "{" [ struct_fields ] "}" [ where_clause ] ;
 ```
 
 - 枚举变体若带字段载荷，**不得**写判别值；无字段载荷的变体**可以**写 `= expr`（编译期整型常量表达式）。
@@ -117,23 +118,23 @@ union_item      = "union" IDENT [ generics ] "{" [ struct_fields ] "}" [ where_c
 #### §2.3 trait 与 impl
 
 ```
-trait_item      = "trait" IDENT [ generics ] [ ":" bounds ] [ where_clause ]
+trait_item      = ("trait" | "特征") IDENT [ generics ] [ ":" bounds ] [ where_clause ]
                   "{" { trait_member } "}" ;
 trait_member    = { attribute } ( assoc_type | assoc_const | trait_fn ) ;
-assoc_type      = "type" IDENT [ ":" bounds ] [ "=" type ] [ where_clause ] ";" ;
-assoc_const     = "const" IDENT ":" type [ "=" expr ] ";" ;
-trait_fn        = [ "unsafe" ] "fn" IDENT [ generics ] "(" [ params ] ")"
+assoc_type      = ("type" | "类型") IDENT [ ":" bounds ] [ "=" type ] [ where_clause ] ";" ;
+assoc_const     = ("const" | "常量") IDENT ":" type [ "=" expr ] ";" ;
+trait_fn        = [ ("unsafe" | "不安全") ] ("fn" | "函") IDENT [ generics ] "(" [ params ] ")"
                   [ throws_clause ] [ "->" type ] [ where_clause ] ( ";" | block ) ;
 
-impl_item       = [ "unsafe" ] "impl" [ generics ] type [ "for" type ]
+impl_item       = [ ("unsafe" | "不安全") ] ("impl" | "实现") [ generics ] type [ ("for" | "对") type ]
                   [ where_clause ] "{" { impl_member } "}" ;
 impl_member     = { attribute } visibility inherent_member
                 | { attribute } trait_impl_member ;
 inherent_member = assoc_type_def | assoc_const_def | impl_fn ;
 trait_impl_member = assoc_type_def | assoc_const_def | impl_fn ;
-assoc_type_def  = "type" IDENT "=" type ";" ;
-assoc_const_def = "const" IDENT ":" type "=" expr ";" ;
-impl_fn         = [ "async" ] [ "unsafe" ] "fn" IDENT [ generics ] "(" [ params ] ")"
+assoc_type_def  = ("type" | "类型") IDENT "=" type ";" ;
+assoc_const_def = ("const" | "常量") IDENT ":" type "=" expr ";" ;
+impl_fn         = [ ("async" | "异步") ] [ ("unsafe" | "不安全") ] ("fn" | "函") IDENT [ generics ] "(" [ params ] ")"
                   [ throws_clause ] [ "->" type ] [ where_clause ] block ;
 ```
 
@@ -146,29 +147,29 @@ impl_fn         = [ "async" ] [ "unsafe" ] "fn" IDENT [ generics ] "(" [ params 
 #### §2.4 类型别名、常量、静态项
 
 ```
-type_item       = "type" IDENT [ generics ] "=" type [ where_clause ] ";" ;
-const_item      = "const" IDENT ":" type "=" expr ";" ;
-static_item     = "static" [ "mut" ] IDENT ":" type "=" expr ";" ;
+type_item       = ("type" | "类型") IDENT [ generics ] "=" type [ where_clause ] ";" ;
+const_item      = ("const" | "常量") IDENT ":" type "=" expr ";" ;
+static_item     = ("static" | "静态") [ ("mut" | "可变") ] IDENT ":" type "=" expr ";" ;
 ```
 
 #### §2.5 模块、导入、宏、外部块、异常、初始化
 
 ```
-mod_item        = "mod" IDENT ( ";" | "{" { item } "}" ) ;
-use_item        = "use" use_tree ";" ;
-use_tree        = path [ "as" IDENT ]
+mod_item        = ("mod" | "模块") IDENT ( ";" | "{" { item } "}" ) ;
+use_item        = ("use" | "导入") use_tree ";" ;
+use_tree        = path [ ("as" | "为") IDENT ]
                 | path "::" "*"
                 | path "::" "{" [ use_tree { "," use_tree } [ "," ] ] "}" ;
 
-macro_item      = "macro" IDENT "{" { macro_rule } "}" ;
+macro_item      = ("macro" | "宏") IDENT "{" { macro_rule } "}" ;
 macro_rule      = "(" token_tree ")" "=>" "{" token_tree "}" ";" ;
 
-extern_block    = "extern" STRING "{" { { attribute } extern_item } "}" ;
-extern_item     = [ "unsafe" ] "fn" IDENT "(" [ extern_params ] ")" [ "->" type ] ";"
-                | "static" [ "mut" ] IDENT ":" type ";" ;
+extern_block    = ("extern" | "外部") STRING "{" { { attribute } extern_item } "}" ;
+extern_item     = [ ("unsafe" | "不安全") ] ("fn" | "函") IDENT "(" [ extern_params ] ")" [ "->" type ] ";"
+                | ("static" | "静态") [ ("mut" | "可变") ] IDENT ":" type ";" ;
 extern_params   = param { "," param } [ "," ] [ "..." ] | "..." ;
 
-exception_item  = "exception" IDENT [ ":" bounds ] [ where_clause ] ";" ;
+exception_item  = ("exception" | "异常") IDENT [ ":" bounds ] [ where_clause ] ";" ;
 init_item       = "init" IDENT "(" ")" [ throws_clause | "->" type ] block ;
 ```
 
@@ -185,23 +186,23 @@ generics        = "<" generic_param { "," generic_param } [ "," ] ">" ;
 generic_param   = { attribute } ( lifetime_param | type_param | const_param ) ;
 lifetime_param  = "'" IDENT [ ":" lifetime_bounds ] ;
 type_param      = IDENT [ ":" bounds ] ;
-const_param     = "const" IDENT ":" type ;
-where_clause    = "where" where_pred { "," where_pred } [ "," ] ;
+const_param     = ("const" | "常量") IDENT ":" type ;
+where_clause    = ("where" | "其中") where_pred { "," where_pred } [ "," ] ;
 where_pred      = lifetime_ref ":" lifetime_bounds
-                | [ "for" "<" lifetime_params ">" ] type ":" bounds ;
+                | [ ("for" | "对") "<" lifetime_params ">" ] type ":" bounds ;
 bounds          = bound { "+" bound } [ "+" ] ;
 bound           = lifetime_ref | [ "?" ] path [ "<" generic_args ">" ] ;
 lifetime_bounds = lifetime_ref { "+" lifetime_ref } [ "+" ] ;
 lifetime_ref    = "'" IDENT | "'static" | "'_" ;
 
 type            = "!" | "_" | "(" [ type_list ] ")" | "[" type ";" const_expr "]" | "[" type "]"
-                | "&" [ lifetime_ref ] [ "mut" ] type
-                | "*" ( "const" | "mut" ) type
-                | [ "for" "<" lifetime_params ">" ] "fn" [ "extern" STRING ] "(" [ type_list ] ")"
+                | "&" [ lifetime_ref ] [ ("mut" | "可变") ] type
+                | "*" ( ("const" | "常量") | ("mut" | "可变") ) type
+                | [ ("for" | "对") "<" lifetime_params ">" ] ("fn" | "函") [ ("extern" | "外部") STRING ] "(" [ type_list ] ")"
                   [ "->" type ]
-                | "dyn" bounds
-                | "impl" bounds
-                | "<" type "as" path ">" "::" IDENT [ generic_args ]
+                | ("dyn" | "动态") bounds
+                | ("impl" | "实现") bounds
+                | "<" type ("as" | "为") path ">" "::" IDENT [ generic_args ]
                 | path [ "<" generic_args ">" ] ;
 type_list       = type { "," type } [ "," ] ;
 generic_args    = generic_arg { "," generic_arg } [ "," ] ;
@@ -221,7 +222,7 @@ const_expr      = expr ;             -- 按 expr 解析，再做 §7 常量性�
 ```
 block           = "{" { statement } [ expr ] "}" ;
 statement       = { attribute } ( item | let_stmt | expr_stmt ) ;
-let_stmt        = "let" [ "mut" ] pattern [ ":" type ] [ "=" expr ] [ "else" block ] ";" ;
+let_stmt        = ("let" | "令") [ ("mut" | "可变") ] pattern [ ":" type ] [ "=" expr ] [ ("else" | "否则") block ] ";" ;
 expr_stmt       = expr [ ";" ] ;
 ```
 
@@ -256,30 +257,30 @@ expr_stmt       = expr [ ";" ] ;
 
 ```
 expr            = closure_expr | jump_expr | range_expr | assign_expr ;
-closure_expr    = [ "move" ] "|" [ closure_params ] "|" [ "->" type ] expr
-                | [ "move" ] "||" [ "->" type ] expr ;
+closure_expr    = [ ("move" | "移动") ] "|" [ closure_params ] "|" [ "->" type ] expr
+                | [ ("move" | "移动") ] "||" [ "->" type ] expr ;
 closure_params  = pattern [ ":" type ] { "," pattern [ ":" type ] } [ "," ] ;
-jump_expr       = "return" [ expr ] | "throw" expr
-                | "break" [ lifetime_ref ] [ expr ] | "continue" [ lifetime_ref ] ;
+jump_expr       = ("return" | "返回") [ expr ] | ("throw" | "抛出") expr
+                | ("break" | "跳出") [ lifetime_ref ] [ expr ] | ("continue" | "继续") [ lifetime_ref ] ;
 range_expr      = binary_expr [ ( ".." | "..=" ) binary_expr ] ;
 assign_expr     = binary_expr { assign_op binary_expr } ;
 assign_op       = "=" | "+=" | "-=" | "*=" | "/=" | "%=" | "&=" | "|=" | "^=" | "<<=" | ">>=" ;
 
 binary_expr     = unary_expr { binary_op unary_expr } ;   （按上表优先级与结合性解析）
 unary_expr      = unary_op unary_expr | cast_expr ;
-unary_op        = "-" | "!" | "*" | "&" | "&" "mut" | "&" "raw" "const" | "&" "raw" "mut" ;
-cast_expr       = postfix_expr { "as" type } ;
+unary_op        = "-" | "!" | "*" | "&" | "&" ("mut" | "可变") | "&" "raw" ("const" | "常量") | "&" "raw" ("mut" | "可变") ;
+cast_expr       = postfix_expr { ("as" | "为") type } ;
 postfix_expr    = primary_expr { postfix_op } ;
 postfix_op      = "." IDENT [ "::" generic_args ] [ "(" [ expr_list ] ")" ]
                 | "." INTEGER_LITERAL
                 | "(" [ expr_list ] ")"
                 | "[" expr "]"
-                | "?" | "." "await" ;
+                | "?" | "." ("await" | "等待") ;
 
-primary_expr    = literal | "null" | "self" | path_expr [ "!" macro_delim ] | struct_literal
+primary_expr    = literal | ("null" | "空") | ("self" | "自身") | path_expr [ "!" macro_delim ] | struct_literal
                 | "(" [ expr_list ] ")" | "[" [ array_items ] "]"
                 | block | if_expr | match_expr | loop_expr | while_expr | for_expr
-                | "unsafe" block | "async" [ "move" ] block | try_expr
+                | ("unsafe" | "不安全") block | ("async" | "异步") [ ("move" | "移动") ] block | try_expr
                 | jump_expr | closure_expr | range_expr ;
 path_expr       = path [ "::" generic_args ] ;
 macro_delim     = "(" token_tree ")" | "[" token_tree "]" | "{" token_tree "}" ;
@@ -289,14 +290,14 @@ struct_expr_field  = IDENT [ ":" expr ] | ".." expr ;
 expr_list       = expr { "," expr } [ "," ] ;
 array_items     = expr { "," expr } [ "," ] | expr ";" expr ;
 
-if_expr         = "if" condition block [ "else" ( if_expr | block ) ] ;
-condition       = expr_no_struct | "let" pattern "=" expr_no_struct ;
-match_expr      = "match" expr_no_struct "{" { match_arm } "}" ;
-match_arm       = { attribute } pattern [ "if" expr ] "=>" expr [ "," ] ;
-loop_expr       = "loop" block ;
-while_expr      = "while" condition block ;
-for_expr        = "for" pattern "in" expr block ;
-try_expr        = "try" block { "catch" pattern [ ":" type ] block } ;
+if_expr         = ("if" | "若") condition block [ ("else" | "否则") ( if_expr | block ) ] ;
+condition       = expr_no_struct | ("let" | "令") pattern "=" expr_no_struct ;
+match_expr      = ("match" | "匹配") expr_no_struct "{" { match_arm } "}" ;
+match_arm       = { attribute } pattern [ ("if" | "若") expr ] "=>" expr [ "," ] ;
+loop_expr       = ("loop" | "循环") block ;
+while_expr      = ("while" | "当") condition block ;
+for_expr        = ("for" | "对") pattern ("in" | "于") expr block ;
+try_expr        = ("try" | "尝试") block { ("catch" | "捕获") pattern [ ":" type ] block } ;
 ```
 
 - `expr_no_struct` 是与 `expr` 相同的文法但顶层不解析结构体字面量：在 `if`/`while` 条件与 `match` 被匹配表达式处，`Point { x: 1 }` 必须写成 `(Point { x: 1 })`。
@@ -317,9 +318,9 @@ pattern          = [ "|" ] pattern_no_or { "|" pattern_no_or } ;
 pattern_no_or    = "_" | ".." | literal [ ".." [ "=" ] literal ]
                  | "(" [ pattern_items ] ")"
                  | "[" [ pattern_items ] "]"
-                 | "&" [ "mut" ] pattern_no_or
-                 | "ref" [ "mut" ] IDENT [ "@" pattern_no_or ]
-                 | "mut" IDENT [ "@" pattern_no_or ]
+                 | "&" [ ("mut" | "可变") ] pattern_no_or
+                 | ("ref" | "引用") [ ("mut" | "可变") ] IDENT [ "@" pattern_no_or ]
+                 | ("mut" | "可变") IDENT [ "@" pattern_no_or ]
                  | IDENT [ "@" pattern_no_or ]
                  | path [ "(" [ pattern_items ] ")" | "{" [ field_patterns ] "}" ] [ "@" pattern_no_or ] ;
 pattern_items    = pattern_item { "," pattern_item } [ "," ] ;
@@ -327,7 +328,7 @@ pattern_item     = ".." | pattern_no_or ;
 field_patterns   = field_pattern { "," field_pattern } [ "," ] ;
 field_pattern    = IDENT [ ":" pattern_no_or ] | ".." ;
 literal          = [ "-" ] ( INTEGER_LITERAL | FLOAT_LITERAL ) | CHAR_LITERAL | BYTE_LITERAL
-                 | STRING_LITERAL | BYTE_STRING_LITERAL | "true" | "false" ;
+                 | STRING_LITERAL | BYTE_STRING_LITERAL | ("true" | "真") | ("false" | "假") ;
 ```
 
 - 模式匹配必须穷尽（见 `03-types`）；`_` 绑定不引入名字；`..` 在元组/切片/结构体模式中匹配剩余部分，至多一次。
@@ -376,11 +377,11 @@ literal          = [ "-" ] ( INTEGER_LITERAL | FLOAT_LITERAL ) | CHAR_LITERAL | 
 
 ```
 path            = [ "::" ] path_segment { "::" path_segment } ;
-path_segment    = IDENT | "super" | "self" | "crate" | "Self" ;
+path_segment    = IDENT | ("super" | "父模块") | ("self" | "自身") | ("crate" | "本包") | ("Self" | "本类型") ;
 literal         = INTEGER_LITERAL | FLOAT_LITERAL | CHAR_LITERAL | BYTE_LITERAL
                 | STRING_LITERAL | BYTE_STRING_LITERAL | C_STRING_LITERAL
                 | RAW_STRING_LITERAL | RAW_BYTE_STRING_LITERAL | RAW_C_STRING_LITERAL
-                | "true" | "false" ;
+                | ("true" | "真") | ("false" | "假") ;
 token_tree      = 平衡的任意记号序列（括号/方括号/花括号必须配对），用于宏规则与宏调用；
                   其内部允许 `$` 元变量与重复记号 `$( ... ) sep *`、`$( ... ) sep +`、`$( ... ) sep ?`。
 ```

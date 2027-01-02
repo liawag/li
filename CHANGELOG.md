@@ -4,6 +4,12 @@ All notable changes to li are documented in this file. Versions follow semantic 
 
 ## [Unreleased]
 
+## [1.6.3] - 2027-01-02
+
+### Changed
+
+- The EBNF grammar blocks in `docs/specification/language/02-grammar.en.md` and `02-grammar.zh-CN.md` now list both spellings for every keyword terminal, such as `("pub" | "公开")` and `("fn" | "函")`, and both documents explain the bilingual terminal notation.
+
 ## [1.6.2] - 2027-01-02
 
 ### Added
