@@ -21,7 +21,7 @@
 #include <stdlib.h>
 #include <string.h>
 #ifndef LI_VERSION
-#define LI_VERSION "0.5.0"
+#define LI_VERSION "0.6.0"
 #endif
 #ifdef _WIN32
 #include <io.h>
@@ -704,7 +704,7 @@ int main(int argc, char **argv)
         return 2;
     }
     if (strcmp(argv[1], "--version") == 0) {
-        printf("li %s (M4)\n", LI_VERSION);
+        printf("li %s (M5)\n", LI_VERSION);
         return 0;
     }
     if (strcmp(argv[1], "--help") == 0 || strcmp(argv[1], "-h") == 0) {

@@ -1,6 +1,6 @@
 #!/bin/sh
 # 中文：使用 Clang + CMake 配置、构建并测试 li（M4）。
-# English: Configure, build, and test li (M4) with Clang + CMake.
+# English: Configure, build, and test li (M5) with Clang + CMake.
 set -eu
 
 ROOT=$(CDPATH= cd -- "$(dirname -- "$0")/.." && pwd)

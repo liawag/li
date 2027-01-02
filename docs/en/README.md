@@ -37,7 +37,7 @@ This index explains how documents are organized under `docs/en/` and `docs/zh-CN
 | [`m2.md`](m2.md) | M2 type system and ownership milestone record: deliverables, scope decision, gate evidence, and known limitations |
 | [`m3.md`](m3.md) | M3 self-built IR and all-domain semantic smoke milestone record: deliverables, decisions, gate evidence, and known limitations |
 | [`m4.md`](m4.md) | M4 first native backend x86_64 milestone record: deliverables, design contracts, acceptance evidence, and known limitations |
-| [`m5.md`](m5.md) | M5 optimizer and performance work milestone record (draft): optimization pipeline, benchmark suite, local evidence, gate mapping, and unverified items |
+| [`m5.md`](m5.md) | M5 optimizer and performance work milestone record (frozen, 0.6.0, `v0.6.0`): optimization pipeline, benchmark suite, measured gate evidence, R8 decisions, and acceptance record |
 | [`../../AGENTS.md`](../../AGENTS.md) | Working rules (Chinese and English side by side) |
 | [`../../笔记.md`](../../笔记.md) | Live notes, decision log, and progress |
 | [`../../README.md`](../../README.md) | Repository English entry |
