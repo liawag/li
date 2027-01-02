@@ -3,7 +3,7 @@
 - 总分类：`testing`（测试）
 - 子分类：`property`（性质测试）
 - 版本：0.1.0
-- 许可证：Apache-2.0 OR MIT
+- 许可证：Apache-2.0
 
 ## 用途
 

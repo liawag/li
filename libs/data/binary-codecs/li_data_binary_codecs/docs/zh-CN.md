@@ -3,7 +3,7 @@
 - 总分类：`data`（数据）
 - 子分类：`binary-codecs`（二进制编解码）
 - 版本：0.1.0
-- 许可证：Apache-2.0 OR MIT
+- 许可证：Apache-2.0
 
 ## 用途
 

@@ -105,7 +105,7 @@
 #### §4.4 权限与许可证
 
 - 权限声明（`[permissions]`）**必须**与锁文件、构建来源证明和审计绑定；未声明能力默认拒绝（见 [`docs/specification/permissions/README.md`](../permissions/README.zh-CN.md)）。
-- 许可证：编译器/核心工具链 Apache-2.0；标准库 Apache-2.0 OR MIT；商业层独立授权；清单 `license` 字段**必须**使用 SPDX 表达式，签名与供应链审计不设付费墙。
+- 许可证：编译器/核心工具链 Apache-2.0；标准库 Apache-2.0；商业层独立授权；清单 `license` 字段**必须**使用 SPDX 表达式，签名与供应链审计不设付费墙。
 
 #### §4.5 确定性
 

@@ -105,7 +105,7 @@ Illustrative layout:
 #### §4.4 Permissions and Licensing
 
 - Permission declarations (`[permissions]`) **MUST** be bound to the lockfile, build provenance, and audit records; undeclared capabilities are denied by default (see [`docs/specification/permissions/README.md`](../permissions/README.md)).
-- Licensing: compiler/core toolchain Apache-2.0; standard library Apache-2.0 OR MIT; commercial layer separately licensed; the manifest `license` field **MUST** be an SPDX expression; signing and supply-chain auditing carry no paywall.
+- Licensing: compiler/core toolchain Apache-2.0; standard library Apache-2.0; commercial layer separately licensed; the manifest `license` field **MUST** be an SPDX expression; signing and supply-chain auditing carry no paywall.
 
 #### §4.5 Determinism
 

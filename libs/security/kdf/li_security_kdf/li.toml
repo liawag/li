@@ -4,7 +4,7 @@ edition = "2026"
 [package]
 name = "li_security_kdf"
 version = "0.1.0"
-license = "Apache-2.0 OR MIT"
+license = "Apache-2.0"
 description = "Official security/kdf package"
 description-zh = "官方 安全/密钥派生 库包"
 authors = ["li project <li@example.invalid>"]

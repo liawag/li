@@ -4,7 +4,7 @@ edition = "2026"
 [package]
 name = "li_ffi_posix_bridge"
 version = "0.1.0"
-license = "Apache-2.0 OR MIT"
+license = "Apache-2.0"
 description = "Official ffi/posix-bridge package"
 description-zh = "官方 跨语言/系统接口桥接 库包"
 authors = ["li project <li@example.invalid>"]

@@ -73,7 +73,7 @@ edition = "2026"
 [package]
 name = "example"
 version = "0.1.0"
-license = "Apache-2.0 OR MIT"
+license = "Apache-2.0"
 description = "Example package"
 authors = ["Example <dev@example.invalid>"]
 repository = "https://example.invalid/example"

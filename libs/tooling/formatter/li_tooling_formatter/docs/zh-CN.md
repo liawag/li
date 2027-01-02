@@ -3,7 +3,7 @@
 - 总分类：`tooling`（工具）
 - 子分类：`formatter`（格式化器）
 - 版本：0.1.0
-- 许可证：Apache-2.0 OR MIT
+- 许可证：Apache-2.0
 
 ## 用途
 

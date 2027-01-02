@@ -4,7 +4,7 @@ edition = "2026"
 [package]
 name = "li_gui_events"
 version = "0.1.0"
-license = "Apache-2.0 OR MIT"
+license = "Apache-2.0"
 description = "Official gui/events package"
 description-zh = "官方 界面/事件 库包"
 authors = ["li project <li@example.invalid>"]

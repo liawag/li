@@ -4,6 +4,21 @@ All notable changes to li are documented in this file. Versions follow semantic 
 
 ## [Unreleased]
 
+## [1.0.2] - 2027-01-02
+
+### Added
+
+- Official documentation website under `website/` built with Next.js static export: English default routes and `/zh/` Chinese routes rendered from the paired repository Markdown files, light and dark themes, grouped collapsible navigation, table of contents with scroll tracking, search dialog with `Ctrl+K`/`Cmd+K`, previous/next links, GitHub edit links, and code-block copy buttons.
+- `website` CI job running `pnpm install --frozen-lockfile`, `pnpm build`, and `pnpm verify`; the export check validates page language attributes, theme bootstrap, internal links, paired language routes, and absence of raw Markdown links.
+- Bilingual website documentation (`website/README.md`, `website/README.zh-CN.md`) and a Chinese changelog (`CHANGELOG.zh-CN.md`).
+- Ownership entries for `/website/` and `/libs/` in `.github/CODEOWNERS`.
+
+### Changed
+
+- `README.md` and `README.zh-CN.md` rebuilt with the deepseek-harness-style structure: status, install, quick start, repository layout, documentation index, development, community, contributing, and license.
+- All official libraries under `libs/` and the manifest specification, generator, and package tests now declare `Apache-2.0` only; the dual `Apache-2.0 OR MIT` option was removed so the compiler, toolchain, and official libraries share one license.
+- Development documentation now describes the website build and verification commands and the `website` CI job.
+
 ## [1.0.1] - 2027-01-02
 
 ### Added

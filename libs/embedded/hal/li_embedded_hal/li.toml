@@ -4,7 +4,7 @@ edition = "2026"
 [package]
 name = "li_embedded_hal"
 version = "0.1.0"
-license = "Apache-2.0 OR MIT"
+license = "Apache-2.0"
 description = "Official embedded/hal package"
 description-zh = "官方 嵌入式/硬件抽象 库包"
 authors = ["li project <li@example.invalid>"]

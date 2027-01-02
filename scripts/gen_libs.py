@@ -176,7 +176,7 @@ edition = "2026"
 [package]
 name = "{pkg}"
 version = "0.1.0"
-license = "Apache-2.0 OR MIT"
+license = "Apache-2.0"
 description = "Official {cat}/{sub} package"
 description-zh = "官方 {cat_zh}/{zh} 库包"
 authors = ["li project <li@example.invalid>"]
@@ -262,7 +262,7 @@ pub fn main() -> i32 {{
 - 总分类：`{cat}`（{cat_zh}）
 - 子分类：`{sub}`（{zh}）
 - 版本：0.1.0
-- 许可证：Apache-2.0 OR MIT
+- 许可证：Apache-2.0
 
 ## 用途
 
@@ -284,7 +284,7 @@ pub fn main() -> i32 {{
 - Category: `{cat}`
 - Subcategory: `{sub}`
 - Version: 0.1.0
-- License: Apache-2.0 OR MIT
+- License: Apache-2.0
 
 ## Purpose
 

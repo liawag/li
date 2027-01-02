@@ -4,7 +4,7 @@ edition = "2026"
 [package]
 name = "li_ai_inference"
 version = "0.1.0"
-license = "Apache-2.0 OR MIT"
+license = "Apache-2.0"
 description = "Official ai/inference package"
 description-zh = "官方 智能/推理 库包"
 authors = ["li project <li@example.invalid>"]

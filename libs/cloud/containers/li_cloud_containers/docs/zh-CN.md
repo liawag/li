@@ -3,7 +3,7 @@
 - 总分类：`cloud`（云）
 - 子分类：`containers`（容器）
 - 版本：0.1.0
-- 许可证：Apache-2.0 OR MIT
+- 许可证：Apache-2.0
 
 ## 用途
 

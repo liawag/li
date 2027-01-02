@@ -2,25 +2,47 @@
 
 English | [简体中文](README.zh-CN.md)
 
-li is a self-built compiler and toolchain for a statically typed, bilingual programming language. It emits native binaries directly without a virtual machine, and its lexer, parser, semantic checker, IR, optimizer, native backends, object format, linker, startup code, and core runtime live in this repository (`src/` and `include/`).
+li is a self-built compiler and toolchain for a statically typed, bilingual programming language. It emits native executables directly without a virtual machine, and its lexer, parser, semantic checker, IR, optimizer, native backends, object format, static linker, runtime, and package tools are all implemented in this repository in C11.
+
+Documentation: [docs/README.md](docs/README.md) · Website source: [website/](website/)
 
 ## Status
 
-Current release: **1.0.1**.
+Current release: **1.0.2**.
 
-The repository contains the compiler and CLI (`li`), standalone tools (`li-fmt`, `li-lint`, `li-doc`, `li-lsp`, `li-dap`), native backends for x86_64, aarch64, riscv64, armv7, and thumbv7em, the LIOBJ1 object format and static linker, a C/POSIX compatibility runtime object, a capability sandbox, manifest/lockfile/package management, bilingual documentation checks, and the official package tree under `libs/`.
+> **Implementation boundary.** The compiler implements a subset of the language specification. The current front end supports `i32`/`bool`/`()`, functions, `let`/`if`/`while`/`return`, modules, and FFI declarations; structs, floating-point execution, full arrays/strings, and generics are specified but not implemented. See the [implementation boundary](docs/architecture/README.md#6-current-implementation-boundary) for the exact scope.
 
-Implemented scope is narrower than the full language specification. In particular, the current front end supports `i32`/`bool`/`()`, functions, `let`/`if`/`while`/`return`, modules, and FFI declarations; structs, floating-point execution, full arrays/strings, and generics are specified but not implemented in the compiler. The exact implementation boundary is documented in [`docs/architecture/README.md`](docs/architecture/README.md#6-current-implementation-boundary).
+The repository contains the compiler and CLI (`li`), standalone tools (`li-fmt`, `li-lint`, `li-doc`, `li-lsp`, `li-dap`), native backends for x86_64, aarch64, riscv64, armv7, and thumbv7em, the LIOBJ1 object format and static linker, a C/POSIX compatibility runtime, a capability sandbox, manifest/lockfile/package management, and the official library tree under `libs/`.
 
-## Build and Test
+## Install
 
-The compiler body is C11 and uses Clang + CMake as the primary build (GCC is also supported on Linux):
+### Install from a release
+
+Installers download a GitHub Release archive, verify its SHA-256 checksum, and install under your home directory without sudo. `--version` selects a release tag or semantic version on Linux (`-Version` on Windows):
 
 ```sh
-./scripts/build.sh
+curl -fsSL https://raw.githubusercontent.com/liawag/li/main/install.sh | sh
 ```
 
-Equivalent commands:
+```powershell
+irm https://raw.githubusercontent.com/liawag/li/main/install.ps1 -OutFile install.ps1
+.\install.ps1
+```
+
+Linux and macOS install under `~/.li/versions/<tag>` with launcher `~/.li/bin/li`; Windows installs under `%USERPROFILE%\.li\versions\<tag>`.
+
+### Build from source
+
+The compiler body is C11 and uses Clang + CMake as the primary build (GCC is also supported on Linux). The build needs Clang or GCC, CMake 3.20 or newer, Python 3, and a POSIX shell.
+
+```sh
+git clone https://github.com/liawag/li.git
+cd li
+./scripts/build.sh
+./build/li --version
+```
+
+`scripts/build.sh` configures, builds, and runs the CTest suite. For an explicit build:
 
 ```sh
 cmake -S . -B build -G Ninja -DCMAKE_C_COMPILER=clang -DCMAKE_BUILD_TYPE=Release
@@ -28,85 +50,71 @@ cmake --build build --parallel
 ctest --test-dir build --output-on-failure
 ```
 
-Additional test entry points:
+## Quick start
 
-| Command | Coverage |
-|---|---|
-| `sh tests/run_tests.sh` | End-to-end native ELF cases and diagnostics |
-| `sh tests/run_ffi_tests.sh` | FFI boundary, C compatibility runtime, C ABI vectors |
-| `sh tests/run_native_smoke.sh` | Native smoke cases |
-| `sh tests/run_smoke.sh` | Interpreter semantic smoke cases |
-| `sh tests/run_diagnostics.sh` | Negative diagnostic fixtures |
-| `LI_BIN=<build>/li python3 tests/run_tools_tests.py` | Formatter, linter, doc, LSP, DAP, sandbox, bilingual check, standalone tools |
-| `LI_BIN=<build>/li python3 tests/run_pkg_tests.py` | Manifest, lockfile, signing, packages, audit, site |
-| `python3 tests/run_cross_tests.py` | Cross-target object and executable format checks |
-| `LI_BIN=<build>/li python3 tests/run_benchmark_tests.py` | Benchmark scripts: timer/report, cold/incremental benchmarks, runtime suite smoke |
-| `python3 scripts/check_docs.py` | Pairing, links, headings, wording, error-code registration |
-| `<build>/li bilingual-check --root .` | Repository bilingual checks |
-| `<build>/li site --check` | Documentation site link/pairing check |
-
-See [`docs/development/README.md`](docs/development/README.md) for details and debugging notes.
-
-## Command-Line Entry Points
-
-| Command | Purpose |
-|---|---|
-| `li check <file.li>` | Frontend and semantic check |
-| `li build [options] <file.li> -o <out>` | Native backend, object generation, and linking |
-| `li lex`, `li ast`, `li ir` | Compiler stage dumps |
-| `li ffi-desc` | Emit FFI interface descriptions |
-| `li fmt`, `li lint`, `li doc` | Formatting, static checks, documentation generation |
-| `li lsp`, `li dap` | JSON-RPC language server and debug adapter |
-| `li bilingual-check --root <dir>` | Bilingual consistency checks |
-| `li sandbox run [--allow ...] -- <cmd>` | Capability sandbox with audit output |
-| `li manifest check`, `li lock`, `li update` | Manifest and lockfile commands |
-| `li pkg test|bench|pack|verify|build` | Package testing, packaging, verification, build provenance |
-| `li keygen`, `li publish`, `li install` | Keys, publishing to an index, package installation |
-| `li audit`, `li site`, `li targets` | Audit statistics, documentation site, target descriptions |
-
-`li --version` prints `li 1.0.1`.
-
-## Installation
-
-Installers download a GitHub Release archive, verify its SHA-256 checksum, and install under the user's home directory without sudo. `--version` selects a release tag or semantic version (Linux; `-Version` on Windows):
+Create a source file, build a native executable, and run it:
 
 ```sh
-curl -fsSL https://raw.githubusercontent.com/liawag/li/main/install.sh | sh
-curl -fsSL https://raw.githubusercontent.com/liawag/li/main/install.sh | sh -s -- --version 1.0.1
+cat > hello.li <<'EOF'
+@entry(main)
+pub fn main() -> i32 {
+    return 42;
+}
+EOF
+li build hello.li -o hello
+./hello
+echo $?
 ```
 
-```powershell
-irm https://raw.githubusercontent.com/liawag/li/main/install.ps1 -OutFile install.ps1
-.\install.ps1
-.\install.ps1 -Version 1.0.1
-```
+The program exits with status `42`. `li check hello.li` runs the front end and semantic checks without producing a binary. See the [development guide](docs/development/README.md) and [language specification](docs/specification/language/README.md) for the supported surface.
 
-Linux/macOS installs under `~/.li/versions/<tag>` with launcher `~/.li/bin/li`; Windows installs under `%USERPROFILE%\.li\versions\<tag>`. Release archives contain the compiler binary and bundled shared libraries needed to run it; programs produced by `li build` are emitted by the self-built toolchain without a host C toolchain.
+## Repository layout
+
+| Path | Contents |
+|---|---|
+| `src/`, `include/` | C11 compiler, tools, linker, runtime, and CLI |
+| `tests/` | C unit tests, end-to-end suites, diagnostics, FFI, package and benchmark tests |
+| `libs/` | Official package tree with bilingual documentation and package tests |
+| `benchmarks/` | Benchmark sources, runners, and archived measurement records |
+| `docs/` | Bilingual specification, architecture, development, benchmark, ADR, and glossary documents |
+| `website/` | Next.js documentation website with English and Chinese routes |
+| `scripts/` | Documentation checks, build helpers, and package generators |
 
 ## Documentation
 
 | Document | Content |
 |---|---|
-| [`docs/README.md`](docs/README.md) | Documentation tree map and reading order |
-| [`docs/specification/README.md`](docs/specification/README.md) | Language, library, linker, diagnostics, permissions, manifest, target, and domain specifications |
-| [`docs/architecture/README.md`](docs/architecture/README.md) | Compiler pipeline, module map, ABI references, implementation boundary |
-| [`docs/development/README.md`](docs/development/README.md) | Build, test, debug, CI, release, and gate procedures |
-| [`docs/benchmarks/README.md`](docs/benchmarks/README.md) | Benchmark environment and measurement methods |
-| [`docs/adr/README.md`](docs/adr/README.md) | Architecture decision records |
-| [`docs/glossary/README.md`](docs/glossary/README.md) | Terminology and clause-ID conventions |
-| [`ARCHITECTURE.md`](ARCHITECTURE.md) | Root architecture summary |
-| [`CONTRIBUTING.md`](CONTRIBUTING.md) | Contribution workflow and checks |
-| [`SECURITY.md`](SECURITY.md) | Vulnerability reporting and supported versions |
-| [`SUPPORT.md`](SUPPORT.md) | Where to ask questions and report issues |
-| [`CHANGELOG.md`](CHANGELOG.md) | Release history and breaking changes |
+| [Docs overview](docs/README.md) | Documentation tree map and reading order |
+| [Architecture](docs/architecture/README.md) | Compiler pipeline, module map, ABI references, implementation boundary |
+| [Language specification](docs/specification/language/README.md) | Lexical, grammar, type, memory, concurrency, error, FFI, and module specifications |
+| [Development guide](docs/development/README.md) | Build, test, debug, CI, release, and gate procedures |
+| [Benchmarks](docs/benchmarks/README.md) | Benchmark environment, measurement methods, and thresholds |
+| [Website source](website/README.md) | Next.js site: default English, Chinese routes, light and dark themes |
 
-All documents are paired in English and Simplified Chinese in the same directory.
+All repository documentation is maintained as paired English and Simplified Chinese files. The website renders both languages from the same sources.
 
-## CI and Release
+## Development
 
-- `.github/workflows/ci.yml` runs documentation checks, installer syntax checks, and the native Linux x86_64 Clang build with CTest.
-- `.github/workflows/release.yml` builds and publishes the release archives for the supported host targets on a `v*` tag or manual dispatch, with `SHA256SUMS`.
+Run the website locally:
+
+```sh
+cd website
+pnpm install
+pnpm dev
+```
+
+`pnpm build` in `website/` produces a static export under `website/out/`. Run `python3 scripts/check_docs.py`, `<build>/li bilingual-check --root .`, and `<build>/li site --check` after changing documentation. Start with the [development guide](docs/development/README.md) and [architecture documentation](docs/architecture/README.md).
+
+## Community and support
+
+- Report bugs and request features through GitHub Issues using the repository templates; see [SUPPORT.md](SUPPORT.md) for what to include.
+- Report security vulnerabilities privately through GitHub Security Advisories; see [SECURITY.md](SECURITY.md).
+- Read the [changelog](CHANGELOG.md) for release history and breaking changes.
+
+## Contributing
+
+See [CONTRIBUTING.md](CONTRIBUTING.md) for the contribution workflow, bilingual documentation rules, and the checks required before a pull request. Documentation changes must update paired English and Chinese files in the same commit.
 
 ## License
 
-Compiler and core toolchain: Apache-2.0, see [`LICENSE`](LICENSE). Official libraries under `libs/` declare their own license in each package manifest.
+Apache-2.0, see [`LICENSE`](LICENSE). Official libraries under `libs/` are licensed under Apache-2.0 as well.

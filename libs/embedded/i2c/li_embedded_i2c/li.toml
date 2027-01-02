@@ -4,7 +4,7 @@ edition = "2026"
 [package]
 name = "li_embedded_i2c"
 version = "0.1.0"
-license = "Apache-2.0 OR MIT"
+license = "Apache-2.0"
 description = "Official embedded/i2c package"
 description-zh = "官方 嵌入式/集成电路总线 库包"
 authors = ["li project <li@example.invalid>"]

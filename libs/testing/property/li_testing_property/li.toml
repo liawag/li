@@ -4,7 +4,7 @@ edition = "2026"
 [package]
 name = "li_testing_property"
 version = "0.1.0"
-license = "Apache-2.0 OR MIT"
+license = "Apache-2.0"
 description = "Official testing/property package"
 description-zh = "官方 测试/性质测试 库包"
 authors = ["li project <li@example.invalid>"]

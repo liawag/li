@@ -4,7 +4,7 @@ edition = "2026"
 [package]
 name = "li_game_asset"
 version = "0.1.0"
-license = "Apache-2.0 OR MIT"
+license = "Apache-2.0"
 description = "Official game/asset package"
 description-zh = "官方 游戏/资源 库包"
 authors = ["li project <li@example.invalid>"]

@@ -4,7 +4,7 @@ edition = "2026"
 [package]
 name = "li_data_binary_codecs"
 version = "0.1.0"
-license = "Apache-2.0 OR MIT"
+license = "Apache-2.0"
 description = "Official data/binary-codecs package"
 description-zh = "官方 数据/二进制编解码 库包"
 authors = ["li project <li@example.invalid>"]

@@ -54,7 +54,7 @@ Changes to diagnostics, FFI, tooling, or packages should also run the dedicated 
 - Do not commit build artifacts, keys, local notes, or personal paths. Do not rewrite already-pushed history.
 - Fill in `.github/PULL_REQUEST_TEMPLATE.md`: describe the change, list verification commands and results, and note unrun checks as unverified.
 - A pull request that changes a specification or error code must update both language editions, the error-code registry when applicable, and `CHANGELOG.md`.
-- No CLA or DCO sign-off is configured in this repository; contributors retain copyright to their changes under the repository license (Apache-2.0 for the compiler/toolchain; package manifests declare library licenses).
+- No CLA or DCO sign-off is configured in this repository; contributors retain copyright to their changes under the repository license (Apache-2.0 for the compiler, toolchain, and official libraries).
 
 ## 6. Reporting Problems
 

@@ -4,7 +4,7 @@ edition = "2026"
 [package]
 name = "li_game_ecs"
 version = "0.1.0"
-license = "Apache-2.0 OR MIT"
+license = "Apache-2.0"
 description = "Official game/ecs package"
 description-zh = "官方 游戏/实体组件 库包"
 authors = ["li project <li@example.invalid>"]

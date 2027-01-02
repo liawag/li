@@ -3,7 +3,7 @@
 - 总分类：`text`（文本）
 - 子分类：`formatting`（格式化）
 - 版本：0.1.0
-- 许可证：Apache-2.0 OR MIT
+- 许可证：Apache-2.0
 
 ## 用途
 

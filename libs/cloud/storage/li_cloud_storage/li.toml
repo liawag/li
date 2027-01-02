@@ -4,7 +4,7 @@ edition = "2026"
 [package]
 name = "li_cloud_storage"
 version = "0.1.0"
-license = "Apache-2.0 OR MIT"
+license = "Apache-2.0"
 description = "Official cloud/storage package"
 description-zh = "官方 云/存储 库包"
 authors = ["li project <li@example.invalid>"]

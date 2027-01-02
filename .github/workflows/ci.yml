@@ -34,6 +34,34 @@ jobs:
           set -eu
           sh -n scripts/*.sh tests/*.sh benchmarks/run_benchmarks.sh install.sh
 
+  website:
+    name: website build
+    runs-on: ubuntu-26.04
+    timeout-minutes: 10
+    defaults:
+      run:
+        working-directory: website
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: pnpm/action-setup@v4
+        with:
+          version: 12
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: pnpm
+          cache-dependency-path: website/pnpm-lock.yaml
+
+      - name: Install dependencies
+        run: pnpm install --frozen-lockfile
+
+      - name: Build and verify static export
+        run: |
+          pnpm build
+          pnpm verify
+
   test:
     name: test (Linux x86_64)
     runs-on: ubuntu-26.04

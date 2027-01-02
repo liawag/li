@@ -3,7 +3,7 @@
 - 总分类：`media`（媒体）
 - 子分类：`streaming`（流媒体）
 - 版本：0.1.0
-- 许可证：Apache-2.0 OR MIT
+- 许可证：Apache-2.0
 
 ## 用途
 

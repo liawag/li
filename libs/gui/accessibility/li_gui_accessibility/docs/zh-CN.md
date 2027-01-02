@@ -3,7 +3,7 @@
 - 总分类：`gui`（界面）
 - 子分类：`accessibility`（无障碍）
 - 版本：0.1.0
-- 许可证：Apache-2.0 OR MIT
+- 许可证：Apache-2.0
 
 ## 用途
 

@@ -10,3 +10,9 @@
 
 # CI and repository configuration
 /.github/ @liawag
+
+# Documentation website
+/website/ @liawag
+
+# Official libraries
+/libs/ @liawag

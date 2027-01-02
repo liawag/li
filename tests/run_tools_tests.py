@@ -357,7 +357,7 @@ def test_bilingual():
     pkg = mini / "libs" / "system" / "fs" / "li_mini"
     (pkg / "src").mkdir(parents=True)
     (pkg / "docs").mkdir(parents=True)
-    (pkg / "li.toml").write_text('manifest-version = 1\nedition = "2026"\n\n[package]\nname = "li_mini"\nversion = "0.1.0"\nlicense = "MIT"\n\n[lib]\npath = "src/lib.li"\n')
+    (pkg / "li.toml").write_text('manifest-version = 1\nedition = "2026"\n\n[package]\nname = "li_mini"\nversion = "0.1.0"\nlicense = "Apache-2.0"\n\n[lib]\npath = "src/lib.li"\n')
     (pkg / "src" / "lib.li").write_text("pub fn f(x: i32) -> i32 {\n    return x;\n}\n")
     (pkg / "docs" / "zh-CN.md").write_text("中文\n")
     (pkg / "docs" / "en.md").write_text("English\n")

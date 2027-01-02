@@ -3,7 +3,7 @@
 - Category: `media`
 - Subcategory: `codecs`
 - Version: 0.1.0
-- License: Apache-2.0 OR MIT
+- License: Apache-2.0
 
 ## Purpose
 

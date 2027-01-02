@@ -56,6 +56,18 @@ python3 scripts/check_docs.py
 
 `check_docs.py` checks document pairing, relative links, heading-depth parity, forbidden wording, and registered error codes. `bilingual-check` checks the repository document pairs, keyword tables, diagnostic registries, CLI help, and public API doc comments. Run all three before changing documentation.
 
+Documentation website changes also require a build and export check:
+
+```sh
+cd website
+pnpm install --frozen-lockfile
+pnpm build
+pnpm verify
+pnpm typecheck
+```
+
+`pnpm build` statically exports the English and Chinese routes to `website/out/`; `pnpm verify` checks page language attributes, theme bootstrap, internal links, paired route coverage, and that no raw Markdown links remain. See [`website/README.md`](../../website/README.md).
+
 ## 4. Debugging
 
 - Configure a debug build with assertions: `cmake -S . -B build/debug -DCMAKE_BUILD_TYPE=Debug`.
@@ -65,7 +77,7 @@ python3 scripts/check_docs.py
 
 ## 5. CI and Release
 
-- `.github/workflows/ci.yml` runs on pushes to `main` and pull requests: installer syntax checks, `scripts/check_docs.py`, a native Linux x86_64 Clang build, and CTest.
+- `.github/workflows/ci.yml` runs on pushes to `main` and pull requests: installer syntax checks, `scripts/check_docs.py`, a native Linux x86_64 Clang build, CTest, and a separate `website` job that installs with `pnpm` and runs `pnpm build` and `pnpm verify`.
 - `.github/workflows/release.yml` runs on `v*` tags or manual dispatch with an existing tag: builds native Linux x86_64, cross-builds the remaining Linux, Windows, Android, and macOS host targets, generates `SHA256SUMS`, and publishes the GitHub Release.
 - Versioning follows semantic versioning (`MAJOR.MINOR.PATCH`); tags are `v<version>`. Release gates and evidence rules are in [gates](gates.en.md).
 

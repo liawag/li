@@ -56,6 +56,18 @@ python3 scripts/check_docs.py
 
 `check_docs.py` 检查文档配对、相对链接、标题层级一致性、措辞限制与错误码登记。`bilingual-check` 检查仓库文档配对、关键字表、诊断注册表、CLI 帮助与公开 API 文档注释。修改文档前运行全部三项检查。
 
+修改官网时还需构建并校验静态导出：
+
+```sh
+cd website
+pnpm install --frozen-lockfile
+pnpm build
+pnpm verify
+pnpm typecheck
+```
+
+`pnpm build` 将英文与中文路由静态导出到 `website/out/`；`pnpm verify` 检查页面语言属性、主题引导脚本、站内链接、双语路由配对，以及不残留原始 Markdown 链接。见 [`website/README.zh-CN.md`](../../website/README.zh-CN.md)。
+
 ## 4. 调试
 
 - 开启断言的调试构建：`cmake -S . -B build/debug -DCMAKE_BUILD_TYPE=Debug`。
@@ -65,7 +77,7 @@ python3 scripts/check_docs.py
 
 ## 5. CI 与发布
 
-- `.github/workflows/ci.yml` 在推送到 `main` 和拉取请求时运行：安装脚本语法检查、`scripts/check_docs.py`、原生 Linux x86_64 Clang 构建与 CTest。
+- `.github/workflows/ci.yml` 在推送到 `main` 和拉取请求时运行：安装脚本语法检查、`scripts/check_docs.py`、原生 Linux x86_64 Clang 构建与 CTest，以及独立的 `website` 任务：用 `pnpm` 安装并运行 `pnpm build` 与 `pnpm verify`。
 - `.github/workflows/release.yml` 在 `v*` 标签或手动指定已有标签时运行：构建原生 Linux x86_64，交叉构建其余 Linux、Windows、Android 与 macOS 宿主目标，生成 `SHA256SUMS` 并发布 GitHub Release。
 - 版本遵循语义化版本（`MAJOR.MINOR.PATCH`），标签为 `v<版本>`。发布门禁与证据规则见[门禁](gates.zh-CN.md)。
 

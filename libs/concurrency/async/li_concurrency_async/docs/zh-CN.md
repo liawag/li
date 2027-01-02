@@ -3,7 +3,7 @@
 - 总分类：`concurrency`（并发）
 - 子分类：`async`（异步）
 - 版本：0.1.0
-- 许可证：Apache-2.0 OR MIT
+- 许可证：Apache-2.0
 
 ## 用途
 

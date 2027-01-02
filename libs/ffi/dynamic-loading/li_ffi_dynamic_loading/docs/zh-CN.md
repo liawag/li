@@ -3,7 +3,7 @@
 - 总分类：`ffi`（跨语言）
 - 子分类：`dynamic-loading`（动态加载）
 - 版本：0.1.0
-- 许可证：Apache-2.0 OR MIT
+- 许可证：Apache-2.0
 
 ## 用途
 

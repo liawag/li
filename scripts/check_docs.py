@@ -197,6 +197,7 @@ ROOT_DOCS = (
     "ARCHITECTURE.md",
     "ARCHITECTURE.zh-CN.md",
     "CHANGELOG.md",
+    "CHANGELOG.zh-CN.md",
     "LICENSE",
 )
 

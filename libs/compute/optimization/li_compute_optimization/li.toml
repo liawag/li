@@ -4,7 +4,7 @@ edition = "2026"
 [package]
 name = "li_compute_optimization"
 version = "0.1.0"
-license = "Apache-2.0 OR MIT"
+license = "Apache-2.0"
 description = "Official compute/optimization package"
 description-zh = "官方 计算/优化 库包"
 authors = ["li project <li@example.invalid>"]

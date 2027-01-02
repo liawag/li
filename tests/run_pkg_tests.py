@@ -41,7 +41,7 @@ def make_demo(d: Path, name="demo", version="0.1.0"):
         "manifest-version = 1\n"
         'edition = "2026"\n\n'
         "[package]\n"
-        f'name = "{name}"\nversion = "{version}"\nlicense = "Apache-2.0 OR MIT"\n'
+        f'name = "{name}"\nversion = "{version}"\nlicense = "Apache-2.0"\n'
         'description = "Demo package"\ndescription-zh = "示例包"\n\n'
         "[lib]\n"
         f'name = "{name}"\npath = "src/lib.li"\n\n'
