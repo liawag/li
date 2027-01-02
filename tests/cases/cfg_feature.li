@@ -1,0 +1,7 @@
+@entry(main)
+pub fn main() -> i32 {
+    let mut v: i32 = 1;
+    @cfg(feature = "simd")
+    v = v + 41;
+    return v;
+}

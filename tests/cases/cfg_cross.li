@@ -1,0 +1,29 @@
+// 中文：跨目标 @cfg 一致性用例：按目标描述拼出 1/2/4 + 8/16 + 32/64 的编码并返回；
+//      各目标期望退出码见 tests/run_cross_tests.py（unix=1、windows=2、none=4、
+//      64 位=8、32 位=16、bare_metal=32、threads=64）。
+// English: Cross-target @cfg consistency case: build a bit code from target description
+//      (unix=1, windows=2, none=4, 64-bit=8, 32-bit=16, bare_metal=32, threads=64);
+//      expected exit codes per target live in tests/run_cross_tests.py.
+@entry(main)
+pub fn main() -> i32 {
+    let mut code: i32 = 0;
+    @cfg(target_family = "unix")
+    code = code + 1;
+    @cfg(target_family = "windows")
+    code = code + 2;
+    @cfg(target_family = "none")
+    code = code + 4;
+    @cfg(target_pointer_width = "64")
+    code = code + 8;
+    @cfg(target_pointer_width = "32")
+    code = code + 16;
+    @cfg(target_has("bare_metal"))
+    code = code + 32;
+    @cfg(target_has("threads"))
+    code = code + 64;
+    @cfg(not(target_has("std")))
+    code = code + 0;
+    @cfg(any(target_os = "linux", target_os = "windows", target_os = "darwin", target_os = "freebsd"))
+    code = code + 0;
+    return code;
+}

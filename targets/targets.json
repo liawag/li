@@ -15,7 +15,17 @@
       "entry_symbol": "_start",
       "backend": "x86_64",
       "verification": "native",
-      "features": ["threads", "atomic.8..64", "atomic.fence", "float.f32/f64", "simd.64/128/256", "unwind", "alloc", "std", "os"]
+      "features": [
+        "threads",
+        "atomic.8..64",
+        "atomic.fence",
+        "float.f32/f64",
+        "simd.64/128/256",
+        "unwind",
+        "alloc",
+        "std",
+        "os"
+      ]
     },
     {
       "triple": "aarch64-unknown-linux-gnu",
@@ -30,7 +40,17 @@
       "entry_symbol": "_start",
       "backend": "aarch64",
       "verification": "qemu-user",
-      "features": ["threads", "atomic.8..64", "atomic.fence", "float.f32/f64", "simd.64/128", "unwind", "alloc", "std", "os"]
+      "features": [
+        "threads",
+        "atomic.8..64",
+        "atomic.fence",
+        "float.f32/f64",
+        "simd.64/128",
+        "unwind",
+        "alloc",
+        "std",
+        "os"
+      ]
     },
     {
       "triple": "x86_64-pc-windows-msvc",
@@ -45,7 +65,17 @@
       "entry_symbol": "main",
       "backend": "x86_64",
       "verification": "ci-cross-run",
-      "features": ["threads", "atomic.8..64", "atomic.fence", "float.f32/f64", "simd.64/128/256", "unwind", "alloc", "std", "os"]
+      "features": [
+        "threads",
+        "atomic.8..64",
+        "atomic.fence",
+        "float.f32/f64",
+        "simd.64/128/256",
+        "unwind",
+        "alloc",
+        "std",
+        "os"
+      ]
     },
     {
       "triple": "aarch64-apple-darwin",
@@ -60,7 +90,17 @@
       "entry_symbol": "_main",
       "backend": "aarch64",
       "verification": "ci-cross-run",
-      "features": ["threads", "atomic.8..64", "atomic.fence", "float.f32/f64", "simd.64/128", "unwind", "alloc", "std", "os"]
+      "features": [
+        "threads",
+        "atomic.8..64",
+        "atomic.fence",
+        "float.f32/f64",
+        "simd.64/128",
+        "unwind",
+        "alloc",
+        "std",
+        "os"
+      ]
     },
     {
       "triple": "riscv64gc-unknown-linux-gnu",
@@ -75,7 +115,16 @@
       "entry_symbol": "_start",
       "backend": "riscv64",
       "verification": "qemu-user",
-      "features": ["threads", "atomic.32/64", "atomic.fence", "float.f32/f64", "unwind", "alloc", "std", "os"]
+      "features": [
+        "threads",
+        "atomic.32/64",
+        "atomic.fence",
+        "float.f32/f64",
+        "unwind",
+        "alloc",
+        "std",
+        "os"
+      ]
     },
     {
       "triple": "riscv64gc-unknown-none-elf",
@@ -90,7 +139,12 @@
       "entry_symbol": "_start",
       "backend": "riscv64",
       "verification": "qemu-user",
-      "features": ["bare_metal", "atomic.32/64", "atomic.fence", "float.f32/f64"]
+      "features": [
+        "bare_metal",
+        "atomic.32/64",
+        "atomic.fence",
+        "float.f32/f64"
+      ]
     },
     {
       "triple": "armv7-unknown-linux-gnueabihf",
@@ -105,7 +159,16 @@
       "entry_symbol": "_start",
       "backend": "armv7",
       "verification": "qemu-user",
-      "features": ["threads", "atomic.8..64", "atomic.fence", "float.f32/f64", "unwind", "alloc", "std", "os"]
+      "features": [
+        "threads",
+        "atomic.8..64",
+        "atomic.fence",
+        "float.f32/f64",
+        "unwind",
+        "alloc",
+        "std",
+        "os"
+      ]
     },
     {
       "triple": "thumbv7em-none-eabihf",
@@ -120,7 +183,12 @@
       "entry_symbol": "_start",
       "backend": "thumbv7em",
       "verification": "qemu-user",
-      "features": ["bare_metal", "atomic.8..32", "atomic.fence", "float.f32"]
+      "features": [
+        "bare_metal",
+        "atomic.8..32",
+        "atomic.fence",
+        "float.f32"
+      ]
     },
     {
       "triple": "x86_64-unknown-freebsd",
@@ -135,7 +203,17 @@
       "entry_symbol": "_start",
       "backend": "x86_64",
       "verification": "qemu-user",
-      "features": ["threads", "atomic.8..64", "atomic.fence", "float.f32/f64", "simd.64/128/256", "unwind", "alloc", "std", "os"]
+      "features": [
+        "threads",
+        "atomic.8..64",
+        "atomic.fence",
+        "float.f32/f64",
+        "simd.64/128/256",
+        "unwind",
+        "alloc",
+        "std",
+        "os"
+      ]
     },
     {
       "triple": "loongarch64-unknown-linux-gnu",
@@ -190,6 +268,21 @@
       "endianness": "little",
       "os_family": "netbsd",
       "abi": "netbsd",
+      "object_format": "liobj1-elf64",
+      "executable_format": "elf64-static",
+      "entry_symbol": "_start",
+      "backend": "none",
+      "verification": "record-only",
+      "features": []
+    },
+    {
+      "triple": "aarch64-unknown-linux-musl",
+      "tier": 3,
+      "arch": "aarch64",
+      "pointer_width": 64,
+      "endianness": "little",
+      "os_family": "linux",
+      "abi": "musl",
       "object_format": "liobj1-elf64",
       "executable_format": "elf64-static",
       "entry_symbol": "_start",

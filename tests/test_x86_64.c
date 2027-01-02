@@ -177,7 +177,7 @@ static void test_object_validation(void)
     bad[8] = 2;
     CHECK(!li_object_decode(bad, encoded.len, &decoded));
     memcpy(bad, encoded.data, encoded.len);
-    bad[12] = 3;
+    bad[12] = 99; /* 中文：未知架构；1..4 依次为 x86_64/aarch64/riscv64/armv7。 / English: unknown arch; 1..4 are x86_64/aarch64/riscv64/armv7. */
     CHECK(!li_object_decode(bad, encoded.len, &decoded));
     memcpy(bad, encoded.data, encoded.len);
     bad[28] = 1;

@@ -5,7 +5,11 @@
 #endif
 #include "li/base.h"
 #include "li/cache.h"
+#include "li/cfg.h"
 #include "li/aarch64.h"
+#include "li/riscv64.h"
+#include "li/armv7.h"
+#include "li/thumbv7em.h"
 #include "li/codegen.h"
 #include "li/inline.h"
 #include "li/ir.h"
@@ -29,7 +33,7 @@
  * 使既有 .liinc 缓存整体失效，避免命中旧实现产物（M6 教训：addend 修正后旧缓存仍命中）。
  * English: Compiler implementation revision; bump on any change affecting emitted code or
  * cache format so stale .liinc caches from older implementations are invalidated. */
-#define LI_CODEGEN_REV 7
+#define LI_CODEGEN_REV 9
 #ifdef _WIN32
 #include <io.h>
 #define li_chmod _chmod
@@ -54,7 +58,7 @@ static void usage(FILE *out)
             "  li check [--lang zh-CN|en] <file.li>\n"
             "  li ast <file.li>\n"
             "  li ir <file.li>\n"
-            "  li build [--lang zh-CN|en] [--target <triple>] [--progress|--no-progress] [--no-cache] <file.li> -o <output>\n"
+            "  li build [--lang zh-CN|en] [--target <triple>] [--cfg-feature <name>] [--profile <debug|release|aggressive>] [--panic <abort|unwind>] [--test] [--proc-macro] [--progress|--no-progress] [--no-cache] <file.li> -o <output>\n"
             "  li targets\n");
 }
 
@@ -127,6 +131,7 @@ typedef struct {
     li_arena sig_arena;
     li_parse_result parse;
     li_sema_result sema;
+    li_cfg_config cfg;
     bool lex_ok;
     bool parse_ok;
     bool sema_ok;
@@ -154,9 +159,13 @@ static void print_diag(const char *path, const char *code, uint32_t line,
 /* 中文：运行词法、语法与语义分析并报告阶段进度；返回诊断总数。 */
 /* English: Run lexing, parsing, and semantic analysis while reporting stage progress; returns the total diagnostic count. */
 static size_t run_frontend_ex(frontend *fe, const char *path, bool zh,
-                              li_progress *progress)
+                              li_progress *progress,
+                              const li_cfg_config *cfg)
 {
     memset(fe, 0, sizeof(*fe));
+    if (cfg != NULL) {
+        fe->cfg = *cfg;
+    }
     li_progress_step(progress, 0, "读取源码", "reading source");
     if (!read_file(path, &fe->src, &fe->len)) {
         li_progress_stop(progress);
@@ -188,8 +197,9 @@ static size_t run_frontend_ex(frontend *fe, const char *path, bool zh,
         return (size_t)-1;
     }
     li_progress_step(progress, 30, "语法分析", "parsing");
-    fe->parse_ok = li_parse_ex(fe->src, fe->lex.tokens, fe->lex.token_count,
-                               &fe->arena, &fe->sig_arena, &fe->parse);
+    fe->parse_ok = li_parse_with_cfg(
+        fe->src, fe->lex.tokens, fe->lex.token_count, &fe->arena,
+        &fe->sig_arena, cfg != NULL ? &fe->cfg : NULL, &fe->parse);
     if (fe->parse.diag_count != 0) {
         li_progress_stop(progress);
     }
@@ -229,7 +239,7 @@ static size_t run_frontend_ex(frontend *fe, const char *path, bool zh,
 
 static size_t run_frontend(frontend *fe, const char *path, bool zh)
 {
-    return run_frontend_ex(fe, path, zh, NULL);
+    return run_frontend_ex(fe, path, zh, NULL, NULL);
 }
 
 static int cmd_lex(int argc, char **argv)
@@ -289,13 +299,102 @@ static int cmd_lex(int argc, char **argv)
     return exit_code;
 }
 
+typedef struct {
+    const char *target_triple;
+    const char *profile;
+    const char *panic;
+    bool panic_explicit;
+    bool test;
+    bool proc_macro;
+    const char *features[64];
+    size_t feature_count;
+} cfg_cli_options;
+
+static void cfg_cli_init(cfg_cli_options *o)
+{
+    memset(o, 0, sizeof(*o));
+    o->profile = "debug";
+    o->panic = "unwind";
+    o->panic_explicit = false;
+}
+
+/* 中文：解析 @cfg 相关的显式构建配置选项；返回是否匹配。 */
+/* English: Parse explicit build-configuration options for @cfg; returns whether an option matched. */
+static bool parse_cfg_cli(cfg_cli_options *o, int argc, char **argv, int *idx)
+{
+    const char *a = argv[*idx];
+    if (strcmp(a, "--target") == 0 && *idx + 1 < argc) {
+        o->target_triple = argv[++(*idx)];
+        return true;
+    }
+    if (strcmp(a, "--cfg-feature") == 0 && *idx + 1 < argc) {
+        const char *f = argv[++(*idx)];
+        if (o->feature_count >= sizeof(o->features) / sizeof(o->features[0])) {
+            fprintf(stderr, "too many --cfg-feature options\n");
+            return false;
+        }
+        o->features[o->feature_count++] = f;
+        return true;
+    }
+    if (strcmp(a, "--profile") == 0 && *idx + 1 < argc) {
+        o->profile = argv[++(*idx)];
+        return true;
+    }
+    if (strcmp(a, "--panic") == 0 && *idx + 1 < argc) {
+        o->panic = argv[++(*idx)];
+        o->panic_explicit = true;
+        return true;
+    }
+    if (strcmp(a, "--test") == 0) {
+        o->test = true;
+        return true;
+    }
+    if (strcmp(a, "--proc-macro") == 0) {
+        o->proc_macro = true;
+        return true;
+    }
+    return false;
+}
+
+static bool build_cfg_config(const cfg_cli_options *o, li_cfg_config *cfg,
+                             char *err, size_t err_cap)
+{
+    cfg->target = o->target_triple != NULL
+                      ? li_target_find(o->target_triple,
+                                       strlen(o->target_triple))
+                      : li_target_default();
+    if (cfg->target == NULL) {
+        snprintf(err, err_cap, "unknown target: %s", o->target_triple);
+        return false;
+    }
+    cfg->features = o->features;
+    cfg->feature_count = o->feature_count;
+    cfg->profile = o->profile;
+    cfg->panic = o->panic;
+    cfg->test = o->test;
+    cfg->proc_macro = o->proc_macro;
+    if (!o->panic_explicit && cfg->target->features != NULL) {
+        for (size_t k = 0; k < cfg->target->feature_count; k++) {
+            if (strcmp(cfg->target->features[k], "bare_metal") == 0) {
+                cfg->panic = "abort"; /* 中文：裸机目标强制 panic=abort（LI-TARGET-0003）。 */
+                break;
+            }
+        }
+    }
+    return li_cfg_validate_target(cfg, err, err_cap);
+}
+
 static int cmd_check(int argc, char **argv)
 {
     const char *lang = "en";
     const char *path = NULL;
+    cfg_cli_options opts;
+    cfg_cli_init(&opts);
     for (int i = 0; i < argc; i++) {
         if (strcmp(argv[i], "--lang") == 0 && i + 1 < argc) {
             lang = argv[++i];
+        } else if (parse_cfg_cli(&opts, argc, argv, &i)) {
+            /* 中文：显式构建配置选项已解析。 / English: explicit build-configuration option parsed. */
         } else if (argv[i][0] != '-') {
             path = argv[i];
         } else {
@@ -308,8 +407,19 @@ static int cmd_check(int argc, char **argv)
         return 2;
     }
     bool zh = strcmp(lang, "zh-CN") == 0;
+    li_cfg_config cfg;
+    char cfg_err[160];
+    memset(&cfg, 0, sizeof(cfg));
+    if (!build_cfg_config(&opts, &cfg, cfg_err, sizeof(cfg_err))) {
+        fprintf(stderr, "%s\n", cfg_err);
+        return 2;
+    }
+    if (!li_cfg_validate_target(&cfg, cfg_err, sizeof(cfg_err))) {
+        fprintf(stderr, "%s\n", cfg_err);
+        return 2;
+    }
     frontend fe;
-    size_t diags = run_frontend(&fe, path, zh);
+    size_t diags = run_frontend_ex(&fe, path, zh, NULL, &cfg);
     int exit_code;
     if (diags == (size_t)-1) {
         exit_code = 2;
@@ -394,12 +504,13 @@ static int cmd_build(int argc, char **argv)
     bool stderr_tty = stderr_is_tty();
     bool show_progress = stderr_tty;
     bool cache_enabled = true;
-    const char *target_triple = NULL;
+    cfg_cli_options opts;
+    cfg_cli_init(&opts);
     for (int i = 0; i < argc; i++) {
         if (strcmp(argv[i], "--lang") == 0 && i + 1 < argc) {
             lang = argv[++i];
-        } else if (strcmp(argv[i], "--target") == 0 && i + 1 < argc) {
-            target_triple = argv[++i];
+        } else if (parse_cfg_cli(&opts, argc, argv, &i)) {
+            /* 中文：显式构建配置选项已解析。 / English: explicit build-configuration option parsed. */
         } else if (strcmp(argv[i], "-o") == 0 && i + 1 < argc) {
             output = argv[++i];
         } else if (strcmp(argv[i], "--progress") == 0) {
@@ -422,17 +533,36 @@ static int cmd_build(int argc, char **argv)
     bool zh = strcmp(lang, "zh-CN") == 0;
     /* 中文：目标描述来自内置冻结表（M6）；未知三元组显式失败；描述哈希进入缓存键（目标规格 §3.4）。 */
     /* English: the target description comes from the built-in frozen table (M6); unknown triples fail explicitly; the description hash enters the cache key (targets spec §3.4). */
-    const li_target_desc *target =
-        target_triple != NULL
-            ? li_target_find(target_triple, strlen(target_triple))
-            : li_target_default();
-    if (target == NULL) {
-        fprintf(stderr, "unknown target: %s\n", target_triple);
+    li_cfg_config cfg;
+    char cfg_err[160];
+    memset(&cfg, 0, sizeof(cfg));
+    if (!build_cfg_config(&opts, &cfg, cfg_err, sizeof(cfg_err))) {
+        fprintf(stderr, "%s\n", cfg_err);
         return 2;
     }
+    if (!opts.panic_explicit && cfg.target != NULL && cfg.target->features != NULL) {
+        for (size_t k = 0; k < cfg.target->feature_count; k++) {
+            if (strcmp(cfg.target->features[k], "bare_metal") == 0) {
+                cfg.panic = "abort"; /* 中文：裸机目标强制 panic=abort（LI-TARGET-0003）。 */
+                break;
+            }
+        }
+    }
+    if (!li_cfg_validate_target(&cfg, cfg_err, sizeof(cfg_err))) {
+        fprintf(stderr, "%s\n", cfg_err);
+        return 2;
+    }
+    const li_target_desc *target = cfg.target;
     bool is_aarch64 = strcmp(target->backend, "aarch64") == 0;
+    bool is_riscv64 = strcmp(target->backend, "riscv64") == 0;
+    bool is_armv7 = strcmp(target->backend, "armv7") == 0;
+    bool is_thumbv7em = strcmp(target->backend, "thumbv7em") == 0;
     li_obj_arch arch =
-        is_aarch64 ? LI_OBJ_ARCH_AARCH64 : LI_OBJ_ARCH_X86_64;
+        is_aarch64 ? LI_OBJ_ARCH_AARCH64
+        : is_riscv64 ? LI_OBJ_ARCH_RISCV64
+        : is_armv7 ? LI_OBJ_ARCH_ARMV7
+        : is_thumbv7em ? LI_OBJ_ARCH_THUMBV7EM
+                       : LI_OBJ_ARCH_X86_64;
     /* 中文：缓存文件 <output>.liinc 与输出同目录，属于输出写入范围；缺席或损坏时静默回退冷编译。 */
     /* English: the cache file <output>.liinc lives next to the output within the output-write scope; a missing or corrupt cache silently falls back to a cold compile. */
     char *cache_path = (char *)malloc(strlen(output) + 8);
@@ -440,10 +570,21 @@ static int cmd_build(int argc, char **argv)
         return 2;
     }
     sprintf(cache_path, "%s.liinc", output);
+    uint64_t cfg_hash = li_fnv1a64((const uint8_t *)opts.profile,
+                                   strlen(opts.profile));
+    cfg_hash = li_fnv1a64((const uint8_t *)opts.panic, strlen(opts.panic)) ^
+               (cfg_hash * 0x100000001b3ULL);
+    for (size_t i = 0; i < opts.feature_count; i++) {
+        cfg_hash = li_fnv1a64((const uint8_t *)opts.features[i],
+                              strlen(opts.features[i])) ^
+                   (cfg_hash * 0x100000001b3ULL);
+    }
+    cfg_hash ^= (opts.test ? 1ULL : 0ULL) | (opts.proc_macro ? 2ULL : 0ULL);
     uint64_t options_hash =
         li_fnv1a64((const uint8_t *)LI_VERSION, strlen(LI_VERSION)) ^
         (target->description_hash * 0x100000001b3ULL) ^
-        ((uint64_t)LI_CODEGEN_REV * 0x9E3779B97F4A7C15ULL);
+        ((uint64_t)LI_CODEGEN_REV * 0x9E3779B97F4A7C15ULL) ^
+        (cfg_hash * 0x100000001b3ULL);
     li_cache cache;
     memset(&cache, 0, sizeof(cache));
     bool cache_loaded = false;
@@ -483,7 +624,7 @@ static int cmd_build(int argc, char **argv)
         return 0;
     }
     frontend fe;
-    size_t diags = run_frontend_ex(&fe, path, zh, &progress);
+    size_t diags = run_frontend_ex(&fe, path, zh, &progress, &cfg);
     if (diags != 0) {
         frontend_free(&fe);
         return diags == (size_t)-1 ? 2 : 1;
@@ -619,15 +760,71 @@ static int cmd_build(int argc, char **argv)
     li_image image;
     memset(&image, 0, sizeof(image));
     const li_fn *entry = &fe.parse.program.fns[entry_fn];
+    /* 中文：PE32+/Mach-O 由 OS 加载器直接把入口 RVA 交给自研 main，返回寄存器即退出码，
+     * 不注入 Linux syscall 启动对象；ELF 目标继续使用自研 _start + 最小运行时。 */
+    /* English: For PE32+/Mach-O the OS loader transfers directly to the self-built main
+     * entry RVA and its return register becomes the exit code; no Linux syscall startup
+     * objects are injected. ELF targets keep the self-built _start + minimal runtime. */
+    bool elf_abi = strcmp(target->executable_format, "elf64-static") == 0 ||
+                   strcmp(target->executable_format, "elf32-static") == 0;
+    li_link_format link_fmt =
+        strcmp(target->executable_format, "pe32plus") == 0
+            ? LI_LINK_PE32PLUS
+            : strcmp(target->executable_format, "macho64-static") == 0
+                  ? LI_LINK_MACHO64
+                  : strcmp(target->executable_format, "elf32-static") == 0
+                        ? LI_LINK_ELF32
+                        : LI_LINK_ELF64;
     li_progress_step(&progress, 81, "代码生成", "code generation");
     bool built;
-    if (is_aarch64) {
+    if (is_armv7) {
+        built = split_mode
+                    ? li_armv7_codegen_objects(&fe.parse.program, &module,
+                                               need, fn_objs)
+                    : li_armv7_codegen_object(&fe.parse.program, &module,
+                                              &program_obj);
+        if (built && elf_abi) {
+            built = li_armv7_runtime_objects(entry->name, entry->len,
+                                             &startup_obj, &runtime_obj);
+        }
+    } else if (is_riscv64) {
+        built = split_mode
+                    ? li_riscv64_codegen_objects(&fe.parse.program, &module,
+                                                 need, fn_objs)
+                    : li_riscv64_codegen_object(&fe.parse.program, &module,
+                                                &program_obj);
+        if (built && elf_abi) {
+            built = strcmp(target->os_family, "bare_metal") == 0
+                        ? li_riscv64_runtime_objects_bare(
+                              entry->name, entry->len, &startup_obj,
+                              &runtime_obj)
+                        : li_riscv64_runtime_objects(entry->name, entry->len,
+                                                     &startup_obj,
+                                                     &runtime_obj);
+        }
+    } else if (is_thumbv7em) {
+        built = split_mode
+                    ? li_thumbv7em_codegen_objects(&fe.parse.program, &module,
+                                                   need, fn_objs)
+                    : li_thumbv7em_codegen_object(&fe.parse.program, &module,
+                                                  &program_obj);
+        if (built && elf_abi) {
+            built = strcmp(target->os_family, "bare_metal") == 0
+                        ? li_thumbv7em_runtime_objects_bare(
+                              entry->name, entry->len, &startup_obj,
+                              &runtime_obj)
+                        : li_thumbv7em_runtime_objects(entry->name,
+                                                       entry->len,
+                                                       &startup_obj,
+                                                       &runtime_obj);
+        }
+    } else if (is_aarch64) {
         built = split_mode
                     ? li_aarch64_codegen_objects(&fe.parse.program, &module,
                                                  need, fn_objs)
                     : li_aarch64_codegen_object(&fe.parse.program, &module,
                                                 &program_obj);
-        if (built) {
+        if (built && elf_abi) {
             built = li_aarch64_runtime_objects(entry->name, entry->len,
                                                &startup_obj, &runtime_obj);
         }
@@ -637,31 +834,46 @@ static int cmd_build(int argc, char **argv)
                                                 need, fn_objs)
                     : li_x86_64_codegen_object(&fe.parse.program, &module,
                                                &program_obj);
-        if (built) {
-            built = li_x86_64_runtime_objects(entry->name, entry->len,
-                                              &startup_obj, &runtime_obj);
+        if (built && elf_abi) {
+            built = li_x86_64_runtime_objects_ex(
+                entry->name, entry->len, &startup_obj, &runtime_obj,
+                strcmp(target->os_family, "freebsd") == 0 ? 1u : 231u);
         }
     }
     if (built) {
         li_progress_step(&progress, 93, "链接", "linking");
         if (split_mode) {
+            size_t extra = elf_abi ? 2u : 0u;
             const li_object **objs = (const li_object **)malloc(
-                (fn_count + 2) * sizeof(*objs));
+                (fn_count + extra) * sizeof(*objs));
             if (objs == NULL) {
                 built = false;
             } else {
-                objs[0] = &startup_obj;
-                for (size_t i = 0; i < fn_count; i++) {
-                    objs[i + 1] = &fn_objs[i];
+                size_t k = 0;
+                if (elf_abi) {
+                    objs[k++] = &startup_obj;
                 }
-                objs[fn_count + 1] = &runtime_obj;
-                built = li_link_objects(objs, fn_count + 2, target->entry_symbol, &image);
+                for (size_t i = 0; i < fn_count; i++) {
+                    objs[k++] = &fn_objs[i];
+                }
+                if (elf_abi) {
+                    objs[k++] = &runtime_obj;
+                }
+                built = li_link_objects_ex(objs, k, target->entry_symbol,
+                                           link_fmt, &image);
                 free(objs);
             }
         } else {
-            const li_object *objects[3] = {&startup_obj, &program_obj,
-                                           &runtime_obj};
-            built = li_link_objects(objects, 3, target->entry_symbol, &image);
+            if (elf_abi) {
+                const li_object *objects[3] = {&startup_obj, &program_obj,
+                                               &runtime_obj};
+                built = li_link_objects_ex(objects, 3u, target->entry_symbol,
+                                           link_fmt, &image);
+            } else {
+                const li_object *objects[1] = {&program_obj};
+                built = li_link_objects_ex(objects, 1u, target->entry_symbol,
+                                           link_fmt, &image);
+            }
         }
     }
     /* 中文：先保存缓存（IR 与对象此刻仍存活），再统一释放对象、IR 与前端数据。 */

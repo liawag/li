@@ -253,5 +253,44 @@ else
     fail=$((fail + 1))
 fi
 
+# 中文：@cfg 条件编译（LI-SPEC-LANG-110）：项级/语句级/@cfg_attr 删除语义与显式构建配置；
+# 假分支含有语义错误须被删除而不报错，谓词错误命中 LI-CFG-0001/0002。
+# English: @cfg conditional compilation (LI-SPEC-LANG-110): item/statement/@cfg_attr deletion
+# semantics and explicit build config; semantic errors in dead branches must be ignored,
+# while predicate errors hit LI-CFG-0001/0002.
+rm -f "$OUT/cfg" "$OUT/cfg_feature" "$OUT/cfg_err"
+if "$LI" build --no-cache "$CASES/cfg.li" -o "$OUT/cfg" &&
+   { [ "$RUN_MODE" != direct ] || expect_run "$OUT/cfg" 42; }; then
+    echo "PASS cfg"
+    pass=$((pass + 1))
+else
+    echo "FAIL cfg"
+    fail=$((fail + 1))
+fi
+if "$LI" build --no-cache --cfg-feature simd "$CASES/cfg_feature.li" -o "$OUT/cfg_feature" &&
+   { [ "$RUN_MODE" != direct ] || expect_run "$OUT/cfg_feature" 42; }; then
+    echo "PASS cfg_feature"
+    pass=$((pass + 1))
+else
+    echo "FAIL cfg_feature"
+    fail=$((fail + 1))
+fi
+set +e
+cfg_err_output=$("$LI" check "$CASES/cfg_err.li" 2>&1)
+cfg_err_status=$?
+cfg_feat_err_output=$("$LI" check "$CASES/cfg_feature.li" 2>&1)
+cfg_feat_err_status=$?
+set -e
+if [ "$cfg_err_status" -eq 1 ] &&
+   printf '%s' "$cfg_err_output" | grep -q "LI-CFG-0001" &&
+   [ "$cfg_feat_err_status" -eq 1 ] &&
+   printf '%s' "$cfg_feat_err_output" | grep -q "LI-CFG-0002"; then
+    echo "PASS cfg_diag"
+    pass=$((pass + 1))
+else
+    echo "FAIL cfg_diag: $cfg_err_output / $cfg_feat_err_output"
+    fail=$((fail + 1))
+fi
+
 echo "$pass passed, $fail failed, $skipped skipped ($RUN_MODE)"
 [ "$fail" -eq 0 ]

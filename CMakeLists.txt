@@ -23,16 +23,23 @@ add_library(li_core STATIC
     src/sema.c
     src/ir.c
     src/cache.c
+    src/cfg.c
     src/targets.c
     src/opt.c
     src/inline.c
     src/ast_dump.c
     src/codegen_aarch64.c
+    src/codegen_riscv64.c
+    src/codegen_armv7.c
+    src/codegen_thumbv7em.c
     src/object.c
     src/linker.c
     src/codegen_x86_64.c
     src/runtime_x86_64.c
     src/runtime_aarch64.c
+    src/runtime_riscv64.c
+    src/runtime_armv7.c
+    src/runtime_thumbv7em.c
     src/progress.c
 )
 
@@ -111,6 +118,22 @@ add_test(NAME test_cache COMMAND test_cache)
 add_executable(test_targets tests/test_targets.c)
 target_link_libraries(test_targets PRIVATE li_core)
 add_test(NAME test_targets COMMAND test_targets)
+
+add_executable(test_cfg tests/test_cfg.c)
+target_link_libraries(test_cfg PRIVATE li_core)
+add_test(NAME test_cfg COMMAND test_cfg)
+
+add_executable(test_image_formats tests/test_image_formats.c)
+target_link_libraries(test_image_formats PRIVATE li_core)
+add_test(NAME test_image_formats COMMAND test_image_formats)
+
+find_package(Python3 COMPONENTS Interpreter QUIET)
+if(Python3_Interpreter_FOUND)
+    add_test(NAME image_formats
+        COMMAND ${Python3_EXECUTABLE} ${CMAKE_CURRENT_SOURCE_DIR}/tests/check_image_formats.py $<TARGET_FILE:li>)
+    add_test(NAME cross_targets
+        COMMAND ${Python3_EXECUTABLE} ${CMAKE_CURRENT_SOURCE_DIR}/tests/run_cross_tests.py $<TARGET_FILE:li>)
+endif()
 
 if(UNIX)
     add_test(NAME e2e

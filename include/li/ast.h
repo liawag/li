@@ -116,6 +116,15 @@ typedef struct li_expr li_expr;
 typedef struct li_stmt li_stmt;
 typedef struct li_block li_block;
 
+/* 中文：@cfg / @cfg_attr 展开后附着在节点上的条件编译谓词（LI-SPEC-LANG-110 §3）。 */
+/* English: Conditional-compilation predicates attached to a node after @cfg / @cfg_attr expansion (LI-SPEC-LANG-110 §3). */
+typedef struct {
+    const char *text;
+    size_t len;
+    uint32_t line;
+    uint32_t col;
+} li_cfg_pred;
+
 struct li_expr {
     /* 中文：48 字节紧凑布局：指针在前、行号 32 位、列号 16 位、种类 8 位，降低百万行源码 AST 占用。 */
     /* English: compact 48-byte layout: pointer first, 32-bit line, 16-bit column, 8-bit kind, cutting AST size for million-line sources. */
@@ -219,6 +228,8 @@ struct li_stmt {
             li_block *body;
         } unsafe_stmt;
     } u;
+    li_cfg_pred *cfg_preds;   /* 中文：节点级 @cfg 谓词（通常为空）。 / English: node-level @cfg predicates (usually empty). */
+    size_t cfg_pred_count;
 };
 
 struct li_block {
@@ -252,6 +263,8 @@ typedef struct {
     /* 中文：函数级类型参数（泛型基础）。 / English: function-level type parameters (generics basics). */
     const char **type_params;
     size_t type_param_count;
+    li_cfg_pred *cfg_preds;   /* 中文：项级 @cfg 谓词（通常为空）。 / English: item-level @cfg predicates (usually empty). */
+    size_t cfg_pred_count;
 } li_fn;
 
 typedef struct {

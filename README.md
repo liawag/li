@@ -2,7 +2,7 @@
 
 **Simplified Chinese edition: [README.zh-CN.md](README.zh-CN.md)** · English edition (this file)
 
-> **Current status**: **M0** (specification freeze, 0.1.0), **M1** (basic compiler frontend, 0.2.0), **M2** (type system and ownership, 0.3.0), **M3** (self-built IR and all-domain semantic smoke tests, 0.4.0), **M4** (first native backend x86_64, 0.5.0), and **M5** (optimizer and performance, 0.6.0, tag `v0.6.0`) are complete. On the 4-core/8GB M5 benchmark host (native x86_64, 4 cores via `taskset`) the measured gates are: 1M-line cold compile 1.4–1.9 s with ~447 MB peak RSS (≤5 s / ≤0.5GB), incremental compile p95 85.36 ms over 20 modifications of a 60,000-line project (<100 ms), and the 4-kernel performance protocol reaches a C/li geometric-mean speed ratio of 1.188 versus C `-O3` (gate >1.00, each item ≥0.95); per the owner decision R8-M5-06 the full §4.2 benchmark set and Rust baseline are deferred to before the M10 formal acceptance (their language capabilities belong to the M7/M8 roadmap). **M6** (multi-architecture and cross-compilation, 0.7.0) is in progress: the machine-readable target description pipeline is frozen and tested, and the AArch64 Linux backend is complete with the full IR→object→link→static-ELF64 pipeline verified by actually running cross-compiled binaries under qemu-aarch64 (cross-backend exit-code equivalence 24/24 across all test cases; six backend/caching defects fixed including the AArch64 calling-convention frame overlap and the split-mode NULL `fn_symbols` dereference); the remaining M6 gates are Windows PE/COFF, Darwin Mach-O, Tier 2 backends, and `@cfg` (see `docs/{zh-CN,en}/m6.md`). The repository is not yet a complete usable compiler.
+> **Current status**: **M0** (specification freeze, 0.1.0) through **M6** (multi-architecture and cross-compilation, 0.7.0, tag `v0.7.0`) are complete. M6 freezes the 14-target list, implements `@cfg`, adds RISC-V RV64I, ARMv7, and Thumb-2 native backends plus ELF32/PE32+/Mach-O 64 image emission, and verifies cross-compiled output under qemu-user/gdbstub/strace (cross-target suite 91 passed / 0 failed / 24 format-only skips, CTest 18/18, end-to-end 28/28). M5 measured gates remain met (1M-line cold compile 1.4–1.9 s, ~447 MB peak RSS; 60,000-line 20-modification incremental p95 85.36 ms; 4-kernel C/li geometric mean 1.188). **M7** (complete C standard library + POSIX compatibility layer, 0.8.0) is in progress: see `docs/{zh-CN,en}/m7.md`. The repository is not yet a complete usable compiler.
 >
 > Milestone records, acceptance evidence, and known limitations are indexed in [`docs/en/README.md`](docs/en/README.md).
 
@@ -47,7 +47,7 @@ The M3 IR interpreter/bytecode is a development-time internal semantic-smoke and
 |---|---|
 | [`AGENTS.md`](AGENTS.md) | Binding working rules and document conventions |
 | [`笔记.md`](笔记.md) | Live notes, decision log, and progress |
-| [`docs/en/README.md`](docs/en/README.md) | Documentation index and milestone records (M0–M5; later records added as `mN.md`) |
+| [`docs/en/README.md`](docs/en/README.md) | Documentation index and milestone records (M0–M6; later records added as `mN.md`) |
 | [`spec/en/README.md`](spec/en/README.md) | Master index of normative specifications (all M0 specifications; M4 additions registered there) |
 
 Chinese editions live under `spec/zh-CN/` and `docs/zh-CN/` with the same relative paths as the English trees.

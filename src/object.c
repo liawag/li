@@ -130,12 +130,27 @@ int li_object_find_symbol(const li_object *obj, const char *name, size_t len)
     return -1;
 }
 
+static bool obj_arch_valid(li_obj_arch arch)
+{
+    return arch == LI_OBJ_ARCH_X86_64 || arch == LI_OBJ_ARCH_AARCH64 ||
+           arch == LI_OBJ_ARCH_RISCV64 || arch == LI_OBJ_ARCH_ARMV7 ||
+           arch == LI_OBJ_ARCH_THUMBV7EM;
+}
+
+static bool obj_reloc_valid(li_obj_reloc_kind kind)
+{
+    return kind == LI_RELOC_X86_64_PC32 ||
+           kind == LI_RELOC_AARCH64_CALL26 ||
+           kind == LI_RELOC_RISCV64_JAL21 ||
+           kind == LI_RELOC_ARMV7_CALL24 ||
+           kind == LI_RELOC_THUMB_BL22;
+}
+
 int li_object_add_reloc(li_object *obj, uint32_t offset, uint32_t symbol,
                         li_obj_reloc_kind kind, int32_t addend)
 {
     if (obj == NULL ||
-        (kind != LI_RELOC_X86_64_PC32 &&
-         kind != LI_RELOC_AARCH64_CALL26) ||
+        !obj_reloc_valid(kind) ||
         obj->reloc_count > (size_t)INT_MAX) {
         return -1;
     }
@@ -191,8 +206,7 @@ bool li_object_encode(const li_object *obj, li_buf *out)
     }
     for (size_t i = 0; i < obj->reloc_count; i++) {
         const li_obj_reloc *rel = &obj->relocs[i];
-        if (rel->kind != LI_RELOC_X86_64_PC32 &&
-            rel->kind != LI_RELOC_AARCH64_CALL26) {
+        if (!obj_reloc_valid(rel->kind)) {
             return false;
         }
         if (rel->symbol >= obj->symbol_count ||
@@ -256,7 +270,7 @@ bool li_object_decode(const uint8_t *data, size_t len, li_object *out)
     uint32_t reloc_count = get_u32(data + 24);
     uint32_t reserved = get_u32(data + 28);
     if (version != LI_OBJ_VERSION || reserved != 0 ||
-        (arch != LI_OBJ_ARCH_X86_64 && arch != LI_OBJ_ARCH_AARCH64)) {
+        !obj_arch_valid(arch)) {
         return false;
     }
     size_t text_end = LI_OBJ_HEADER_SIZE + (size_t)text_size;

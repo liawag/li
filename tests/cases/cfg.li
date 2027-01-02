@@ -1,0 +1,17 @@
+@entry(main)
+@cfg(all(target_os = "linux", target_has("threads")))
+pub fn main() -> i32 {
+    let mut code: i32 = 0;
+    @cfg(target_os = "linux")
+    code = 42;
+    @cfg_attr(target_os = "windows", cfg(target_has("bogus.feature")))
+    code = code + 0;
+    @cfg(target_os = "windows")
+    code = undefined_dead_branch;
+    return code;
+}
+
+@cfg(target_os = "windows")
+priv fn dead_fn() -> i32 {
+    return missing_symbol;
+}

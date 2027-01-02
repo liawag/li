@@ -9,6 +9,7 @@
 
 #include <stdbool.h>
 #include <stddef.h>
+#include <stdint.h>
 
 /* 中文：把 M1 子集 IR 生成 x86_64 目标对象（含函数符号与调用重定位）。 */
 /* English: Emit an x86_64 object from M1-subset IR (with function symbols and call relocations). */
@@ -33,5 +34,11 @@ bool li_x86_64_codegen_objects(const li_program *program,
 /* English: Emit the startup object (_start calls the entry function and runtime exit) and minimal runtime object (wraps exit_group syscall). */
 bool li_x86_64_runtime_objects(const char *entry_name, size_t entry_len,
                                li_object *startup, li_object *runtime);
+
+/* 中文：按目标 OS 的退出系统调用号生成启动与运行时对象（Linux exit_group=231，FreeBSD exit=1）。 */
+/* English: Emit startup/runtime objects with the target OS exit syscall number (Linux exit_group=231, FreeBSD exit=1). */
+bool li_x86_64_runtime_objects_ex(const char *entry_name, size_t entry_len,
+                                  li_object *startup, li_object *runtime,
+                                  uint32_t exit_syscall);
 
 #endif /* LI_X86_64_H */

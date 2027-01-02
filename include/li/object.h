@@ -13,7 +13,10 @@
 /* English: Target architecture ids; written to the object header and checked for consistency by the linker. */
 typedef enum {
     LI_OBJ_ARCH_X86_64 = 1,
-    LI_OBJ_ARCH_AARCH64 = 2
+    LI_OBJ_ARCH_AARCH64 = 2,
+    LI_OBJ_ARCH_RISCV64 = 3,
+    LI_OBJ_ARCH_ARMV7 = 4,
+    LI_OBJ_ARCH_THUMBV7EM = 5
 } li_obj_arch;
 
 /* 中文：符号绑定；局部符号只在定义它的对象内可见，全局符号参与跨对象解析。 */
@@ -27,7 +30,10 @@ typedef enum {
 /* English: Relocation kinds; PC32 writes a 32-bit PC-relative value (S + A - P), CALL26 writes the AArch64 BL immediate. */
 typedef enum {
     LI_RELOC_X86_64_PC32 = 1,
-    LI_RELOC_AARCH64_CALL26 = 2
+    LI_RELOC_AARCH64_CALL26 = 2,
+    LI_RELOC_RISCV64_JAL21 = 3, /* 中文：RISC-V JAL 21 位 PC 相对调用。 / English: RISC-V JAL 21-bit PC-relative call. */
+    LI_RELOC_ARMV7_CALL24 = 4,  /* 中文：ARMv7 BL 24 位 PC 相对调用。 / English: ARMv7 BL 24-bit PC-relative call. */
+    LI_RELOC_THUMB_BL22 = 5     /* 中文：Thumb-2 BL 22 位半字偏移调用（PC=指令地址+4）。 / English: Thumb-2 BL 22-bit halfword-offset call (PC = instruction + 4). */
 } li_obj_reloc_kind;
 
 #define LI_OBJ_SEC_TEXT 0

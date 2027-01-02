@@ -7,6 +7,17 @@
 bool li_x86_64_runtime_objects(const char *entry_name, size_t entry_len,
                                li_object *startup, li_object *runtime)
 {
+    return li_x86_64_runtime_objects_ex(entry_name, entry_len, startup,
+                                        runtime, 231u);
+}
+
+bool li_x86_64_runtime_objects_ex(const char *entry_name, size_t entry_len,
+                                  li_object *startup, li_object *runtime,
+                                  uint32_t exit_syscall)
+{
+    if (exit_syscall > 0xFFFFFFu) {
+        return false;
+    }
     if (entry_name == NULL || startup == NULL || runtime == NULL) {
         return false;
     }
@@ -24,8 +35,11 @@ bool li_x86_64_runtime_objects(const char *entry_name, size_t entry_len,
     };
     /* 中文：li_rt_exit：Linux x86_64 exit_group（系统调用号 231）封装；syscall 不返回时落入 ud2。 */
     /* English: li_rt_exit: Linux x86_64 exit_group (syscall number 231) wrapper; falls into ud2 if syscall returns. */
-    static const uint8_t runtime_code[] = {
-        0xB8, 0xE7, 0x00, 0x00, 0x00, /* 中文：mov eax, 231（exit_group）。 / English: mov eax, 231 (exit_group). */
+    uint8_t runtime_code[] = {
+        0xB8, (uint8_t)(exit_syscall & 0xFFu),
+        (uint8_t)((exit_syscall >> 8) & 0xFFu),
+        (uint8_t)((exit_syscall >> 16) & 0xFFu),
+        (uint8_t)((exit_syscall >> 24) & 0xFFu), /* 中文：mov eax, exit_syscall。 */
         0x0F, 0x05,                   /* 中文：syscall。 / English: syscall. */
         0x0F, 0x0B                    /* 中文：ud2。 / English: ud2. */
     };

@@ -20,7 +20,7 @@ static int tests_failed = 0;
 int main(void)
 {
     /* 中文：条目数与默认目标。 / English: entry count and default target. */
-    CHECK(li_target_count() == 13u);
+    CHECK(li_target_count() == 14u);
     const li_target_desc *def = li_target_default();
     CHECK(def != NULL);
     CHECK(def->tier == 1);

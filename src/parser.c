@@ -14,6 +14,7 @@ typedef struct {
     size_t pos;
     li_arena *arena;      /* 中文：函数体 AST（表达式/语句）区域，降低后即可释放。 / English: function-body AST arena (expressions/statements), releasable after lowering. */
     li_arena *sig_arena;  /* 中文：函数签名、参数、类型区域，整个后端阶段保留。 / English: function signatures, params, and types arena, kept through the backend. */
+    const li_cfg_config *cfg; /* 中文：显式构建配置（@cfg 求值）。 / English: explicit build config (@cfg evaluation). */
     li_parse_result *out;
     size_t fn_cap;
     /* 中文：当前正在解析的函数的类型参数名列表（泛型基础）。 / English: type parameter names of the function currently being parsed (generics basics). */
@@ -124,6 +125,186 @@ static bool expect_tt(parser *p, li_tok_kind k, const char *what)
 static const char *tok_text(parser *p, const li_token *t)
 {
     return p->src + t->offset;
+}
+
+/* 中文：把 token 区间 [start,end) 的源码文本登记为 @cfg 谓词，保留谓词位置供 LI-CFG-* 诊断。 */
+/* English: Register source text of token range [start,end) as an @cfg predicate, keeping its position for LI-CFG-* diagnostics. */
+static bool p_add_cfg_pred(parser *p, li_cfg_pred **preds, size_t *count,
+                           size_t start, size_t end)
+{
+    const li_token *first = &p->tokens[start];
+    const li_token *last = &p->tokens[end - 1];
+    li_cfg_pred *grown = (li_cfg_pred *)li_arena_calloc(
+        p->sig_arena, *count + 1, sizeof(li_cfg_pred),
+        _Alignof(li_cfg_pred));
+    if (grown == NULL) {
+        p->out->oom = true;
+        return false;
+    }
+    if (*count > 0) {
+        memcpy(grown, *preds, *count * sizeof(li_cfg_pred));
+    }
+    *preds = grown;
+    li_cfg_pred *pred = &(*preds)[(*count)++];
+    pred->line = first->line;
+    pred->col = first->col;
+    if (end > start) {
+        pred->text = tok_text(p, first);
+        pred->len = (size_t)(tok_text(p, last) + last->len -
+                             tok_text(p, first));
+    } else {
+        pred->text = "";
+        pred->len = 0;
+    }
+    return true;
+}
+
+/* 中文：求 @cfg 谓词值；错误写入 LI-CFG-* 诊断。cfg 为 NULL 时视为真。 */
+/* English: Evaluate an @cfg predicate; errors are reported as LI-CFG-* diagnostics. NULL cfg evaluates to true. */
+static bool p_eval_cfg(parser *p, const li_cfg_pred *pred)
+{
+    if (p->cfg == NULL) {
+        return true;
+    }
+    li_cfg_diag err;
+    int r = li_cfg_eval(pred->text, pred->len, p->cfg, &err);
+    if (r < 0) {
+        p_error(p, pred->line, pred->col, err.code, "%s", err.message);
+        return false;
+    }
+    return r != 0;
+}
+
+/* 中文：在 token 数组中从 '('（下标 lparen）找到匹配的 ')' 以及顶层 ','。 */
+/* English: Find the matching ')' and a top-level ',' starting at '(' (index lparen). */
+static bool p_find_paren(parser *p, size_t lparen, size_t *close,
+                         size_t *top_comma)
+{
+    int depth = 0;
+    *close = p->count - 1;
+    *top_comma = (size_t)-1;
+    for (size_t i = lparen; i < p->count; i++) {
+        li_tok_kind k = p->tokens[i].kind;
+        if (k == LI_TT_LPAREN) {
+            depth++;
+        } else if (k == LI_TT_RPAREN) {
+            depth--;
+            if (depth == 0) {
+                *close = i;
+                return true;
+            }
+        } else if (k == LI_TT_COMMA && depth == 1 &&
+                   *top_comma == (size_t)-1) {
+            *top_comma = i;
+        } else if (k == LI_TT_EOF) {
+            break;
+        }
+    }
+    return false;
+}
+
+static bool parse_one_attr(parser *p, li_cfg_pred **preds, size_t *count,
+                           char *entry_kind, size_t entry_cap);
+
+static bool parse_attrs(parser *p, li_cfg_pred **preds, size_t *count,
+                        char *entry_kind, size_t entry_cap)
+{
+    while (is_tt(cur(p), LI_TT_AT)) {
+        advance(p);
+        if (!parse_one_attr(p, preds, count, entry_kind, entry_cap)) {
+            return false;
+        }
+    }
+    return true;
+}
+
+/* 中文：解析单个属性（cur 指向属性名，不含 '@'）；支持 @entry、@cfg、@cfg_attr。 */
+/* English: Parse a single attribute (cur points at the name, without '@'); supports @entry, @cfg, @cfg_attr. */
+static bool parse_one_attr(parser *p, li_cfg_pred **preds, size_t *count,
+                           char *entry_kind, size_t entry_cap)
+{
+    const li_token *name = cur(p);
+    if (!is_tt(name, LI_TT_IDENT)) {
+        p_error(p, name->line, name->col, "LI-PARSE-0006",
+                "expected attribute name after '@'");
+        return false;
+    }
+    advance(p);
+    if (name->len == 5 && memcmp(tok_text(p, name), "entry", 5) == 0) {
+        if (!expect_tt(p, LI_TT_LPAREN, "'(' after @entry")) {
+            return false;
+        }
+        const li_token *kind = cur(p);
+        if (!is_tt(kind, LI_TT_IDENT)) {
+            p_error(p, kind->line, kind->col, "LI-PARSE-0006",
+                    "expected entry kind");
+            return false;
+        }
+        advance(p);
+        size_t n = kind->len < entry_cap - 1 ? kind->len : entry_cap - 1;
+        memcpy(entry_kind, tok_text(p, kind), n);
+        entry_kind[n] = '\0';
+        return expect_tt(p, LI_TT_RPAREN, "')' after @entry kind");
+    }
+    if (name->len == 3 && memcmp(tok_text(p, name), "cfg", 3) == 0) {
+        if (!expect_tt(p, LI_TT_LPAREN, "'(' after @cfg")) {
+            return false;
+        }
+        size_t close, comma;
+        if (!p_find_paren(p, p->pos - 1, &close, &comma)) {
+            p_error(p, name->line, name->col, "LI-CFG-0001",
+                    "unterminated @cfg predicate");
+            return false;
+        }
+        if (!p_add_cfg_pred(p, preds, count, p->pos, close)) {
+            return false;
+        }
+        p->pos = close + 1;
+        return true;
+    }
+    if (name->len == 8 && memcmp(tok_text(p, name), "cfg_attr", 8) == 0) {
+        if (!expect_tt(p, LI_TT_LPAREN, "'(' after @cfg_attr")) {
+            return false;
+        }
+        size_t close, comma;
+        if (!p_find_paren(p, p->pos - 1, &close, &comma)) {
+            p_error(p, name->line, name->col, "LI-CFG-0001",
+                    "unterminated @cfg_attr predicate");
+            return false;
+        }
+        if (comma == (size_t)-1 || comma >= close || close <= comma + 1) {
+            p_error(p, name->line, name->col, "LI-CFG-0001",
+                    "@cfg_attr requires predicate and attribute");
+            p->pos = close + 1;
+            return false;
+        }
+        li_cfg_pred pred;
+        pred.line = p->tokens[p->pos].line;
+        pred.col = p->tokens[p->pos].col;
+        pred.text = tok_text(p, &p->tokens[p->pos]);
+        const li_token *last = &p->tokens[comma - 1];
+        pred.len = (size_t)(tok_text(p, last) + last->len - pred.text);
+        bool enabled = p_eval_cfg(p, &pred);
+        if (p->cfg != NULL && !enabled && p->out->diag_count != 0) {
+            /* 中文：谓词诊断错误，跳过内层属性。 / English: predicate diagnostic error; skip the inner attribute. */
+            p->pos = close + 1;
+            return true;
+        }
+        if (enabled) {
+            /* 中文：展开内层属性（从外到内；可生成 @cfg / @cfg_attr / @entry）。 */
+            /* English: expand the inner attribute outside-in (may produce @cfg / @cfg_attr / @entry). */
+            p->pos = comma + 1;
+            if (!parse_one_attr(p, preds, count, entry_kind, entry_cap)) {
+                return false;
+            }
+            return expect_tt(p, LI_TT_RPAREN, "')' after @cfg_attr");
+        }
+        p->pos = close + 1;
+        return true;
+    }
+    p_error(p, name->line, name->col, "LI-PARSE-0007",
+            "unsupported attribute in M1 subset");
+    return false;
 }
 
 static void sync_stmt(parser *p)
@@ -995,11 +1176,32 @@ static li_stmt *new_stmt(parser *p, li_stmt_kind kind, const li_token *t)
     return s;
 }
 
+static li_stmt *new_stmt_cfg(parser *p, li_cfg_pred *preds, size_t count,
+                             li_stmt_kind kind, const li_token *t)
+{
+    li_stmt *s = new_stmt(p, kind, t);
+    if (s != NULL) {
+        s->cfg_preds = preds;
+        s->cfg_pred_count = count;
+    }
+    return s;
+}
+
 static li_stmt *parse_stmt(parser *p)
 {
+    li_cfg_pred *cfg_preds = NULL;
+    size_t cfg_pred_count = 0;
+    if (is_tt(cur(p), LI_TT_AT)) {
+        char entry_dummy[16] = "";
+        if (!parse_attrs(p, &cfg_preds, &cfg_pred_count, entry_dummy,
+                         sizeof(entry_dummy))) {
+            sync_stmt(p);
+            return NULL;
+        }
+    }
     const li_token *t = cur(p);
     if (accept_kw(p, LI_KW_LET)) {
-        li_stmt *s = new_stmt(p, LI_STMT_LET, t);
+        li_stmt *s = new_stmt_cfg(p, cfg_preds, cfg_pred_count, LI_STMT_LET, t);
         if (s == NULL) {
             return NULL;
         }
@@ -1030,7 +1232,7 @@ static li_stmt *parse_stmt(parser *p)
         return s;
     }
     if (accept_kw(p, LI_KW_RETURN)) {
-        li_stmt *s = new_stmt(p, LI_STMT_RETURN, t);
+        li_stmt *s = new_stmt_cfg(p, cfg_preds, cfg_pred_count, LI_STMT_RETURN, t);
         if (s == NULL) {
             return NULL;
         }
@@ -1046,7 +1248,7 @@ static li_stmt *parse_stmt(parser *p)
         return s;
     }
     if (accept_kw(p, LI_KW_IF)) {
-        li_stmt *s = new_stmt(p, LI_STMT_IF, t);
+        li_stmt *s = new_stmt_cfg(p, cfg_preds, cfg_pred_count, LI_STMT_IF, t);
         if (s == NULL) {
             return NULL;
         }
@@ -1086,7 +1288,7 @@ static li_stmt *parse_stmt(parser *p)
         return s;
     }
     if (accept_kw(p, LI_KW_WHILE)) {
-        li_stmt *s = new_stmt(p, LI_STMT_WHILE, t);
+        li_stmt *s = new_stmt_cfg(p, cfg_preds, cfg_pred_count, LI_STMT_WHILE, t);
         if (s == NULL) {
             return NULL;
         }
@@ -1102,7 +1304,7 @@ static li_stmt *parse_stmt(parser *p)
         return s;
     }
     if (accept_kw(p, LI_KW_LOOP)) {
-        li_stmt *s = new_stmt(p, LI_STMT_LOOP, t);
+        li_stmt *s = new_stmt_cfg(p, cfg_preds, cfg_pred_count, LI_STMT_LOOP, t);
         if (s == NULL) {
             return NULL;
         }
@@ -1117,7 +1319,7 @@ static li_stmt *parse_stmt(parser *p)
         return s;
     }
     if (accept_kw(p, LI_KW_BREAK)) {
-        li_stmt *s = new_stmt(p, LI_STMT_BREAK, t);
+        li_stmt *s = new_stmt_cfg(p, cfg_preds, cfg_pred_count, LI_STMT_BREAK, t);
         if (s == NULL) {
             return NULL;
         }
@@ -1130,7 +1332,7 @@ static li_stmt *parse_stmt(parser *p)
         return s;
     }
     if (accept_kw(p, LI_KW_CONTINUE)) {
-        li_stmt *s = new_stmt(p, LI_STMT_CONTINUE, t);
+        li_stmt *s = new_stmt_cfg(p, cfg_preds, cfg_pred_count, LI_STMT_CONTINUE, t);
         if (s == NULL) {
             return NULL;
         }
@@ -1143,7 +1345,7 @@ static li_stmt *parse_stmt(parser *p)
         return s;
     }
     if (accept_kw(p, LI_KW_UNSAFE)) {
-        li_stmt *s = new_stmt(p, LI_STMT_UNSAFE, t);
+        li_stmt *s = new_stmt_cfg(p, cfg_preds, cfg_pred_count, LI_STMT_UNSAFE, t);
         if (s == NULL) {
             return NULL;
         }
@@ -1157,7 +1359,7 @@ static li_stmt *parse_stmt(parser *p)
         s->u.unsafe_stmt.body = body;
         return s;
     }
-    li_stmt *s = new_stmt(p, LI_STMT_EXPR, t);
+    li_stmt *s = new_stmt_cfg(p, cfg_preds, cfg_pred_count, LI_STMT_EXPR, t);
     if (s == NULL) {
         return NULL;
     }
@@ -1271,43 +1473,12 @@ static void parse_item(parser *p)
     p->type_param_count = 0;
     p->type_param_cap = 0;
     char entry_kind[16] = "";
-    while (is_tt(cur(p), LI_TT_AT)) {
-        const li_token *at = advance(p);
-        const li_token *name = cur(p);
-        if (!is_tt(name, LI_TT_IDENT)) {
-            p_error(p, at->line, at->col, "LI-PARSE-0006",
-                    "expected attribute name after '@'");
-            sync_item(p);
-            return;
-        }
-        advance(p);
-        if (name->len == 5 && memcmp(tok_text(p, name), "entry", 5) == 0) {
-            if (!expect_tt(p, LI_TT_LPAREN, "'(' after @entry")) {
-                sync_item(p);
-                return;
-            }
-            const li_token *kind = cur(p);
-            if (!is_tt(kind, LI_TT_IDENT)) {
-                p_error(p, kind->line, kind->col, "LI-PARSE-0006",
-                        "expected entry kind");
-                sync_item(p);
-                return;
-            }
-            advance(p);
-            size_t n = kind->len < sizeof(entry_kind) - 1 ? kind->len
-                                                          : sizeof(entry_kind) - 1;
-            memcpy(entry_kind, tok_text(p, kind), n);
-            entry_kind[n] = '\0';
-            if (!expect_tt(p, LI_TT_RPAREN, "')' after @entry kind")) {
-                sync_item(p);
-                return;
-            }
-        } else {
-            p_error(p, name->line, name->col, "LI-PARSE-0007",
-                    "unsupported attribute in M1 subset");
-            sync_item(p);
-            return;
-        }
+    li_cfg_pred *cfg_preds = NULL;
+    size_t cfg_pred_count = 0;
+    if (!parse_attrs(p, &cfg_preds, &cfg_pred_count, entry_kind,
+                     sizeof(entry_kind))) {
+        sync_item(p);
+        return;
     }
 
     bool is_public = false;
@@ -1377,6 +1548,8 @@ static void parse_item(parser *p)
     fn.line = name->line;
     fn.col = name->col;
     fn.return_type = li_ty_unit();
+    fn.cfg_preds = cfg_preds;
+    fn.cfg_pred_count = cfg_pred_count;
 
     if (!expect_tt(p, LI_TT_LPAREN, "'(' after function name")) {
         sync_item(p);
@@ -1476,6 +1649,100 @@ void li_parse_result_free(li_parse_result *result)
     memset(result, 0, sizeof(*result));
 }
 
+static void cfg_diag(li_parse_result *out, const li_cfg_diag *err)
+{
+    if (out->diag_count == out->diag_cap) {
+        size_t new_cap = out->diag_cap == 0 ? 8 : out->diag_cap * 2;
+        li_diag *grown = (li_diag *)realloc(out->diags,
+                                           new_cap * sizeof(li_diag));
+        if (grown == NULL) {
+            out->oom = true;
+            return;
+        }
+        out->diags = grown;
+        out->diag_cap = new_cap;
+    }
+    li_diag *d = &out->diags[out->diag_count++];
+    memset(d, 0, sizeof(*d));
+    snprintf(d->code, sizeof(d->code), "%s", err->code);
+    d->line = err->line;
+    d->col = err->col;
+    snprintf(d->message, sizeof(d->message), "%s", err->message);
+}
+
+/* 中文：对节点上所有 @cfg 谓词求逻辑与（全部求值以报告诊断错误）。 */
+/* English: AND all @cfg predicates on a node (evaluate every predicate so diagnostic errors are reported). */
+static bool cfg_preds_enabled(const li_cfg_pred *preds, size_t count,
+                              const li_cfg_config *cfg, li_parse_result *out)
+{
+    bool enabled = true;
+    for (size_t i = 0; i < count; i++) {
+        li_cfg_diag err;
+        int r = li_cfg_eval(preds[i].text, preds[i].len, cfg, &err);
+        if (r < 0) {
+            err.line = preds[i].line;
+            err.col = preds[i].col;
+            cfg_diag(out, &err);
+            enabled = false;
+        } else if (r == 0) {
+            enabled = false;
+        }
+    }
+    return enabled;
+}
+
+static void cfg_filter_block(li_block *block, const li_cfg_config *cfg,
+                             li_parse_result *out)
+{
+    if (block == NULL || block->stmts == NULL) {
+        return;
+    }
+    size_t keep = 0;
+    for (size_t i = 0; i < block->stmt_count; i++) {
+        li_stmt *s = block->stmts[i];
+        if (s == NULL || !cfg_preds_enabled(s->cfg_preds, s->cfg_pred_count,
+                                            cfg, out)) {
+            continue;
+        }
+        switch (s->kind) {
+        case LI_STMT_IF:
+            cfg_filter_block(s->u.if_stmt.then_block, cfg, out);
+            cfg_filter_block(s->u.if_stmt.else_block, cfg, out);
+            break;
+        case LI_STMT_WHILE:
+            cfg_filter_block(s->u.while_stmt.body, cfg, out);
+            break;
+        case LI_STMT_LOOP:
+            cfg_filter_block(s->u.loop_stmt.body, cfg, out);
+            break;
+        case LI_STMT_UNSAFE:
+            cfg_filter_block(s->u.unsafe_stmt.body, cfg, out);
+            break;
+        default:
+            break;
+        }
+        block->stmts[keep++] = s;
+    }
+    block->stmt_count = keep;
+}
+
+/* 中文：删除 @cfg 为假的项与语句；被删除节点此前已完整通过词法与语法分析。 */
+/* English: Delete items and statements whose @cfg is false; deleted nodes have already passed lexing and parsing. */
+static void cfg_filter_program(li_program *prog, const li_cfg_config *cfg,
+                               li_parse_result *out)
+{
+    size_t keep = 0;
+    for (size_t i = 0; i < prog->fn_count; i++) {
+        li_fn *fn = &prog->fns[i];
+        if (!cfg_preds_enabled(fn->cfg_preds, fn->cfg_pred_count, cfg, out)) {
+            continue;
+        }
+        cfg_filter_block(&fn->body, cfg, out);
+        prog->fns[keep++] = *fn;
+    }
+    prog->fn_count = keep;
+}
+
 bool li_parse(const char *src, const li_token *tokens, size_t token_count,
               li_arena *arena, li_parse_result *out)
 {
@@ -1484,6 +1751,15 @@ bool li_parse(const char *src, const li_token *tokens, size_t token_count,
 
 bool li_parse_ex(const char *src, const li_token *tokens, size_t token_count,
                  li_arena *arena, li_arena *sig_arena, li_parse_result *out)
+{
+    return li_parse_with_cfg(src, tokens, token_count, arena, sig_arena,
+                             NULL, out);
+}
+
+bool li_parse_with_cfg(const char *src, const li_token *tokens,
+                       size_t token_count, li_arena *arena,
+                       li_arena *sig_arena, const li_cfg_config *cfg,
+                       li_parse_result *out)
 {
     if (src == NULL || tokens == NULL || token_count == 0 || arena == NULL ||
         out == NULL) {
@@ -1497,6 +1773,7 @@ bool li_parse_ex(const char *src, const li_token *tokens, size_t token_count,
     p.pos = 0;
     p.arena = arena;
     p.sig_arena = sig_arena == NULL ? arena : sig_arena;
+    p.cfg = cfg;
     p.out = out;
     p.fn_cap = 0;
 
@@ -1506,6 +1783,9 @@ bool li_parse_ex(const char *src, const li_token *tokens, size_t token_count,
         if (p.pos == before) {
             advance(&p);
         }
+    }
+    if (cfg != NULL && !out->oom) {
+        cfg_filter_program(&out->program, cfg, out);
     }
     return !out->oom;
 }
