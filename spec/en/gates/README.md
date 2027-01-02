@@ -52,7 +52,7 @@ Machine roles follow `AGENTS.md` R6:
 
 | Role | Specification | Use |
 |---|---|---|
-| Local dev / functional acceptance (M5 benchmark host) | 4 cores / 8GB | Functional development and acceptance for M0–M5, plus formal M5 acceptance of performance, compile speed (1M-line cold compile ≤10s, incremental <100ms), and compile memory (peak RSS ≤0.5GB) |
+| Local dev / functional acceptance (M5 benchmark host) | 4 cores / 8GB | Functional development and acceptance for M0–M5, plus formal M5 acceptance of performance, compile speed (1M-line cold compile ≤5s, incremental <100ms), and compile memory (peak RSS ≤0.5GB) |
 | GitHub Actions standard runner | 4 vCPU / 16GB | PR CI, differential/fuzz/diagnostic/crash tests, Tier shards, and perf regression records |
 | High-spec benchmark host | ≥16 cores / 32GB / NVMe | M10 final acceptance (no longer required for M5) |
 | Minimum device line | 1 core / 512MB | Verifies no OOM and recoverable allocation failure |
@@ -104,7 +104,7 @@ All must hold:
 1. The optimizer (SSA/constant propagation/inlining/dead-code elimination/register allocation, covering at least benchmark hotspots) is implemented and enabled in the default release profile.
 2. Formal performance and compile-speed acceptance runs **directly** on the **M5 benchmark host (4 cores / 8GB, exact configuration recorded)**, with no VM.
 3. Performance gate: geometric-mean runtime beats both C `-O3` and Rust `--release` (>1.00×), with no single case below 0.95×; programs, compiler flags, sample counts, and statistics follow `spec/benchmarks/`.
-4. Compile-speed and compile-memory gate: 1M-line cold compile **≤10 seconds** and peak compile memory (RSS) **≤0.5GB**; incremental compile <100ms (M5 benchmark host, repeated samples and cache state recorded); exceeding 10 seconds or 0.5GB is a **severe failure** (gate failure).
+4. Compile-speed and compile-memory gate: 1M-line cold compile **≤5 seconds** and peak compile memory (RSS) **≤0.5GB**; incremental compile <100ms (M5 benchmark host, repeated samples and cache state recorded); exceeding 5 seconds or 0.5GB is a **severe failure** (gate failure).
 5. GitHub Actions records the gap without blocking PRs; formal gates accept only direct execution results from the M5 benchmark host.
 
 ## 8. M6 Multi-Architecture and Cross-Compilation (0.7.0)
@@ -137,7 +137,7 @@ All must hold:
 ## 12. M10 Final Acceptance (1.0.0)
 
 1. All 20 top-level categories reach L3 coverage (`spec/domains/`): at least one official package per category with bilingual docs, audit statistics, benchmarks, and cross-target records; L3 smoke cases all actually run and pass.
-2. The high-spec host directly executes performance, 1M-line cold compile ≤10s (peak memory ≤0.5GB), and incremental <100ms formal gates; all pass.
+2. The high-spec host directly executes performance, 1M-line cold compile ≤5s (peak memory ≤0.5GB), and incremental <100ms formal gates; all pass.
 3. Complete standard library + C stdlib/POSIX compatibility layer, cross-Tier targets, toolchain, and package management pass their regressions; minimum device line (1 core/512MB) verifies no OOM and recoverable allocation failure.
 4. Security audit: `unsafe` statistics, FFI boundaries, permission sandbox escape tests, and supply-chain signature verification all pass; evidence that safe code has no UB is complete.
 5. All affected bilingual specs are synchronized, links resolve, no forbidden wording; tag `v1.0.0`.

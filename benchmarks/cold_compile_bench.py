@@ -69,7 +69,7 @@ def main():
                 f"{cmd}: median={statistics.median(times):.3f}s "
                 f"min={min(times):.3f}s max={max(times):.3f}s "
                 f"peak_rss={max(peaks)}KB")
-        print("gate: cold compile <=10s and peak RSS <=0.5GB (512000KB)")
+        print("gate: cold compile <=5s and peak RSS <=0.5GB (512000KB)")
     finally:
         shutil.rmtree(work, ignore_errors=True)
 

@@ -75,7 +75,7 @@ Benchmark suite v1 (only grows thereafter; replacements require recorded rationa
 
 ### 5.1 Cold Compile
 
-- **Cold compile**: with clean caches (build and query caches cleared), compile 1 million lines of li source (a generated, semantically valid standard test project; single executable target or multiple package targets; exact topology frozen in the benchmark manifest), from process start to artifact write completion (frontend, type checking, IR, optimization, codegen, and self-built linking) **≤ 10 seconds**, and peak compile memory (RSS) **≤ 0.5GB**; exceeding either is a severe failure (gate failure).
+- **Cold compile**: with clean caches (build and query caches cleared), compile 1 million lines of li source (a generated, semantically valid standard test project; single executable target or multiple package targets; exact topology frozen in the benchmark manifest), from process start to artifact write completion (frontend, type checking, IR, optimization, codegen, and self-built linking) **≤ 5 seconds**, and peak compile memory (RSS) **≤ 0.5GB**; exceeding either is a severe failure (gate failure).
 
 ### 5.2 Incremental Compile
 
@@ -83,7 +83,7 @@ Benchmark suite v1 (only grows thereafter; replacements require recorded rationa
 
 ### 5.3 Execution Environment and Gate Consequences
 
-- Cold and incremental compiles run directly on the M5 benchmark host (4 cores / 8GB); thread count, parallel strategy, cache state, filesystem, and measurement tools are recorded with results. Compile time over 10 seconds or peak compile memory over 0.5GB is a severe failure; failing a hard target fails the M5/M10 gate; no "fix it later" exemption exists.
+- Cold and incremental compiles run directly on the M5 benchmark host (4 cores / 8GB); thread count, parallel strategy, cache state, filesystem, and measurement tools are recorded with results. Compile time over 5 seconds or peak compile memory over 0.5GB is a severe failure; failing a hard target fails the M5/M10 gate; no "fix it later" exemption exists.
 - Additional diagnostic metrics (not standalone hard gates): 1M-line `li check` time, frontend/backend peak memory, cache hit rate, and per-phase time breakdown.
 
 ## 6. Memory, Minimum Device Line, and Capability Constraints
@@ -112,7 +112,7 @@ Benchmark suite v1 (only grows thereafter; replacements require recorded rationa
 | Formal gate machine | Running outside the M5 benchmark host (4 cores / 8GB), or using a VM/container resource limits, or treating CI results as formal gate evidence | §3 |
 | Runtime performance | Geometric mean not better than both C `-O3` and Rust `--release` (>1.00×), or any single case below 0.95× | §4.1 |
 | Benchmark fairness | Standard-library differences undisclosed, semantically equivalent three-language implementations missing, or parallel benchmarks mixed into the single-thread geometric mean | §4.3, §4.4 |
-| Cold compile | 1M-line cold compile over 10 seconds, peak compile memory over 0.5GB (severe failure), or build and query caches not cleared | §5.1 |
+| Cold compile | 1M-line cold compile over 5 seconds, peak compile memory over 0.5GB (severe failure), or build and query caches not cleared | §5.1 |
 | Incremental compile | 100 milliseconds or more, or fewer than 20 modifications, or cache hit state not recorded | §5.2 |
 | Safety and checks | Disabling bounds/overflow/divide-by-zero checks for benchmark scores, or replacing the main gate with `unsafe` benchmarks | §6.2 |
 | Minimum device line | OOM on 1 core / 512MB, or crash/undefined behavior under allocation-failure injection | §6.1 |

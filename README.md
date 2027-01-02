@@ -2,7 +2,7 @@
 
 **Simplified Chinese edition: [README.zh-CN.md](README.zh-CN.md)** · English edition (this file)
 
-> **Current status**: **M0** (specification freeze, 0.1.0), **M1** (basic compiler frontend, 0.2.0), **M2** (type system and ownership, 0.3.0), **M3** (self-built IR and all-domain semantic smoke tests, 0.4.0), and **M4** (first native backend x86_64, 0.5.0) are complete; **M5** (optimizer and performance work) implementation is delivered with local verification: on native x86_64 the 1M-line cold compile takes 1.47–2.19 s with 447,844 KB peak memory (about 437 MiB), meeting the revised compile-speed (≤10 s) and memory (≤0.5GB) gates; the formal performance benchmark comparison, incremental compilation, and full benchmark set remain unverified, so M5 is not yet marked accepted and M6 is not started. The repository is not yet a complete usable compiler.
+> **Current status**: **M0** (specification freeze, 0.1.0), **M1** (basic compiler frontend, 0.2.0), **M2** (type system and ownership, 0.3.0), **M3** (self-built IR and all-domain semantic smoke tests, 0.4.0), and **M4** (first native backend x86_64, 0.5.0) are complete; **M5** (optimizer and performance work) implementation is delivered with local verification: on native x86_64 the 1M-line cold compile takes 1.47–2.19 s with 447,844 KB peak memory (about 437 MiB), meeting the revised compile-speed (≤5 s) and memory (≤0.5GB) gates; the formal performance benchmark comparison, incremental compilation, and full benchmark set remain unverified, so M5 is not yet marked accepted and M6 is not started. The repository is not yet a complete usable compiler.
 >
 > Milestone records, acceptance evidence, and known limitations are indexed in [`docs/en/README.md`](docs/en/README.md).
 
