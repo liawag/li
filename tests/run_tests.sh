@@ -127,6 +127,32 @@ else
     fail=$((fail + 1))
 fi
 
+# 中文：非终端默认不输出进度；--progress 在非终端逐阶段打印百分比，并按 --lang 切换中英文文本。
+# English: Progress is off by default when not a terminal; --progress prints per-stage percentages and switches Chinese/English text via --lang.
+set +e
+default_progress_out=$("$LI" build "$CASES/return42.li" -o "$OUT/progress_default" 2>&1)
+default_progress_status=$?
+progress_en=$("$LI" build --progress --lang en "$CASES/return42.li" -o "$OUT/progress_en" 2>&1)
+progress_en_status=$?
+progress_zh=$("$LI" build --progress --lang zh-CN "$CASES/return42.li" -o "$OUT/progress_zh" 2>&1)
+progress_zh_status=$?
+set -e
+if [ "$default_progress_status" -eq 0 ] && [ -z "$default_progress_out" ] &&
+   [ "$progress_en_status" -eq 0 ] &&
+   printf '%s' "$progress_en" | grep -q '^\[  0%\] reading source$' &&
+   printf '%s' "$progress_en" | grep -q '^\[ 73%\] optimizing$' &&
+   printf '%s' "$progress_en" | grep -q '^\[100%\] done$' &&
+   [ "$progress_zh_status" -eq 0 ] &&
+   printf '%s' "$progress_zh" | grep -q '^\[  0%\] 读取源码$' &&
+   printf '%s' "$progress_zh" | grep -q '^\[ 73%\] IR 优化$' &&
+   printf '%s' "$progress_zh" | grep -q '^\[100%\] 完成$'; then
+    echo "PASS build_progress"
+    pass=$((pass + 1))
+else
+    echo "FAIL build_progress: status $default_progress_status/$progress_en_status/$progress_zh_status, output: [$default_progress_out] | [$progress_en] | [$progress_zh]"
+    fail=$((fail + 1))
+fi
+
 # 中文：生成路径不得依赖 PATH 中的系统 C 工具链/链接器；空 PATH 下仍须生成有效 x86_64 ELF。
 # English: The generation path must not depend on system C tools/linkers on PATH; it must still emit a valid x86_64 ELF with an empty PATH.
 if PATH=/nonexistent "$LI" build "$CASES/return42.li" -o "$OUT/return42_nopath" &&

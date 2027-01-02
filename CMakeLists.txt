@@ -28,6 +28,7 @@ add_library(li_core STATIC
     src/linker.c
     src/codegen_x86_64.c
     src/runtime_x86_64.c
+    src/progress.c
 )
 target_include_directories(li_core PUBLIC ${CMAKE_CURRENT_SOURCE_DIR}/include)
 
@@ -76,6 +77,10 @@ add_test(NAME test_inline COMMAND test_inline)
 add_executable(test_x86_64 tests/test_x86_64.c)
 target_link_libraries(test_x86_64 PRIVATE li_core)
 add_test(NAME test_x86_64 COMMAND test_x86_64)
+
+add_executable(test_progress tests/test_progress.c)
+target_link_libraries(test_progress PRIVATE li_core)
+add_test(NAME test_progress COMMAND test_progress)
 
 if(UNIX)
     add_test(NAME e2e

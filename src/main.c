@@ -1,5 +1,8 @@
 /* 中文：li 命令行入口：词法检查、前端检查与原生 ELF 构建（M4 x86_64 后端）。 */
 /* English: li command-line entry: lexing, frontend checks, and native ELF build (M4 x86_64 backend). */
+#ifndef _WIN32
+#define _POSIX_C_SOURCE 200809L
+#endif
 #include "li/base.h"
 #include "li/codegen.h"
 #include "li/inline.h"
@@ -9,6 +12,7 @@
 #include "li/object.h"
 #include "li/opt.h"
 #include "li/parser.h"
+#include "li/progress.h"
 #include "li/sema.h"
 #include "li/x86_64.h"
 
@@ -21,9 +25,14 @@
 #ifdef _WIN32
 #include <io.h>
 #define li_chmod _chmod
+#define li_isatty _isatty
+#define li_fileno _fileno
 #else
 #include <sys/stat.h>
+#include <unistd.h>
 #define li_chmod chmod
+#define li_isatty isatty
+#define li_fileno fileno
 #endif
 
 static void usage(FILE *out)
@@ -37,7 +46,14 @@ static void usage(FILE *out)
             "  li check [--lang zh-CN|en] <file.li>\n"
             "  li ast <file.li>\n"
             "  li ir <file.li>\n"
-            "  li build [--lang zh-CN|en] <file.li> -o <output>\n");
+            "  li build [--lang zh-CN|en] [--progress|--no-progress] <file.li> -o <output>\n");
+}
+
+/* 中文：判断 stderr 是否连接到交互式终端；终端下默认显示编译进度，重定向时默认静默。 */
+/* English: Report whether stderr is connected to an interactive terminal; compile progress defaults on for terminals and off for redirected output. */
+static bool stderr_is_tty(void)
+{
+    return li_isatty(li_fileno(stderr)) != 0;
 }
 
 static bool read_file(const char *path, char **data_out, size_t *len_out)
@@ -126,39 +142,54 @@ static void print_diag(const char *path, const char *code, uint32_t line,
             zh ? "错误" : "error", code, message);
 }
 
-/* 中文：运行词法、语法与语义分析；返回诊断总数。 */
-/* English: Run lexing, parsing, and semantic analysis; returns the total diagnostic count. */
-static size_t run_frontend(frontend *fe, const char *path, bool zh)
+/* 中文：运行词法、语法与语义分析并报告阶段进度；返回诊断总数。 */
+/* English: Run lexing, parsing, and semantic analysis while reporting stage progress; returns the total diagnostic count. */
+static size_t run_frontend_ex(frontend *fe, const char *path, bool zh,
+                              li_progress *progress)
 {
     memset(fe, 0, sizeof(*fe));
+    li_progress_step(progress, 0, "读取源码", "reading source");
     if (!read_file(path, &fe->src, &fe->len)) {
+        li_progress_stop(progress);
         fprintf(stderr, "%s: %s\n", path,
                 zh ? "无法读取文件" : "cannot read file");
         return (size_t)-1;
     }
+    li_progress_step(progress, 2, "词法分析", "lexing");
     fe->lex_ok = li_lex(fe->src, fe->len, &fe->lex);
+    if (fe->lex.diag_count != 0) {
+        li_progress_stop(progress);
+    }
     for (size_t i = 0; i < fe->lex.diag_count; i++) {
         const li_lex_diag *d = &fe->lex.diags[i];
         print_diag(path, d->code, d->line, d->col, d->message, zh);
     }
     if (!fe->lex_ok) {
+        li_progress_stop(progress);
         fprintf(stderr, "%s\n", zh ? "内存不足" : "out of memory");
         return (size_t)-1;
     }
     if (!li_arena_init(&fe->arena, 0)) {
+        li_progress_stop(progress);
         return (size_t)-1;
     }
     if (!li_arena_init(&fe->sig_arena, 0)) {
         li_arena_destroy(&fe->arena);
+        li_progress_stop(progress);
         return (size_t)-1;
     }
+    li_progress_step(progress, 30, "语法分析", "parsing");
     fe->parse_ok = li_parse_ex(fe->src, fe->lex.tokens, fe->lex.token_count,
                                &fe->arena, &fe->sig_arena, &fe->parse);
+    if (fe->parse.diag_count != 0) {
+        li_progress_stop(progress);
+    }
     for (size_t i = 0; i < fe->parse.diag_count; i++) {
         const li_diag *d = &fe->parse.diags[i];
         print_diag(path, d->code, d->line, d->col, d->message, zh);
     }
     if (!fe->parse_ok) {
+        li_progress_stop(progress);
         fprintf(stderr, "%s\n", zh ? "内存不足" : "out of memory");
         return (size_t)-1;
     }
@@ -169,17 +200,27 @@ static size_t run_frontend(frontend *fe, const char *path, bool zh)
     /* English: The AST references only the source buffer, not the token array; release the tokens right after parsing to cut peak compile memory. */
     size_t lex_diag_count = fe->lex.diag_count;
     li_lex_result_free(&fe->lex);
+    li_progress_step(progress, 42, "语义分析", "semantic analysis");
     fe->sema_ok = li_sema(&fe->parse.program, &fe->sema);
     fe->sema_ran = true;
+    if (fe->sema.diag_count != 0) {
+        li_progress_stop(progress);
+    }
     for (size_t i = 0; i < fe->sema.diag_count; i++) {
         const li_diag *d = &fe->sema.diags[i];
         print_diag(path, d->code, d->line, d->col, d->message, zh);
     }
     if (!fe->sema_ok) {
+        li_progress_stop(progress);
         fprintf(stderr, "%s\n", zh ? "内存不足" : "out of memory");
         return (size_t)-1;
     }
     return lex_diag_count + fe->parse.diag_count + fe->sema.diag_count;
+}
+
+static size_t run_frontend(frontend *fe, const char *path, bool zh)
+{
+    return run_frontend_ex(fe, path, zh, NULL);
 }
 
 static int cmd_lex(int argc, char **argv)
@@ -341,11 +382,17 @@ static int cmd_build(int argc, char **argv)
     const char *lang = "en";
     const char *path = NULL;
     const char *output = NULL;
+    bool stderr_tty = stderr_is_tty();
+    bool show_progress = stderr_tty;
     for (int i = 0; i < argc; i++) {
         if (strcmp(argv[i], "--lang") == 0 && i + 1 < argc) {
             lang = argv[++i];
         } else if (strcmp(argv[i], "-o") == 0 && i + 1 < argc) {
             output = argv[++i];
+        } else if (strcmp(argv[i], "--progress") == 0) {
+            show_progress = true;
+        } else if (strcmp(argv[i], "--no-progress") == 0) {
+            show_progress = false;
         } else if (argv[i][0] != '-') {
             path = argv[i];
         } else {
@@ -358,14 +405,17 @@ static int cmd_build(int argc, char **argv)
         return 2;
     }
     bool zh = strcmp(lang, "zh-CN") == 0;
+    li_progress progress;
+    li_progress_init(&progress, stderr, show_progress, stderr_tty, zh);
     frontend fe;
-    size_t diags = run_frontend(&fe, path, zh);
+    size_t diags = run_frontend_ex(&fe, path, zh, &progress);
     if (diags != 0) {
         frontend_free(&fe);
         return diags == (size_t)-1 ? 2 : 1;
     }
     int entry_fn = fe.sema.entry_fn;
     if (entry_fn < 0 || (size_t)entry_fn >= fe.parse.program.fn_count) {
+        li_progress_stop(&progress);
         fprintf(stderr, "%s\n", zh ? "缺少入口函数" : "missing entry function");
         frontend_free(&fe);
         return 2;
@@ -380,15 +430,18 @@ static int cmd_build(int argc, char **argv)
     memset(&opt_arena, 0, sizeof(opt_arena));
     if (!li_arena_init(&lower_arena, 0) || !li_arena_init(&inline_arena, 0) ||
         !li_arena_init(&opt_arena, 0)) {
+        li_progress_stop(&progress);
         li_arena_destroy(&lower_arena);
         li_arena_destroy(&inline_arena);
         li_arena_destroy(&opt_arena);
         frontend_free(&fe);
         return 2;
     }
+    li_progress_step(&progress, 55, "IR 降低", "IR lowering");
     li_ir_module module;
     if (!li_ir_lower(&fe.parse.program, entry_fn, &lower_arena, &module) ||
         module.unsupported) {
+        li_progress_stop(&progress);
         fprintf(stderr,
                 "IR lowering unsupported: program uses syntax or types "
                 "outside the M1 IR subset "
@@ -405,12 +458,14 @@ static int cmd_build(int argc, char **argv)
     li_arena_destroy(&fe.arena);
     /* 中文：M5 默认优化顺序：先保守内联小函数，再做常量传播/折叠、分支化简与安全死代码消除。 */
     /* English: M5 default optimization order: conservatively inline small functions, then run constant propagation/folding, branch simplification, and safe dead-code elimination. */
+    li_progress_step(&progress, 65, "函数内联", "inlining");
     li_inline_options inline_opts;
     li_inline_options_default(&inline_opts);
     li_ir_module inlined;
     memset(&inlined, 0, sizeof(inlined));
     if (!li_inline_module(&fe.parse.program, &module, &inline_arena,
                           &inline_opts, &inlined, NULL)) {
+        li_progress_stop(&progress);
         fprintf(stderr, "%s\n", zh ? "内联优化失败" : "inlining failed");
         li_arena_destroy(&lower_arena);
         li_arena_destroy(&inline_arena);
@@ -419,7 +474,9 @@ static int cmd_build(int argc, char **argv)
         return 2;
     }
     module = inlined;
+    li_progress_step(&progress, 73, "IR 优化", "optimizing");
     if (!li_opt_module_inplace(&module, &opt_arena, NULL)) {
+        li_progress_stop(&progress);
         fprintf(stderr, "%s\n", zh ? "优化失败" : "optimization failed");
         li_arena_destroy(&lower_arena);
         li_arena_destroy(&inline_arena);
@@ -442,6 +499,7 @@ static int cmd_build(int argc, char **argv)
     li_image image;
     memset(&image, 0, sizeof(image));
     const li_fn *entry = &fe.parse.program.fns[entry_fn];
+    li_progress_step(&progress, 81, "代码生成", "code generation");
     bool built = li_x86_64_codegen_object(&fe.parse.program, &module,
                                           &program_obj);
     if (built) {
@@ -453,6 +511,7 @@ static int cmd_build(int argc, char **argv)
     li_arena_destroy(&opt_arena);
     frontend_free(&fe);
     if (built) {
+        li_progress_step(&progress, 93, "链接", "linking");
         const li_object *objects[3] = {&startup_obj, &program_obj,
                                        &runtime_obj};
         built = li_link_objects(objects, 3, "_start", &image);
@@ -462,18 +521,22 @@ static int cmd_build(int argc, char **argv)
     li_object_free(&runtime_obj);
     bool wrote = false;
     if (built) {
+        li_progress_step(&progress, 98, "写入输出", "writing output");
         wrote = write_file(output, image.data, image.size, true);
     }
     li_image_free(&image);
     if (!built) {
+        li_progress_stop(&progress);
         fprintf(stderr, "%s\n", zh ? "代码生成失败" : "code generation failed");
         return 2;
     }
     if (!wrote) {
+        li_progress_stop(&progress);
         fprintf(stderr, "%s: %s\n", output,
                 zh ? "无法写入输出文件" : "cannot write output file");
         return 2;
     }
+    li_progress_finish(&progress, "完成", "done");
     return 0;
 }
 
