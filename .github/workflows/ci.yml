@@ -1,5 +1,5 @@
-# 中文：单一工作流：在 ubuntu-26.04 runner 上用 Clang + CMake 构建、测试并打包 18 个 Linux/Windows/Android 目标；macOS 两个架构在 macOS runner 上构建；推送 v* 标签时发布 Release（归档只含二进制与打包依赖，安装脚本保留在仓库内）。
-# English: Single workflow: build, test, and package 18 Linux/Windows/Android targets with Clang + CMake on an ubuntu-26.04 runner; the 2 macOS architectures build on macOS runners; publish a Release on v* tags (archives contain only binaries plus bundled dependencies; installer scripts stay in the repository).
+# 中文：单一工作流：原生 Linux x86_64 构建/测试与交叉打包并行执行，发布 20 个目标归档；推送 v* 标签时发布 Release。
+# English: Single workflow: native Linux x86_64 build/test runs in parallel with cross-target packaging, publishing 20 target archives; a v* tag also publishes a Release.
 name: CI
 
 on:
@@ -21,43 +21,20 @@ env:
   PACKAGE_VERSION: ${{ startsWith(github.ref, 'refs/tags/v') && github.ref_name || github.sha }}
 
 jobs:
-  build:
-    name: build-test-package (Linux, Windows, Android)
+  native-linux:
+    name: build-test-package (Linux x86_64 native)
     runs-on: ubuntu-26.04
+    timeout-minutes: 12
     steps:
       - uses: actions/checkout@v4
 
-      - name: Cache APT archives
-        uses: actions/cache@v4
-        with:
-          path: /var/cache/apt/archives
-          key: apt-ubuntu-26.04-v1
-          restore-keys: |
-            apt-ubuntu-26.04-
-
-      - name: Install cross toolchains
+      - name: Ensure build tools
         run: |
           set -eu
-          sudo apt-get update
-          # 中文：交叉 GCC 与目标 libc 开发包；MIPS 与 sparc64 的交叉包名在 Ubuntu 上为 gcc-<triple>-linux-gnu / libc6-dev-<triple>-cross。
-          # English: Cross-GCC and target libc dev packages; the MIPS/sparc64 cross package names on Ubuntu are gcc-<triple>-linux-gnu / libc6-dev-<triple>-cross.
-          # 中文：Ubuntu 26.04 无 MIPS 交叉 GCC 包，MIPS 目标不在发行矩阵内；其余包名按 main/universe 实际提供。
-          # English: Ubuntu 26.04 has no MIPS cross-GCC packages, so MIPS targets are not in the release matrix; the rest match what main/universe actually provide.
-          sudo apt-get install -y --no-install-recommends \
-            clang lld cmake ninja-build file \
-            libc6-dev-amd64-cross \
-            gcc-aarch64-linux-gnu libc6-dev-arm64-cross \
-            gcc-arm-linux-gnueabihf libc6-dev-armhf-cross \
-            gcc-arm-linux-gnueabi libc6-dev-armel-cross \
-            gcc-i686-linux-gnu libc6-dev-i386-cross \
-            gcc-riscv64-linux-gnu libc6-dev-riscv64-cross \
-            gcc-powerpc64le-linux-gnu libc6-dev-ppc64el-cross \
-            gcc-powerpc64-linux-gnu libc6-dev-powerpc-ppc64-cross \
-            gcc-powerpc-linux-gnu libc6-dev-powerpc-cross \
-            gcc-s390x-linux-gnu libc6-dev-s390x-cross \
-            gcc-loongarch64-linux-gnu libc6-dev-loong64-cross \
-            gcc-sparc64-linux-gnu libc6-dev-sparc64-cross \
-            gcc-mingw-w64-x86-64 gcc-mingw-w64-i686
+          if ! command -v clang >/dev/null 2>&1 || ! command -v cmake >/dev/null 2>&1 || ! command -v ninja >/dev/null 2>&1 || ! command -v file >/dev/null 2>&1; then
+            sudo timeout 180 apt-get -o Acquire::Retries=3 -o Acquire::http::Timeout=30 -o Acquire::https::Timeout=30 update
+            sudo env DEBIAN_FRONTEND=noninteractive timeout 180 apt-get -o Acquire::Retries=3 -o Acquire::http::Timeout=30 -o Acquire::https::Timeout=30 install -y --no-install-recommends clang cmake ninja-build file
+          fi
 
       - name: Installer checks
         run: |
@@ -84,26 +61,90 @@ jobs:
           file "$stage/bin/li"
           (cd "$stage" && tar cfz "../../dist-tmp/li-${PACKAGE_VERSION}-linux-x86_64.tar.gz" .)
 
+      - name: Collect archives
+        run: |
+          set -eu
+          mkdir -p dist
+          mv dist-tmp/*.tar.gz dist/
+          ls -l dist
+
+      - name: Upload built archives
+        uses: actions/upload-artifact@v4
+        with:
+          name: li-archives-native-linux-x86_64-${{ github.run_id }}
+          path: dist/*
+
+  cross:
+    name: build-package (${{ matrix.group }})
+    runs-on: ubuntu-26.04
+    timeout-minutes: 12
+    strategy:
+      fail-fast: false
+      matrix:
+        group: [linux-a, linux-b, windows, android]
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Install cross toolchains (Linux)
+        if: startsWith(matrix.group, 'linux-')
+        run: |
+          set -eu
+          pkgs="clang lld cmake ninja-build file"
+          case "${{ matrix.group }}" in
+            linux-a)
+              # 中文：第一组 Linux 交叉目标所需 GCC 与目标 libc 开发包。
+              # English: Cross-GCC and target libc dev packages for the first Linux target group.
+              pkgs="$pkgs libc6-dev-amd64-cross gcc-aarch64-linux-gnu libc6-dev-arm64-cross gcc-arm-linux-gnueabihf libc6-dev-armhf-cross gcc-arm-linux-gnueabi libc6-dev-armel-cross gcc-i686-linux-gnu libc6-dev-i386-cross gcc-riscv64-linux-gnu libc6-dev-riscv64-cross"
+              ;;
+            linux-b)
+              # 中文：第二组 Linux 交叉目标所需 GCC 与目标 libc 开发包；MIPS 不在 Ubuntu 26.04 交叉包矩阵内。
+              # English: Cross-GCC and target libc dev packages for the second Linux target group; MIPS is not in Ubuntu 26.04's cross-package matrix.
+              pkgs="$pkgs gcc-powerpc64le-linux-gnu libc6-dev-ppc64el-cross gcc-powerpc64-linux-gnu libc6-dev-powerpc-ppc64-cross gcc-powerpc-linux-gnu libc6-dev-powerpc-cross gcc-s390x-linux-gnu libc6-dev-s390x-cross gcc-loongarch64-linux-gnu libc6-dev-loong64-cross gcc-sparc64-linux-gnu libc6-dev-sparc64-cross"
+              ;;
+          esac
+          sudo timeout 180 apt-get -o Acquire::Retries=3 -o Acquire::http::Timeout=30 -o Acquire::https::Timeout=30 update
+          # shellcheck disable=SC2086
+          sudo env DEBIAN_FRONTEND=noninteractive timeout 180 apt-get -o Acquire::Retries=3 -o Acquire::http::Timeout=30 -o Acquire::https::Timeout=30 install -y --no-install-recommends $pkgs
+
+      - name: Install cross toolchains (Windows)
+        if: matrix.group == 'windows'
+        run: |
+          set -eu
+          sudo timeout 180 apt-get -o Acquire::Retries=3 -o Acquire::http::Timeout=30 -o Acquire::https::Timeout=30 update
+          sudo env DEBIAN_FRONTEND=noninteractive timeout 180 apt-get -o Acquire::Retries=3 -o Acquire::http::Timeout=30 -o Acquire::https::Timeout=30 install -y --no-install-recommends clang lld cmake ninja-build file gcc-mingw-w64-x86-64 gcc-mingw-w64-i686
+
+      - name: Ensure build tools (Android)
+        if: matrix.group == 'android'
+        run: |
+          set -eu
+          if ! command -v cmake >/dev/null 2>&1 || ! command -v ninja >/dev/null 2>&1 || ! command -v file >/dev/null 2>&1; then
+            sudo timeout 180 apt-get -o Acquire::Retries=3 -o Acquire::http::Timeout=30 -o Acquire::https::Timeout=30 update
+            sudo env DEBIAN_FRONTEND=noninteractive timeout 180 apt-get -o Acquire::Retries=3 -o Acquire::http::Timeout=30 -o Acquire::https::Timeout=30 install -y --no-install-recommends cmake ninja-build file
+          fi
+
       - name: Cross-compile and package Linux targets
+        if: startsWith(matrix.group, 'linux-')
         run: |
           set -eu
           mkdir -p dist-tmp
           # 中文：格式为 平台名:三元组:链接器；sparc64 与大端 PowerPC 用 bfd（lld 不支持其重定位/ABI），其余用 lld。
           # English: Format is platform:triple:linker; sparc64 and big-endian PowerPC use bfd (lld cannot handle their relocations/ABI), the rest use lld.
-          for spec in \
-            "linux-aarch64 aarch64-linux-gnu lld" \
-            "linux-armv7 arm-linux-gnueabihf lld" \
-            "linux-armel arm-linux-gnueabi lld" \
-            "linux-i686 i686-linux-gnu lld" \
-            "linux-riscv64 riscv64-linux-gnu lld" \
-            "linux-ppc64le powerpc64le-linux-gnu lld" \
-            "linux-ppc64 powerpc64-linux-gnu bfd" \
-            "linux-ppc powerpc-linux-gnu bfd" \
-            "linux-s390x s390x-linux-gnu lld" \
-            "linux-loongarch64 loongarch64-linux-gnu lld" \
-            "linux-sparc64 sparc64-linux-gnu bfd"; do
-            set -- $spec
-            platform=$1; triple=$2; linker=$3
+          case "${{ matrix.group }}" in
+            linux-a)
+              targets="linux-aarch64:aarch64-linux-gnu:lld linux-armv7:arm-linux-gnueabihf:lld linux-armel:arm-linux-gnueabi:lld linux-i686:i686-linux-gnu:lld linux-riscv64:riscv64-linux-gnu:lld"
+              ;;
+            linux-b)
+              targets="linux-ppc64le:powerpc64le-linux-gnu:lld linux-ppc64:powerpc64-linux-gnu:bfd linux-ppc:powerpc-linux-gnu:bfd linux-s390x:s390x-linux-gnu:lld linux-loongarch64:loongarch64-linux-gnu:lld linux-sparc64:sparc64-linux-gnu:bfd"
+              ;;
+            *)
+              exit 0
+              ;;
+          esac
+          for spec in $targets; do
+            platform=${spec%%:*}
+            rest=${spec#*:}
+            triple=${rest%%:*}
+            linker=${rest#*:}
             cmake -S . -B "build/$platform" -G Ninja \
               -DCMAKE_TOOLCHAIN_FILE=cmake/toolchains/linux-clang.cmake \
               -DLI_CROSS_TRIPLE="$triple" -DLI_LINKER="$linker" -DCMAKE_BUILD_TYPE=Release
@@ -127,12 +168,11 @@ jobs:
           done
 
       - name: Cross-compile and package Windows targets
+        if: matrix.group == 'windows'
         run: |
           set -eu
           mkdir -p dist-tmp
-          for spec in \
-            "windows-x86_64 x86_64-w64-mingw32" \
-            "windows-i686 i686-w64-mingw32"; do
+          for spec in "windows-x86_64 x86_64-w64-mingw32" "windows-i686 i686-w64-mingw32"; do
             set -- $spec
             platform=$1; triple=$2
             cmake -S . -B "build/$platform" -G Ninja \
@@ -147,6 +187,7 @@ jobs:
           done
 
       - name: Cross-compile and package Android targets
+        if: matrix.group == 'android'
         run: |
           set -eu
           mkdir -p dist-tmp
@@ -185,12 +226,13 @@ jobs:
       - name: Upload built archives
         uses: actions/upload-artifact@v4
         with:
-          name: li-archives-${{ github.run_id }}
+          name: li-archives-${{ matrix.group }}-${{ github.run_id }}
           path: dist/*
 
   build-macos:
     name: build-test-package (macOS ${{ matrix.arch }})
     runs-on: ${{ matrix.runner }}
+    timeout-minutes: 12
     strategy:
       fail-fast: false
       matrix:
@@ -231,9 +273,10 @@ jobs:
 
   release:
     name: publish release
-    needs: [build, build-macos]
+    needs: [native-linux, cross, build-macos]
     if: startsWith(github.ref, 'refs/tags/v')
     runs-on: ubuntu-26.04
+    timeout-minutes: 10
     steps:
       - uses: actions/checkout@v4
 
