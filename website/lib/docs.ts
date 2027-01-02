@@ -10,6 +10,7 @@ import remarkParse from "remark-parse";
 import remarkRehype from "remark-rehype";
 import { unified } from "unified";
 import { visit } from "unist-util-visit";
+import { BASE_PATH } from "./base";
 import {
   PAGES,
   groupLabel,
@@ -60,7 +61,7 @@ function resolveLink(target: string, sourceFile: string, locale: Locale): string
   );
   const slug = fileToSlug.get(resolved);
   if (slug !== undefined) {
-    return `${routeFor(locale, slug)}${hash}`;
+    return `${BASE_PATH}${routeFor(locale, slug)}${hash}`;
   }
   return `${REPO_BLOB}${resolved}${hash}`;
 }

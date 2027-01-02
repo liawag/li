@@ -68,3 +68,12 @@ pnpm typecheck
 `pnpm verify` inspects `out/` and fails if any page is missing the `<html lang>` attribute or theme bootstrap, if an internal link points to a missing route, if a Markdown link was left untranslated, or if English and Chinese documentation routes are not paired.
 
 The repository CI runs `pnpm install --frozen-lockfile`, `pnpm build`, and `pnpm verify` in this directory in addition to the documentation checks.
+
+## Deployment
+
+The `.github/workflows/pages.yml` workflow builds the site with `NEXT_PUBLIC_BASE_PATH` set to the Pages base path and publishes `website/out/` to GitHub Pages at <https://liawag.github.io/li/>. When building for a subpath locally, set the same variable:
+
+```sh
+NEXT_PUBLIC_BASE_PATH=/li pnpm build
+NEXT_PUBLIC_BASE_PATH=/li pnpm verify
+```

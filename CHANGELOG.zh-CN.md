@@ -4,6 +4,13 @@ li 的重要变更记录在本文件中。版本号遵循语义化版本（`MAJO
 
 ## [未发布]
 
+## [1.0.4] - 2027-01-02
+
+### 新增
+
+- 新增 GitHub Pages 部署工作流（`.github/workflows/pages.yml`），以 Pages 基础路径设置 `NEXT_PUBLIC_BASE_PATH` 构建官网，并将 `website/out/` 发布到 <https://liawag.github.io/li/>。
+- 官网新增 `basePath` 子路径部署支持：渲染后的文档链接自动添加前缀，`pnpm verify` 会拒绝缺少已配置基础路径的站内链接。
+
 ## [1.0.3] - 2027-01-02
 
 ### 新增

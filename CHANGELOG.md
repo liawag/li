@@ -4,6 +4,13 @@ All notable changes to li are documented in this file. Versions follow semantic 
 
 ## [Unreleased]
 
+## [1.0.4] - 2027-01-02
+
+### Added
+
+- GitHub Pages deployment workflow (`.github/workflows/pages.yml`) that builds the website with `NEXT_PUBLIC_BASE_PATH` set to the Pages base path and publishes `website/out/` to <https://liawag.github.io/li/>.
+- Website `basePath` support for subpath hosting, including prefixed rendered documentation links and `pnpm verify` checks that reject internal links missing the configured base path.
+
 ## [1.0.3] - 2027-01-02
 
 ### Added

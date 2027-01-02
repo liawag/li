@@ -2,6 +2,7 @@ import fs from "node:fs";
 import path from "node:path";
 
 const outDir = path.resolve("out");
+const basePath = (process.env.NEXT_PUBLIC_BASE_PATH ?? "").replace(/\/$/, "");
 const errors = [];
 
 function walk(dir) {
@@ -15,8 +16,12 @@ function walk(dir) {
 }
 
 function routeToFile(route) {
-  const clean = decodeURIComponent(route.split(/[?#]/)[0] ?? "/");
+  let clean = decodeURIComponent(route.split(/[?#]/)[0] ?? "/");
   if (!clean.startsWith("/")) return null;
+  if (basePath) {
+    if (clean !== basePath && !clean.startsWith(`${basePath}/`)) return null;
+    clean = clean.slice(basePath.length) || "/";
+  }
   if (clean === "/") return path.join(outDir, "index.html");
   const rel = clean.endsWith("/")
     ? `${clean.slice(1)}index.html`
@@ -64,6 +69,10 @@ for (const file of htmlFiles) {
       continue;
     }
     if (!target.startsWith("/")) continue;
+    if (basePath && target !== basePath && !target.startsWith(`${basePath}/`)) {
+      errors.push(`${rel}: internal link ${target} is missing basePath ${basePath}`);
+      continue;
+    }
     const resolved = routeToFile(target);
     if (!resolved) continue;
     internalLinks += 1;

@@ -68,3 +68,12 @@ pnpm typecheck
 `pnpm verify` 检查 `out/`：任一页面缺少 `<html lang>` 属性或主题引导脚本、站内链接指向不存在的路由、残留未改写的 Markdown 链接，或者英文与中文文档路由未成对，都会报错。
 
 除文档检查外，仓库 CI 还会在本目录执行 `pnpm install --frozen-lockfile`、`pnpm build` 与 `pnpm verify`。
+
+## 部署
+
+`.github/workflows/pages.yml` 工作流会以 Pages 的基础路径设置 `NEXT_PUBLIC_BASE_PATH` 构建站点，并将 `website/out/` 发布到 GitHub Pages：<https://liawag.github.io/li/>。本地按子路径构建时设置同一变量：
+
+```sh
+NEXT_PUBLIC_BASE_PATH=/li pnpm build
+NEXT_PUBLIC_BASE_PATH=/li pnpm verify
+```

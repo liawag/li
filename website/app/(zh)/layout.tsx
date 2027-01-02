@@ -1,6 +1,7 @@
 import type { Metadata, Viewport } from "next";
 import type { ReactNode } from "react";
 import "../globals.css";
+import { BASE_PATH } from "@/lib/base";
 
 export const metadata: Metadata = {
   title: {
@@ -10,7 +11,7 @@ export const metadata: Metadata = {
   description:
     "li 是面向静态类型双语编程语言的自研编译器与工具链，前端、IR、优化器、原生后端、链接器、运行时与包管理均在本仓库实现。",
   icons: {
-    icon: "/icon.svg",
+    icon: `${BASE_PATH}/icon.svg`,
   },
 };
 

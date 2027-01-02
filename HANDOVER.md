@@ -148,6 +148,7 @@ git push origin vX.Y.Z
 | `install.sh`、`install.ps1` | 发布包安装脚本 |
 | `.github/workflows/ci.yml` | 推送 `main` 与 PR 的 CI：`lint`、`website`、`test` 三个任务 |
 | `.github/workflows/release.yml` | `v*` 标签或手动触发发布，构建原生 Linux x86_64 与跨目标产物，生成 `SHA256SUMS` 并发布 GitHub Release |
+| `.github/workflows/pages.yml` | 构建官网静态导出并发布到 GitHub Pages（<https://liawag.github.io/li/>） |
 | `.github/CODEOWNERS` | 默认及分路径归属均为 `@liawag`（含 `/website/`、`/libs/`） |
 
 ## 5. 常用构建与验证命令
@@ -236,7 +237,7 @@ gh release view v1.0.2
 - 页面与侧边栏定义：`website/lib/nav.ts` 中的 `PAGES`（38 个文档路由）与 `GROUPS`（`guide`、`development`、`reference`、`project` 四组）；版本常量 `SITE.version` 当前为 `1.0.2`；界面双语文案也在该文件中。
 - 交互功能：`SiteHeader`（品牌、顶部导航、搜索、语言切换、主题切换、GitHub、移动菜单）、`DocsShell`（可折叠侧边栏、移动抽屉、右栏目录）、`Toc`（滚动高亮）、`SearchDialog`（`Ctrl+K`/`Cmd+K`，索引标题/分组/正文标题/描述）、`CodeEnhancer`（代码块复制按钮）、`DocPage`（面包屑、编辑链接、上一篇/下一篇）、`HomePage`（首页区块）。
 - 新增文档页面：在 `docs/` 或根目录添加中英文成对文件，在 `website/lib/nav.ts` 添加一条 `PAGES` 记录，然后执行第 5.2 与 5.3 节全部检查。
-- 部署现状：仓库目前只生成静态导出 `website/out/`，没有配置 GitHub Pages 或其他托管部署工作流；如需上线，需要另行添加部署工作流或接入托管平台。
+- 部署现状：`.github/workflows/pages.yml` 在 `main` 更新官网或文档时以 `NEXT_PUBLIC_BASE_PATH=/li` 构建并发布 `website/out/` 到 GitHub Pages（<https://liawag.github.io/li/>）。
 - 官网 CI：`.github/workflows/ci.yml` 的 `website` 任务在 `ubuntu-26.04` 上执行 `pnpm install --frozen-lockfile`、`pnpm build`、`pnpm verify`。
 
 ## 8. 版本、许可证与发布流程
