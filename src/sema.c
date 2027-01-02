@@ -82,6 +82,36 @@ static bool name_eq(const char *a, size_t alen, const char *b, size_t blen)
     return alen == blen && memcmp(a, b, alen) == 0;
 }
 
+static const li_struct_def *find_struct_def(const sema *s, const char *name,
+                                            size_t len)
+{
+    if (s->program == NULL || name == NULL) {
+        return NULL;
+    }
+    for (size_t i = 0; i < s->program->struct_count; i++) {
+        const li_struct_def *sd = &s->program->structs[i];
+        if (sd->len == len && memcmp(sd->name, name, len) == 0) {
+            return sd;
+        }
+    }
+    return NULL;
+}
+
+static const li_struct_def *struct_def_of_type(const sema *s,
+                                               const li_type *t)
+{
+    if (t == NULL || t->kind != LI_TK_STRUCT) {
+        return NULL;
+    }
+    return find_struct_def(s, t->param_name, t->param_len);
+}
+
+static bool struct_field_type_ok(const li_type *t)
+{
+    return t != NULL && (t->kind == LI_TK_I32 || t->kind == LI_TK_BOOL ||
+                         t->kind == LI_TK_F32 || t->kind == LI_TK_F64);
+}
+
 /* 中文：FNV-1a 32 位哈希，用于函数名哈希表。 */
 /* English: FNV-1a 32-bit hash for the function-name hash table. */
 static uint32_t hash_name(const char *s, size_t len)
@@ -363,6 +393,13 @@ static void type_text(const li_type *t, char *buf, size_t cap)
     case LI_TK_USIZE: snprintf(buf, cap, "usize"); return;
     case LI_TK_F32: snprintf(buf, cap, "f32"); return;
     case LI_TK_F64: snprintf(buf, cap, "f64"); return;
+    case LI_TK_STRUCT:
+        if (t->param_name != NULL && t->param_len != 0) {
+            snprintf(buf, cap, "%.*s", (int)t->param_len, t->param_name);
+        } else {
+            snprintf(buf, cap, "struct");
+        }
+        return;
     case LI_TK_CHAR: snprintf(buf, cap, "char"); return;
     case LI_TK_STR: snprintf(buf, cap, "str"); return;
     case LI_TK_REF:
@@ -634,6 +671,58 @@ static const li_type *check_expr_inner(sema *s, li_expr *e,
             sema_error(s, e->line, e->col, "LI-TYPE-0004",
                        "assignment target must be a variable");
             return li_ty_error();
+        }
+        if (target->kind == LI_EXPR_FIELD &&
+            target->u.field.base != NULL &&
+            target->u.field.base->kind == LI_EXPR_IDENT) {
+            li_expr *base = target->u.field.base;
+            int idx = find_local(s, base->u.ident.name, base->u.ident.len);
+            if (idx < 0) {
+                sema_error(s, base->line, base->col, "LI-NAME-0001",
+                           "undeclared variable '%.*s'",
+                           (int)base->u.ident.len, base->u.ident.name);
+                return li_ty_error();
+            }
+            local_var *v = &s->locals[idx];
+            const li_struct_def *sd = struct_def_of_type(s, v->type);
+            if (sd == NULL || !target->u.field.named) {
+                sema_error(s, target->line, target->col, "LI-TYPE-0001",
+                           "field assignment requires a struct local");
+                return li_ty_error();
+            }
+            if (!v->is_mut) {
+                sema_error(s, target->line, target->col, "LI-OWN-0001",
+                           "cannot assign to immutable struct variable '%.*s'",
+                           (int)v->len, v->name);
+            }
+            size_t fi = sd->field_count;
+            for (size_t k = 0; k < sd->field_count; k++) {
+                if (name_eq(sd->fields[k].name, sd->fields[k].len,
+                            target->u.field.name,
+                            target->u.field.name_len)) {
+                    fi = k;
+                    break;
+                }
+            }
+            if (fi == sd->field_count) {
+                sema_error(s, target->line, target->col, "LI-TYPE-0001",
+                           "unknown struct field in assignment");
+                return li_ty_error();
+            }
+            target->u.field.field_index = fi;
+            base->u.ident.slot = v->slot;
+            target->type = sd->fields[fi].type;
+            const li_type *vt = check_expr(s, e->u.assign.value,
+                                           sd->fields[fi].type);
+            if (is_err(vt)) {
+                return li_ty_error();
+            }
+            if (!li_type_equal(vt, sd->fields[fi].type)) {
+                sema_error(s, e->line, e->col, "LI-TYPE-0001",
+                           "assignment type does not match struct field type");
+                return li_ty_error();
+            }
+            return sd->fields[fi].type;
         }
         if (target->kind == LI_EXPR_IDENT) {
             int idx = find_local(s, target->u.ident.name, target->u.ident.len);
@@ -1047,9 +1136,39 @@ static const li_type *check_expr_inner(sema *s, li_expr *e,
         if (is_err(bt)) {
             return li_ty_error();
         }
+        if (bt->kind == LI_TK_STRUCT) {
+            const li_struct_def *sd = struct_def_of_type(s, bt);
+            if (sd == NULL) {
+                sema_error(s, e->line, e->col, "LI-TYPE-0001",
+                           "unknown struct type");
+                return li_ty_error();
+            }
+            if (!e->u.field.named || e->u.field.base->kind != LI_EXPR_IDENT) {
+                sema_error(s, e->line, e->col, "LI-TYPE-0001",
+                           "struct field access requires a local variable and a field name");
+                return li_ty_error();
+            }
+            for (size_t i = 0; i < sd->field_count; i++) {
+                if (name_eq(sd->fields[i].name, sd->fields[i].len,
+                            e->u.field.name, e->u.field.name_len)) {
+                    e->u.field.field_index = i;
+                    return sd->fields[i].type;
+                }
+            }
+            sema_error(s, e->line, e->col, "LI-TYPE-0001",
+                       "unknown field '%.*s' on struct '%.*s'",
+                       (int)e->u.field.name_len, e->u.field.name,
+                       (int)sd->len, sd->name);
+            return li_ty_error();
+        }
         if (bt->kind != LI_TK_TUPLE) {
             sema_error(s, e->line, e->col, "LI-TYPE-0001",
-                       "field access requires a tuple type in M2 subset");
+                       "field access requires a tuple or struct type");
+            return li_ty_error();
+        }
+        if (e->u.field.named) {
+            sema_error(s, e->line, e->col, "LI-TYPE-0001",
+                       "named field access requires a struct type");
             return li_ty_error();
         }
         if (e->u.field.field_index >= bt->count) {
@@ -1058,6 +1177,60 @@ static const li_type *check_expr_inner(sema *s, li_expr *e,
             return li_ty_error();
         }
         return bt->elems[e->u.field.field_index];
+    }
+    case LI_EXPR_STRUCT_LIT: {
+        const li_struct_def *sd = find_struct_def(
+            s, e->u.struct_lit.name, e->u.struct_lit.len);
+        if (sd == NULL) {
+            sema_error(s, e->line, e->col, "LI-TYPE-0001",
+                       "unknown struct '%.*s'",
+                       (int)e->u.struct_lit.len, e->u.struct_lit.name);
+            return li_ty_error();
+        }
+        bool seen[64] = { false };
+        if (sd->field_count > 64) {
+            sema_error(s, e->line, e->col, "LI-TYPE-0005",
+                       "struct has too many fields");
+            return li_ty_error();
+        }
+        for (uint32_t i = 0; i < e->u.struct_lit.count; i++) {
+            size_t fi = sd->field_count;
+            for (size_t k = 0; k < sd->field_count; k++) {
+                if (name_eq(sd->fields[k].name, sd->fields[k].len,
+                            e->u.struct_lit.field_names[i],
+                            e->u.struct_lit.field_lens[i])) {
+                    fi = k;
+                    break;
+                }
+            }
+            if (fi == sd->field_count) {
+                sema_error(s, e->line, e->col, "LI-TYPE-0001",
+                           "unknown field in struct literal");
+                continue;
+            }
+            if (seen[fi]) {
+                sema_error(s, e->line, e->col, "LI-TYPE-0001",
+                           "duplicate field in struct literal");
+                continue;
+            }
+            seen[fi] = true;
+            const li_type *vt = check_expr(s, e->u.struct_lit.values[i],
+                                           sd->fields[fi].type);
+            if (!is_err(vt) &&
+                !li_type_equal(vt, sd->fields[fi].type)) {
+                sema_error(s, e->u.struct_lit.values[i]->line,
+                           e->u.struct_lit.values[i]->col, "LI-TYPE-0001",
+                           "struct field initializer type mismatch");
+            }
+        }
+        for (size_t k = 0; k < sd->field_count; k++) {
+            if (!seen[k]) {
+                sema_error(s, e->line, e->col, "LI-TYPE-0001",
+                           "missing field '%.*s' in struct literal",
+                           (int)sd->fields[k].len, sd->fields[k].name);
+            }
+        }
+        return sd->type;
     }
     }
     return li_ty_error();
@@ -1159,8 +1332,18 @@ static void check_stmt(sema *s, const li_stmt *stmt,
         if (is_err(final_type)) {
             final_type = li_ty_i32();
         }
+        size_t slots_needed = 1;
+        const li_struct_def *let_sd = struct_def_of_type(s, final_type);
+        if (let_sd != NULL) {
+            if (stmt->u.let.init == NULL ||
+                stmt->u.let.init->kind != LI_EXPR_STRUCT_LIT) {
+                sema_error(s, stmt->line, stmt->col, "LI-TYPE-0001",
+                           "struct locals must be initialized by a struct literal");
+            }
+            slots_needed = let_sd->field_count == 0 ? 1 : let_sd->field_count;
+        }
         if (s->local_count >= LI_MAX_LOCALS ||
-            s->slot_high >= LI_MAX_LOCALS) {
+            s->slot_high + (int)slots_needed > LI_MAX_LOCALS) {
             sema_error(s, stmt->line, stmt->col, "LI-TYPE-0005",
                        "too many local variables in one function (limit %d)",
                        LI_MAX_LOCALS);
@@ -1172,7 +1355,8 @@ static void check_stmt(sema *s, const li_stmt *stmt,
             (decl == NULL || is_err(decl) || li_type_equal(init_type, decl))) {
             mark_moved_if_ident(s, stmt->u.let.init, final_type);
         }
-        int slot = s->slot_high++;
+        int slot = s->slot_high;
+        s->slot_high += (int)slots_needed;
         local_var *v = &s->locals[s->local_count++];
         v->name = stmt->u.let.name;
         v->len = stmt->u.let.len;
@@ -1303,6 +1487,32 @@ bool li_sema(li_program *program, li_sema_result *out)
     if (!fn_table_init(&s, program->fn_count)) {
         out->oom = true;
         return false;
+    }
+
+    for (size_t i = 0; i < program->struct_count; i++) {
+        const li_struct_def *sd = &program->structs[i];
+        for (size_t j = 0; j < i; j++) {
+            if (name_eq(program->structs[j].name, program->structs[j].len,
+                        sd->name, sd->len)) {
+                sema_error(&s, 1, 1, "LI-NAME-0004",
+                           "duplicate struct '%.*s'", (int)sd->len, sd->name);
+            }
+        }
+        for (size_t f = 0; f < sd->field_count; f++) {
+            if (!struct_field_type_ok(sd->fields[f].type)) {
+                sema_error(&s, 1, 1, "LI-TYPE-0001",
+                           "struct field '%.*s' must have a scalar type (i32/bool/f32/f64)",
+                           (int)sd->fields[f].len, sd->fields[f].name);
+            }
+            for (size_t g = 0; g < f; g++) {
+                if (name_eq(sd->fields[g].name, sd->fields[g].len,
+                            sd->fields[f].name, sd->fields[f].len)) {
+                    sema_error(&s, 1, 1, "LI-NAME-0004",
+                               "duplicate struct field '%.*s'",
+                               (int)sd->fields[f].len, sd->fields[f].name);
+                }
+            }
+        }
     }
 
     for (size_t i = 0; i < program->fn_count; i++) {

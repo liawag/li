@@ -634,6 +634,8 @@ static bool parse_int_type(parser *p, const li_token *t, const li_type **out)
 
 /* 中文：前向声明：parse_handle_type 需要调用 parse_type。 / English: Forward declaration: parse_handle_type calls parse_type. */
 static const li_type *parse_type(parser *p);
+static const li_struct_def *find_struct_parser(const parser *p,
+                                                const char *name, size_t len);
 
 /* 中文：解析内存模式句柄类型 Gc<T> / Rc<T> / Arc<T>。 / English: Parse memory-mode handle types Gc<T> / Rc<T> / Arc<T>. */
 static bool parse_handle_type(parser *p, const li_token *t,
@@ -833,6 +835,11 @@ static const li_type *parse_type(parser *p)
         }
         if (parse_handle_type(p, t, &out)) {
             return out;
+        }
+        const li_struct_def *sd = find_struct_parser(p, tok_text(p, t), t->len);
+        if (sd != NULL) {
+            advance(p);
+            return sd->type;
         }
     }
     p_error(p, t->line, t->col, "LI-PARSE-0010",
@@ -1052,6 +1059,70 @@ static li_expr *parse_primary(parser *p)
     }
     if (is_tt(t, LI_TT_IDENT)) {
         advance(p);
+        if (is_tt(cur(p), LI_TT_LBRACE) &&
+            find_struct_parser(p, tok_text(p, t), t->len) != NULL) {
+            advance(p);
+            li_expr *sl = new_expr(p, LI_EXPR_STRUCT_LIT, t);
+            if (sl == NULL) {
+                return NULL;
+            }
+            sl->u.struct_lit.name = tok_text(p, t);
+            sl->u.struct_lit.len = t->len;
+            size_t cap = 0;
+            if (!is_tt(cur(p), LI_TT_RBRACE)) {
+                for (;;) {
+                    const li_token *fn = cur(p);
+                    if (!is_tt(fn, LI_TT_IDENT)) {
+                        p_error(p, fn->line, fn->col, "LI-PARSE-0003",
+                                "expected struct field name");
+                        break;
+                    }
+                    advance(p);
+                    if (!expect_tt(p, LI_TT_COLON, "':' after field name")) {
+                        break;
+                    }
+                    li_expr *val = parse_expr(p);
+                    if (sl->u.struct_lit.count == cap) {
+                        size_t ncap = cap == 0 ? 4 : cap * 2;
+                        const char **gn = (const char **)p_grow(
+                            p, p->arena, sl->u.struct_lit.field_names, &cap,
+                            sizeof(const char *));
+                        if (gn == NULL) {
+                            return sl;
+                        }
+                        sl->u.struct_lit.field_names = gn;
+                        uint32_t *gl = (uint32_t *)li_arena_alloc(
+                            p->arena, ncap * sizeof(uint32_t), _Alignof(uint32_t));
+                        li_expr **gv = (li_expr **)li_arena_alloc(
+                            p->arena, ncap * sizeof(li_expr *), _Alignof(li_expr *));
+                        if (gl == NULL || gv == NULL) {
+                            p->out->oom = true;
+                            return sl;
+                        }
+                        for (size_t k = 0; k < sl->u.struct_lit.count; k++) {
+                            gl[k] = sl->u.struct_lit.field_lens[k];
+                            gv[k] = sl->u.struct_lit.values[k];
+                        }
+                        sl->u.struct_lit.field_lens = gl;
+                        sl->u.struct_lit.values = gv;
+                    }
+                    if (!p->out->oom) {
+                        uint32_t idx = sl->u.struct_lit.count++;
+                        sl->u.struct_lit.field_names[idx] = tok_text(p, fn);
+                        sl->u.struct_lit.field_lens[idx] = (uint32_t)fn->len;
+                        sl->u.struct_lit.values[idx] = val;
+                    }
+                    if (!accept_tt(p, LI_TT_COMMA)) {
+                        break;
+                    }
+                    if (is_tt(cur(p), LI_TT_RBRACE)) {
+                        break;
+                    }
+                }
+            }
+            (void)expect_tt(p, LI_TT_RBRACE, "'}' after struct literal");
+            return sl;
+        }
         if (is_tt(cur(p), LI_TT_LPAREN)) {
             advance(p);
             li_expr *call = new_expr(p, LI_EXPR_CALL, t);
@@ -1215,6 +1286,18 @@ static li_expr *parse_postfix(parser *p)
         if (is_tt(cur(p), LI_TT_DOT)) {
             const li_token *dot = advance(p);
             const li_token *f = cur(p);
+            if (is_tt(f, LI_TT_IDENT)) {
+                advance(p);
+                li_expr *fe = new_expr(p, LI_EXPR_FIELD, dot);
+                if (fe != NULL) {
+                    fe->u.field.base = e;
+                    fe->u.field.named = true;
+                    fe->u.field.name = tok_text(p, f);
+                    fe->u.field.name_len = (uint32_t)f->len;
+                }
+                e = fe;
+                continue;
+            }
             if (!is_tt(f, LI_TT_INTEGER)) {
                 p_error(p, f->line, f->col, "LI-PARSE-0010",
                         "expected tuple field index after '.'");
@@ -1768,6 +1851,46 @@ static bool parse_signature(parser *p, li_fn *fn, bool allow_variadic,
     return true;
 }
 
+static const li_struct_def *find_struct_parser(const parser *p,
+                                                const char *name, size_t len)
+{
+    for (size_t i = 0; i < p->out->program.struct_count; i++) {
+        const li_struct_def *sd = &p->out->program.structs[i];
+        if (sd->len == len && memcmp(sd->name, name, len) == 0) {
+            return sd;
+        }
+    }
+    return NULL;
+}
+
+static bool append_struct(parser *p, li_struct_def *sd)
+{
+    if (p->out->program.struct_count == 0) {
+        li_struct_def *arr = (li_struct_def *)li_arena_calloc(
+            p->sig_arena, 1, sizeof(li_struct_def), _Alignof(li_struct_def));
+        if (arr == NULL) {
+            p->out->oom = true;
+            return false;
+        }
+        p->out->program.structs = arr;
+        p->out->program.struct_count = 1;
+        p->out->program.structs[0] = *sd;
+        return true;
+    }
+    size_t n = p->out->program.struct_count;
+    li_struct_def *arr = (li_struct_def *)li_arena_alloc(
+        p->sig_arena, (n + 1) * sizeof(li_struct_def), _Alignof(li_struct_def));
+    if (arr == NULL) {
+        p->out->oom = true;
+        return false;
+    }
+    memcpy(arr, p->out->program.structs, n * sizeof(li_struct_def));
+    arr[n] = *sd;
+    p->out->program.structs = arr;
+    p->out->program.struct_count = n + 1;
+    return true;
+}
+
 static bool append_fn(parser *p, li_fn *fn)
 {
     if (p->out->program.fn_count == p->fn_cap) {
@@ -1987,6 +2110,89 @@ static void parse_item(parser *p)
             }
         }
         (void)expect_tt(p, LI_TT_RBRACE, "'}' after extern block");
+        return;
+    }
+
+    if (accept_kw(p, LI_KW_STRUCT)) {
+        const li_token *sname = cur(p);
+        if (!is_tt(sname, LI_TT_IDENT)) {
+            p_error(p, sname->line, sname->col, "LI-PARSE-0003",
+                    "expected struct name");
+            sync_item(p);
+            return;
+        }
+        advance(p);
+        li_type *st = (li_type *)li_arena_calloc(
+            p->sig_arena, 1, sizeof(li_type), _Alignof(li_type));
+        if (st == NULL) {
+            p->out->oom = true;
+            return;
+        }
+        st->kind = LI_TK_STRUCT;
+        st->param_name = tok_text(p, sname);
+        st->param_len = sname->len;
+        li_struct_def sd;
+        memset(&sd, 0, sizeof(sd));
+        sd.name = tok_text(p, sname);
+        sd.len = sname->len;
+        sd.is_public = is_public;
+        sd.type = st;
+        if (!expect_tt(p, LI_TT_LBRACE, "'{' after struct name")) {
+            sync_item(p);
+            return;
+        }
+        size_t fcap = 0;
+        while (!is_tt(cur(p), LI_TT_RBRACE) && !is_tt(cur(p), LI_TT_EOF) &&
+               !p->out->oom) {
+            if (accept_kw(p, LI_KW_PUB)) {
+                if (accept_tt(p, LI_TT_LPAREN)) {
+                    while (!is_tt(cur(p), LI_TT_RPAREN) &&
+                           !is_tt(cur(p), LI_TT_EOF)) {
+                        advance(p);
+                    }
+                    (void)expect_tt(p, LI_TT_RPAREN, "')'");
+                }
+            } else {
+                (void)accept_kw(p, LI_KW_PRIV);
+            }
+            const li_token *fname = cur(p);
+            if (!is_tt(fname, LI_TT_IDENT)) {
+                p_error(p, fname->line, fname->col, "LI-PARSE-0003",
+                        "expected struct field name");
+                sync_item(p);
+                break;
+            }
+            advance(p);
+            if (!expect_tt(p, LI_TT_COLON, "':' after field name")) {
+                sync_item(p);
+                break;
+            }
+            const li_type *ft = parse_type(p);
+            if (sd.field_count == fcap) {
+                li_struct_field *grown = (li_struct_field *)p_grow(
+                    p, p->sig_arena, sd.fields, &fcap,
+                    sizeof(li_struct_field));
+                if (grown == NULL) {
+                    return;
+                }
+                sd.fields = grown;
+            }
+            if (!p->out->oom) {
+                li_struct_field *fr = &sd.fields[sd.field_count++];
+                fr->name = tok_text(p, fname);
+                fr->len = fname->len;
+                fr->type = ft;
+                fr->is_public = true;
+            }
+            if (!accept_tt(p, LI_TT_COMMA)) {
+                break;
+            }
+        }
+        (void)expect_tt(p, LI_TT_RBRACE, "'}' after struct fields");
+        (void)accept_tt(p, LI_TT_SEMI);
+        if (!append_struct(p, &sd)) {
+            return;
+        }
         return;
     }
 

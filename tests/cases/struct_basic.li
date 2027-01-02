@@ -1,0 +1,22 @@
+// 中文：结构体声明、字面量、字段读取/赋值与浮点字段端到端用例。
+// English: struct declaration, literal, field read/write, and float-field end-to-end case.
+pub struct Point {
+    pub x: i32,
+    pub y: i32,
+}
+
+pub struct Sample {
+    pub v: f64,
+    pub flag: bool,
+}
+
+@entry(main)
+pub fn main() -> i32 {
+    let mut p: Point = Point { x: 10, y: 32 };
+    p.x = p.x + 5;
+    if p.x != 15 { return 1; }
+    let s: Sample = Sample { v: 1.5, flag: true };
+    if !s.flag { return 2; }
+    if s.v != 1.5 { return 3; }
+    return p.x + p.y - 5;
+}

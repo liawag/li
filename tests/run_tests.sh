@@ -99,6 +99,7 @@ run_ok m5_inline 42 m5_inline.li
 run_ok m5_const_divmod 42 m5_const_divmod.li
 run_ok f64_arith 42 f64_arith.li
 run_ok f32_arith 42 f32_arith.li
+run_ok struct_basic 42 struct_basic.li
 
 run_err type_mismatch LI-TYPE-0001 err_type.li
 run_err undeclared LI-NAME-0001 err_name.li

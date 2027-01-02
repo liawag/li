@@ -12,9 +12,9 @@ Documentation: [docs/README.md](docs/README.md) · Website source: [website/](we
 
 ## Status
 
-Current release: **1.2.0**.
+Current release: **1.3.0**.
 
-> **Implementation boundary.** The compiler implements a subset of the language specification. The current compiler supports `i32`/`bool`/`()`/`f32`/`f64` with floating-point arithmetic, comparisons, parameters, and returns on x86_64 Linux; functions, `let`/`if`/`while`/`return`, modules, and FFI declarations. Structs, full arrays/strings, and generics are specified but not implemented. See the [implementation boundary](docs/architecture/README.md#6-current-implementation-boundary) for the exact scope.
+> **Implementation boundary.** The compiler implements a subset of the language specification. The current compiler supports `i32`/`bool`/`()`/`f32`/`f64` with floating-point arithmetic, comparisons, parameters, and returns on x86_64 Linux; functions, `let`/`if`/`while`/`return`, modules, FFI declarations, and structs with scalar fields (local variables, struct literals, field reads/writes). Full arrays/strings and generics are specified but not implemented. See the [implementation boundary](docs/architecture/README.md#6-current-implementation-boundary) for the exact scope.
 
 The repository contains the compiler and CLI (`li`), standalone tools (`li-fmt`, `li-lint`, `li-doc`, `li-lsp`, `li-dap`), native backends for x86_64, aarch64, riscv64, armv7, and thumbv7em, the LIOBJ1 object format and static linker, a C/POSIX compatibility runtime, a capability sandbox, manifest/lockfile/package management, and the official library tree under `libs/`.
 

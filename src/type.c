@@ -80,6 +80,7 @@ bool li_type_equal(const li_type *a, const li_type *b)
     case LI_TK_ARC:
         return li_type_equal(a->elem, b->elem);
     case LI_TK_TYPE_PARAM:
+    case LI_TK_STRUCT:
         return a->param_len == b->param_len &&
                (a->param_len == 0 || memcmp(a->param_name, b->param_name, a->param_len) == 0);
     default:
@@ -110,6 +111,7 @@ bool li_type_is_copy(const li_type *t)
     case LI_TK_F32:
     case LI_TK_F64:
     case LI_TK_CHAR:
+    case LI_TK_STRUCT:
     case LI_TK_REF:
     case LI_TK_RAW_CONST:
     case LI_TK_RAW_MUT:

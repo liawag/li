@@ -1,7 +1,7 @@
 # 中文：li 编译器 CMake 构建（Clang 为主机编译器，目标语言 C11）。
 # English: li compiler CMake build (Clang as host compiler, target language C11).
 cmake_minimum_required(VERSION 3.20)
-project(li VERSION 1.2.0 LANGUAGES C)
+project(li VERSION 1.3.0 LANGUAGES C)
 
 find_package(Python3 REQUIRED COMPONENTS Interpreter)
 

@@ -33,6 +33,10 @@ static bool dump_type(const li_type *t, li_buf *out)
     case LI_TK_USIZE: return li_buf_append(out, "usize", 5);
     case LI_TK_F32: return li_buf_append(out, "f32", 3);
     case LI_TK_F64: return li_buf_append(out, "f64", 3);
+    case LI_TK_STRUCT:
+        return t->param_name != NULL
+                   ? li_buf_append(out, t->param_name, t->param_len)
+                   : li_buf_append(out, "struct", 6);
     case LI_TK_CHAR: return li_buf_append(out, "char", 4);
     case LI_TK_STR: return li_buf_append(out, "str", 3);
     case LI_TK_REF:

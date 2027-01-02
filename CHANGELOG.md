@@ -4,6 +4,12 @@ All notable changes to li are documented in this file. Versions follow semantic 
 
 ## [Unreleased]
 
+## [1.3.0] - 2027-01-02
+
+### Added
+
+- Struct support on x86_64 Linux: `struct` declarations with scalar fields (`i32`/`bool`/`f32`/`f64`), struct literals in `let` initializers, field reads, and mutable field assignments. Struct locals are flattened into consecutive slots by semantic analysis and lowered to scalar loads/stores. Struct parameters/returns, nested structs, full arrays/strings, and generics remain unimplemented.
+
 ## [1.2.0] - 2027-01-02
 
 ### Added

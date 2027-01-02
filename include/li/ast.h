@@ -29,6 +29,7 @@ typedef enum {
     LI_TK_F64,
     LI_TK_CHAR,
     LI_TK_STR,
+    LI_TK_STRUCT,   /* 中文：结构体类型（param_name 保存结构体名）。 / English: struct type (param_name stores the struct name). */
     LI_TK_REF,       /* 中文：共享引用 &T。 / English: shared reference &T. */
     LI_TK_MUT_REF,   /* 中文：可变引用 &mut T。 / English: mutable reference &mut T. */
     LI_TK_RAW_CONST, /* 中文：裸指针 *const T。 / English: raw pointer *const T. */
@@ -97,7 +98,8 @@ typedef enum {
     LI_EXPR_TUPLE,  /* 中文：(a, b, ...) 元组字面量。 / English: (a, b, ...) tuple literal. */
     LI_EXPR_ARRAY,  /* 中文：[a, b, ...] 数组字面量。 / English: [a, b, ...] array literal. */
     LI_EXPR_INDEX,  /* 中文：base[index]。 / English: base[index]. */
-    LI_EXPR_FIELD   /* 中文：base.0 元组字段访问。 / English: base.0 tuple field access. */
+    LI_EXPR_FIELD,  /* 中文：base.0 元组字段或 base.name 结构体字段访问。 / English: base.0 tuple field or base.name struct field access. */
+    LI_EXPR_STRUCT_LIT /* 中文：Name { field: value, ... } 结构体字面量。 / English: Name { field: value, ... } struct literal. */
 } li_expr_kind;
 
 typedef enum {
@@ -185,7 +187,18 @@ struct li_expr {
         struct {
             uint64_t field_index;
             li_expr *base;
+            const char *name;
+            uint32_t name_len;
+            bool named;
         } field;
+        struct {
+            const char *name;
+            size_t len;
+            const char **field_names;
+            uint32_t *field_lens;
+            li_expr **values;
+            uint32_t count;
+        } struct_lit;
     } u;
 };
 
@@ -299,8 +312,26 @@ static inline bool li_fn_is_extern(const li_fn *f)
 }
 
 typedef struct {
+    const char *name;
+    size_t len;
+    const li_type *type;
+    bool is_public;
+} li_struct_field;
+
+typedef struct {
+    const char *name;
+    size_t len;
+    bool is_public;
+    const li_type *type;
+    li_struct_field *fields;
+    size_t field_count;
+} li_struct_def;
+
+typedef struct {
     li_fn *fns;
     size_t fn_count;
+    li_struct_def *structs;
+    size_t struct_count;
     uint64_t package_hash;    /* 中文：包源哈希（当前为源文件内容 FNV-1a 64；接口描述/来源证明使用）。 / English: package source hash (FNV-1a 64 of source content; used by interface descriptions/provenance). */
 } li_program;
 
