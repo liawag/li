@@ -1,0 +1,29 @@
+// 中文：M5 基准内核：分支密集循环（n=250000），按 i 的模条件选择分支并累加，入口返回 acc % 251。
+// English: M5 benchmark kernel: branch-heavy loop (n=250000) selecting branches from modulo conditions of i and accumulating; entry returns acc % 251.
+@entry(main)
+pub fn main() -> i32 {
+    return branch_work(250000) % 251;
+}
+
+priv fn branch_work(n: i32) -> i32 {
+    let mut acc: i32 = 0;
+    let mut i: i32 = 0;
+    while i < n {
+        if (i % 5) == 0 {
+            acc = acc + 1;
+        } else if (i % 3) == 0 {
+            acc = acc + 3;
+        } else if (i % 7) == 0 {
+            acc = acc + 5;
+        } else if (i % 2) == 0 {
+            acc = acc + 2;
+        } else {
+            acc = acc + 1;
+        }
+        if acc > 1000000 {
+            acc = acc - 1000000;
+        }
+        i = i + 1;
+    }
+    return acc;
+}

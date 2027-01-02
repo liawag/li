@@ -1,0 +1,11 @@
+# 中文：M5 基准清单；制表符分隔列：内核名、期望退出码（入口返回值）、输入参数、li 源文件、C 源文件。
+# English: M5 benchmark manifest; tab-separated columns: kernel name, expected exit code (entry return value), input parameter, li source, C source.
+# 中文：所有内核仅使用 i32/bool/unit 与整数算术，入口返回 0..250 的校验和，POSIX 退出码等于该值。
+# English: All kernels use only i32/bool/unit and integer arithmetic; entry returns a checksum in 0..250, equal to the POSIX exit status.
+# 中文：i32 上界核对：int_loop_sum acc=23998977，fib_rec fib(24)=46368，arith_mix 最大中间值 3200042 且 acc<=1000014，branch_heavy acc<=1000004；全部确定、无输入。
+# English: i32 bound check: int_loop_sum acc=23998977, fib_rec fib(24)=46368, arith_mix max intermediate 3200042 with acc<=1000014, branch_heavy acc<=1000004; all deterministic and input-free.
+kernel	expected_exit	input_param	li_source	c_source
+int_loop_sum	114	n=500000	li/int_loop_sum.li	c/int_loop_sum.c
+fib_rec	184	n=24	li/fib_rec.li	c/fib_rec.c
+arith_mix	232	n=200000	li/arith_mix.li	c/arith_mix.c
+branch_heavy	111	n=250000	li/branch_heavy.li	c/branch_heavy.c
