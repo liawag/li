@@ -1,7 +1,6 @@
 import type { Metadata, Viewport } from "next";
 import type { ReactNode } from "react";
 import "../globals.css";
-import { BASE_PATH } from "@/lib/base";
 
 export const metadata: Metadata = {
   title: {
@@ -10,9 +9,6 @@ export const metadata: Metadata = {
   },
   description:
     "li is a self-built compiler and toolchain for a statically typed, bilingual programming language, with its own front end, IR, optimizer, native backends, linker, runtime, and package tools.",
-  icons: {
-    icon: `${BASE_PATH}/icon.svg`,
-  },
 };
 
 export const viewport: Viewport = {

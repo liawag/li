@@ -4,7 +4,6 @@ import {
   routeFor,
   type Locale,
 } from "@/lib/nav";
-import { BrandMarkIcon } from "./Icons";
 
 interface SiteFooterProps {
   locale: Locale;
@@ -55,7 +54,6 @@ export default function SiteFooter({ locale }: SiteFooterProps) {
       <div className="container footer-grid">
         <div className="footer-brand">
           <Link href={locale === "zh" ? "/zh/" : "/"} className="brand">
-            <span className="brand-mark"><BrandMarkIcon /></span>
             <span className="brand-name">li</span>
           </Link>
           <p>{copy.tagline}</p>

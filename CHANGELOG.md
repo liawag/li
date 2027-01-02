@@ -4,6 +4,12 @@ All notable changes to li are documented in this file. Versions follow semantic 
 
 ## [Unreleased]
 
+## [1.0.7] - 2027-01-02
+
+### Removed
+
+- Removed the blue brand mark icon from the website header and footer and removed the site favicon, since the project has no logo yet.
+
 ## [1.0.6] - 2027-01-02
 
 ### Changed

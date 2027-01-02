@@ -15,7 +15,7 @@ import {
   type Locale,
   type SearchEntry,
 } from "@/lib/nav";
-import { BrandMarkIcon, CloseIcon, GithubIcon, GlobeIcon, MenuIcon, SearchIcon } from "./Icons";
+import { CloseIcon, GithubIcon, GlobeIcon, MenuIcon, SearchIcon } from "./Icons";
 import SearchDialog from "./SearchDialog";
 import ThemeToggle from "./ThemeToggle";
 
@@ -72,7 +72,6 @@ export default function SiteHeader({ locale, search }: SiteHeaderProps) {
       <header className="site-header">
         <div className="header-inner">
           <Link href={homeFor(locale)} className="brand" aria-label="li home">
-            <span className="brand-mark"><BrandMarkIcon /></span>
             <span className="brand-name">li</span>
             <span className="brand-version">v{SITE.version}</span>
           </Link>

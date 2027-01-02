@@ -32,7 +32,7 @@ export const SITE = {
   github: "https://github.com/liawag/li",
   releases: "https://github.com/liawag/li/releases",
   issues: "https://github.com/liawag/li/issues",
-  version: "1.0.6",
+  version: "1.0.7",
   installCommand:
     "curl -fsSL https://raw.githubusercontent.com/liawag/li/main/install.sh | sh",
 };

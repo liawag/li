@@ -136,22 +136,6 @@ svg {
   flex: none;
 }
 
-.brand-mark {
-  width: 30px;
-  height: 30px;
-  display: grid;
-  place-items: center;
-  border-radius: 9px;
-  background: linear-gradient(135deg, #3b5bfd, #7c93ff);
-  color: #fff;
-  box-shadow: 0 6px 16px -8px rgba(59, 91, 253, 0.8);
-}
-
-.brand-mark svg {
-  width: 18px;
-  height: 18px;
-}
-
 .brand-name {
   font-size: 20px;
   font-weight: 750;
