@@ -12,7 +12,7 @@ li 是一个面向静态类型双语编程语言的自研编译器与工具链�
 
 ## 当前状态
 
-当前发布版本：**1.6.0**。
+当前发布版本：**1.6.1**。
 
 > **实现边界。** 编译器实现了语言规范的一个子集。当前编译器在 x86_64 Linux 上支持 `i32`/`bool`/`()`/`f32`/`f64`，其中 `f32`/`f64` 支持算术、比较、参数与返回值；同时支持函数、`let`/`if`/`while`/`return`、模块、FFI 声明、结构体（含嵌套结构体，叶子为标量；支持局部变量、结构体字面量、字段读写），以及定长标量数组（局部数组字面量与动态下标读写）。结构体参数/返回值、字符串与泛型已在规范中定义但尚未实现。准确范围见[当前实现边界](docs/architecture/README.zh-CN.md#6-当前实现边界)。
 
@@ -70,7 +70,16 @@ li build hello.li -o hello
 echo $?
 ```
 
-程序退出码为 `42`。`li check hello.li` 只运行前端与语义检查，不生成二进制。支持范围见[开发指南](docs/development/README.zh-CN.md)与[语言规范](docs/specification/language/README.zh-CN.md)。
+同一程序的中文关键字写法：
+
+```li
+@entry(main)
+公开 函 主() -> i32 {
+    返回 42;
+}
+```
+
+程序退出码为 `42`。`li check hello.li` 只运行前端与语义检查，不生成二进制。关键字的中英文写法映射到同一 token 种类；完整中文关键字表与示例见[语言指南](docs/guide/README.zh-CN.md)。支持范围见[开发指南](docs/development/README.zh-CN.md)与[语言规范](docs/specification/language/README.zh-CN.md)。
 
 ## 仓库结构
 

@@ -12,7 +12,7 @@ Documentation: [docs/README.md](docs/README.md) · Website source: [website/](we
 
 ## Status
 
-Current release: **1.6.0**.
+Current release: **1.6.1**.
 
 > **Implementation boundary.** The compiler implements a subset of the language specification. The current compiler supports `i32`/`bool`/`()`/`f32`/`f64` with floating-point arithmetic, comparisons, parameters, and returns on x86_64 Linux; functions, `let`/`if`/`while`/`return`, modules, FFI declarations, structs (including nested structs with scalar leaves; local variables, literals, field reads/writes), and fixed-size scalar arrays with local literals and dynamic-index reads/writes. Struct parameters/returns, strings, and generics are specified but not implemented. See the [implementation boundary](docs/architecture/README.md#6-current-implementation-boundary) for the exact scope.
 
@@ -70,7 +70,16 @@ li build hello.li -o hello
 echo $?
 ```
 
-The program exits with status `42`. `li check hello.li` runs the front end and semantic checks without producing a binary. See the [development guide](docs/development/README.md) and [language specification](docs/specification/language/README.md) for the supported surface.
+The same program with Chinese keywords:
+
+```li
+@entry(main)
+公开 函 主() -> i32 {
+    返回 42;
+}
+```
+
+The program exits with status `42`. Keywords have English and Chinese spellings that map to the same token kind; see the [language guide](docs/guide/README.md) for the full Chinese keyword table and examples. `li check hello.li` runs the front end and semantic checks without producing a binary. See the [development guide](docs/development/README.md) and [language specification](docs/specification/language/README.md) for the supported surface.
 
 ## Repository layout
 

@@ -4,6 +4,12 @@ All notable changes to li are documented in this file. Versions follow semantic 
 
 ## [Unreleased]
 
+## [1.6.1] - 2027-01-02
+
+### Added
+
+- Complete Chinese-keyword syntax documentation in `docs/guide/README.md` and `docs/guide/README.zh-CN.md`: full Chinese/English keyword table, a complete Chinese-keyword program covering structs, arrays, loops, recursion, and floats, and mixed-spelling rules. Added Chinese-keyword quickstart examples to `README.md` and `README.zh-CN.md`.
+
 ## [1.6.0] - 2027-01-02
 
 ### Added

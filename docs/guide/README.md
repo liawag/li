@@ -160,3 +160,59 @@ The compiler implements a subset of the specification. The following are specifi
 - traits, enums, unions, macros, and pattern matching
 
 See [`docs/architecture/README.md`](../architecture/README.md) §6 for the authoritative implementation boundary.
+
+## 11. Chinese Keywords and Full Chinese Program
+
+Every keyword has a Chinese spelling that maps to the same token kind; English and Chinese may be mixed in one file. Types (`i32`, `bool`, `f32`, `f64`), operators (`+`, `-`, `*`, `/`, `%`, `==`, `!=`, `<`, `<=`, `>`, `>=`, `&&`, `||`, `!`), and attributes such as `@entry(main)` keep their ASCII spelling. Identifiers may be Chinese.
+
+| English | Chinese | English | Chinese |
+|---|---|---|---|
+| `pub` | `公开` | `priv` | `私有` |
+| `fn` | `函` | `let` | `令` |
+| `mut` | `可变` | `if` | `若` |
+| `else` | `否则` | `while` | `当` |
+| `loop` | `循环` | `break` | `跳出` |
+| `continue` | `继续` | `return` | `返回` |
+| `struct` | `结构` | `extern` | `外部` |
+| `unsafe` | `不安全` | `true` | `真` |
+| `false` | `假` | | |
+
+The complete program below uses only Chinese keywords, Chinese identifiers, structs, arrays, loops, recursion, and floating-point values:
+
+```li
+公开 结构 点 {
+    公开 横: i32,
+    公开 纵: i32,
+}
+
+私有 函 阶乘(n: i32) -> i32 {
+    若 n <= 1 {
+        返回 1;
+    }
+    返回 n * 阶乘(n - 1);
+}
+
+@entry(main)
+公开 函 主() -> i32 {
+    令 可变 和: i32 = 0;
+    令 可变 甲: i32 = 0;
+    当 甲 < 4 {
+        甲 = 甲 + 1;
+        若 甲 == 2 {
+            继续;
+        }
+        和 = 和 + 甲;
+    }
+    令 可变 数: [i32; 3] = [1, 2, 3];
+    数[1] = 数[0] + 数[2];
+    令 可变 p: 点 = 点 { 横: 10, 纵: 32 };
+    p.横 = p.横 + 5;
+    令 真值: bool = 真;
+    若 真值 && 和 == 8 {
+        返回 p.横 + p.纵 - 5;
+    }
+    返回 0;
+}
+```
+
+Mixed spelling is legal: `公开 fn 主() -> i32 { 令 x: i32 = 1; return x; }` compiles to the same AST and IR as the pure English or pure Chinese form.
