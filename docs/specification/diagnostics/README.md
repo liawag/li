@@ -125,7 +125,7 @@ Diagnostic text is the presentation layer. Changes follow these steps:
 
 1. Determine whether the change only modifies wording: wording-only changes do not change error codes and do not modify the registry.
 2. For a new or changed error code, update the Chinese and English registries, the message catalog, and tests per the process in [error code registry](codes.en.md) §4.
-3. To change the meaning of a frozen error code, record a specification change under `AGENTS.md` R8 and wait for the decision before editing.
+3. To change the meaning of a frozen error code, record a specification change under the gate-specification change-control rule and wait for the decision before editing.
 4. Run the acceptance cases in §9; any failure blocks merge.
 
 - **REQ-DIAG-16**: Changing diagnostic wording **MUST NOT** change error codes; changing an error code's meaning **MUST** go through a specification change recorded in `CHANGELOG.md`.

@@ -49,7 +49,7 @@ This table and the specifications citing it use RFC 2119 wording: **MUST** (必�
 
 - **REQ-GLOSSARY-05**: Every row **MUST** have exactly three columns in the order given above; both editions **MUST** contain the same number of rows in the same order, and each paired row **MUST** carry the same English and Chinese terms.
 - **REQ-GLOSSARY-06**: Monospace identifiers, attribute names, API names, and path segments **MUST NOT** be translated.
-- **REQ-GLOSSARY-07**: On first use in another document, a term **MUST** appear together with its name in the other language (`AGENTS.md` §4); later occurrences in the same document **MAY** use one language only.
+- **REQ-GLOSSARY-07**: On first use in another document, a term **MUST** appear together with its name in the other language (the terminology rules of this glossary); later occurrences in the same document **MAY** use one language only.
 - **REQ-GLOSSARY-08**: A definition that refers to a numeric target **MUST** defer the number and its measurement method to the cited BENCH clause in the benchmarks module; this table **MUST NOT** state standalone numeric thresholds.
 
 ### 3.2 Normative Term Table
@@ -164,12 +164,12 @@ This table and the specifications citing it use RFC 2119 wording: **MUST** (必�
 ## 4. Change Process
 
 1. Identify the affected term rows and every document that cites them.
-2. Decide whether the change touches a hard constraint of an original decision (`AGENTS.md` R8). If it does, stop, record it as a pending-confirmation item, and wait for the project owner's decision before editing.
+2. Decide whether the change touches a hard constraint of an original decision (gate-specification change-control rule). If it does, stop, record it as a pending-confirmation item, and wait for the project owner's decision before editing.
 3. Otherwise edit both editions in the same commit, preserving row order, three-column layout, and paired correspondence.
 4. Run the acceptance cases in §8; any failure blocks merge.
 
 - **REQ-GLOSSARY-09**: A change to a term name or definition **MUST** update the English and Chinese editions in the same commit and **MUST** preserve row order and paired correspondence.
-- **REQ-GLOSSARY-10**: A change that conflicts with a hard constraint of an original decision **MUST NOT** be applied unilaterally; it **MUST** be recorded as a pending-confirmation item under `AGENTS.md` R8 until decided.
+- **REQ-GLOSSARY-10**: A change that conflicts with a hard constraint of an original decision **MUST NOT** be applied unilaterally; it **MUST** be recorded as a pending-confirmation item under the gate-specification change-control rule until decided.
 - **REQ-GLOSSARY-11**: A violation of §3 or §4 **MUST** fail the documentation gate and block merge.
 
 ## 5. Error Codes and Failure Behavior

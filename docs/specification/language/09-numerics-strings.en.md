@@ -28,7 +28,7 @@ This document is a normative specification of li language 1.0.0. It defines inte
 
 ### 2.1 Normative Language and Terms
 
-This document follows the RFC 2119 terms of `AGENTS.md` R9: **MUST**, **MUST NOT**, **SHOULD**, **MAY**. Sections 1–8 are normative clauses; paragraphs marked "Note", code examples, and the summaries, verification guidance, and links in sections 9–12 introduce no new requirements.
+This document follows the RFC 2119 terms defined in the glossary: **MUST**, **MUST NOT**, **SHOULD**, **MAY**. Sections 1–8 are normative clauses; paragraphs marked "Note", code examples, and the summaries, verification guidance, and links in sections 9–12 introduce no new requirements.
 
 | Term | 中文 | Meaning |
 |---|---|---|

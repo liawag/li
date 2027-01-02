@@ -17,7 +17,7 @@ This document is intended for compiler front-end and CST/AST implementers, forma
 
 ### 2.1 Normative Language and Terms
 
-This document uses the RFC 2119-style terms defined by `AGENTS.md` R9: **MUST**, **MUST NOT**, **SHOULD**, and **MAY**. Terminology follows `docs/glossary/`; the other-language form is given at first use. Key terms:
+This document uses the RFC 2119-style terms defined in the glossary: **MUST**, **MUST NOT**, **SHOULD**, and **MAY**. Terminology follows `docs/glossary/`; the other-language form is given at first use. Key terms:
 
 | English | 中文 | Meaning |
 |---|---|---|

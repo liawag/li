@@ -37,7 +37,7 @@ English | [简体中文](README.zh-CN.md)
 ### 3.1 Measurement Basis and Machine Roles (BENCH-PERF-10)
 
 - Formal performance and compile-speed acceptance **MUST** run **directly** on the **benchmark host (4 cores / 8GB RAM)**, with no VM and no container resource limits; results record the exact CPU model, core count, memory, storage, kernel, compiler version, thread count, compiler flags, sample count, peak compile memory, and raw data path.
-- GitHub Actions 4 vCPU/16GB and other hosts are regression records only and may record gaps to the target, but are not formal gate evidence (`AGENTS.md` R6).
+- GitHub Actions 4 vCPU/16GB and other hosts are regression records only and may record gaps to the target, but are not formal gate evidence (the machine roles in the gate specification, §1.4).
 - Runtime benchmarks use at least 30 warm samples and report median (or per-benchmark notes), geometric mean, and per-case ratios; ratio = `reference time / li time`, >1.00 means li is faster. Samples include warmup and outlier-removal rules; raw data is retained.
 - Given the same source, dependencies, target description, features, and options, benchmark artifacts are byte-for-byte reproducible; performance data is never embedded in artifacts.
 
@@ -126,7 +126,7 @@ Benchmark suite v1 (only grows thereafter; replacements require recorded rationa
 | Archival and reporting | Raw data not retained, machine and commands not recorded, or unrun items claimed as passed | §3, §5.3, §6.3 |
 
 - Benchmark suite change rules are given in §4.2: v1 only grows thereafter, and replacements require recorded rationale and before/after comparisons.
-- This specification is fixed at version 1.0.0; hard constraints and numerical targets must not be changed unilaterally, and infeasibility or conflicts are recorded in `CHANGELOG.md` as pending confirmation per `AGENTS.md` R8.
+- This specification is fixed at version 1.0.0; hard constraints and numerical targets must not be changed unilaterally, and infeasibility or conflicts are recorded in `CHANGELOG.md` as pending confirmation under the change-control rule in the gate specification.
 
 ## 4. Process
 

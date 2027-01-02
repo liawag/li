@@ -17,7 +17,7 @@ This document is intended for compiler semantic-checking and code-generation imp
 
 ### 2.1 Normative Language and Terms
 
-This document uses the RFC 2119-style terms defined by `AGENTS.md` R9. Terminology follows `docs/glossary/`; the other-language form is given at first use. Key terms:
+This document uses the RFC 2119-style terms defined in the glossary. Terminology follows `docs/glossary/`; the other-language form is given at first use. Key terms:
 
 | English | 中文 | Meaning |
 |---|---|---|

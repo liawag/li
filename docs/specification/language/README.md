@@ -19,7 +19,7 @@ This document is the overview and index of the language specification. It descri
 
 ### 2.1 Normative Language and Terms
 
-- **MUST / MUST NOT / SHOULD / MAY** in this directory and the language documents are interpreted per the RFC 2119 terms of `AGENTS.md` R9; the conflict priority and maintenance rules of specifications are in the [specification index](../README.md).
+- **MUST / MUST NOT / SHOULD / MAY** in this directory and the language documents are interpreted per the RFC 2119 terms defined in the glossary; the conflict priority and maintenance rules of specifications are in the [specification index](../README.md).
 - Language versions are organized as numbered entries (`01`–`11`); every language clause carries stable error codes whose registry is the [error-code registry](../diagnostics/codes.en.md).
 
 | Term | 中文 | Meaning |
@@ -161,9 +161,9 @@ This document introduces no error codes of its own. The codes cited in §3 are a
 
 ### 9.1 Verification focus
 
-This section is a maintenance and acceptance summary; formal rules are in `AGENTS.md` and the [gates specification](../../development/gates.en.md).
+This section is a maintenance and acceptance summary; formal rules are in the [gates specification](../../development/gates.en.md) and the [specification index](../README.md).
 
 - Language editions and versions follow §3; specification changes must keep identical relative paths in the Chinese and English trees, clause-for-clause semantic equivalence, and valid links.
 - Per the [gates specification](../../development/gates.en.md), every release checks that language specifications `01`–`11` and related specifications are present, paired documents are semantically equivalent with matching heading levels and clauses, internal Markdown links are valid, every stable error code referenced in the body exists in the [error-code registry](../diagnostics/codes.en.md), and the body contains no forbidden wording.
-- Verifiability of specification clauses is realized through tests, audits, or reviews; implementation progress and acceptance evidence follow the [gates specification](../../development/gates.en.md), and unexecuted checks must not be claimed as passing (`AGENTS.md` R7).
+- Verifiability of specification clauses is realized through tests, audits, or reviews; implementation progress and acceptance evidence follow the [gates specification](../../development/gates.en.md), and unexecuted checks must not be claimed as passing (the evidence rule in the gate specification).
 

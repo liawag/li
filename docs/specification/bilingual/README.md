@@ -9,7 +9,7 @@ English | [简体中文](README.zh-CN.md)
 
 - li is **fully bilingual**: Simplified Chinese and English are both authoritative languages. Language keywords, built-in types, standard and official library (官方库) APIs, errors and diagnostics, documentation, tool output, and help text **MUST** have paired Chinese and English spellings or texts; missing either language is a delivery defect.
 - Bilingualism is not a translation layer: sources in either language share **the same AST/IR** (abstract syntax tree / intermediate representation, 抽象语法树与中间表示), and mixing Chinese and English in one program is legal and semantically identical. Chinese and English editions are generated or verified from **one source** (source files/specification sources); two hand-maintained semantic texts that may drift are not allowed.
-- Specifications and documents live in one `docs/` tree; each document is paired as `README.md` + `README.zh-CN.md` or `<name>.en.md` + `<name>.zh-CN.md` in the same directory, and both languages are added or modified in one commit (`AGENTS.md` R2). Language-switch links point to the paired file in the same directory.
+- Specifications and documents live in one `docs/` tree; each document is paired as `README.md` + `README.zh-CN.md` or `<name>.en.md` + `<name>.zh-CN.md` in the same directory, and both languages are added or modified in one commit (the paired-document rule in the bilingual specification). Language-switch links point to the paired file in the same directory.
 - This specification covers: keywords and built-ins, identifiers and normalization, API aliases, errors and tool output, doc comments, example verification, confusable checks, and coverage gates.
 
 ### 1.1 Non-Goals
@@ -94,7 +94,7 @@ The following are outside this specification: the concrete keyword and built-in 
 
 Failure modes: missing either language edition is a delivery defect; a published API missing an alias triggers `LI-BILINGUAL-0002`; an alias declared on an impl member triggers `LI-BILINGUAL-0003`; public documentation missing a language section or a public `unsafe` API missing a bilingual safety contract triggers `LI-BILINGUAL-0004`/`LI-BILINGUAL-0005`; any failing check of `li bilingual-check` fails the gate.
 
-This specification is fixed at version 1.0.0; later modifications follow `AGENTS.md` R2 (synchronized Chinese/English changes in one commit) and R8 (no unilateral changes to hard constraints), keeping affected language specifications, the diagnostic registry, and gate entries synchronized.
+This specification is fixed at version 1.0.0; later modifications follow the paired-document rule in the bilingual specification (synchronized Chinese/English changes in one commit) and the change-control rule in the gate specification (no unilateral changes to hard constraints), keeping affected language specifications, the diagnostic registry, and gate entries synchronized.
 
 ## 4. Process
 

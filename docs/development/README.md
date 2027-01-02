@@ -78,7 +78,7 @@ python3 scripts/check_docs.py
 
 ## 7. Rules for Contributors
 
-- Both languages are required in user-visible documentation and in source comments; see `AGENTS.md` for comment and naming conventions.
+- Both languages are required in user-visible documentation and in source comments; see [CONTRIBUTING.md](../../CONTRIBUTING.md) §4 for comment and documentation conventions.
 - Do not add dependencies on a system C compiler, assembler, linker, or VM to the delivered generation path.
 - Tests must assert stable error codes and structured fields, not localized message wording.
 - Unmeasured numbers are not presented as thresholds; mark them `TBD（缺少测量依据）` and state the missing measurement.

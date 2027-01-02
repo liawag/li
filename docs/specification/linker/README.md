@@ -6,7 +6,7 @@ English | [简体中文](README.zh-CN.md)
 
 This specification freezes the self-built object file format `LIOBJ1`, deterministic link rules, static ELF64 image layout, and startup-code/minimal-runtime contract used by the native backend (`x86_64-unknown-linux-gnu`). Extending to other Tier 1 targets **MUST** reuse this specification or extend it with an explicit version; system assemblers, C compilers, and system linkers **MUST NOT** substitute for it.
 
-The terms **MUST / MUST NOT / SHOULD / MAY** are interpreted per RFC 2119 and `AGENTS.md` R9. All multi-byte integers are little-endian.
+The terms **MUST / MUST NOT / SHOULD / MAY** are interpreted per RFC 2119 as defined in the glossary. All multi-byte integers are little-endian.
 
 ### 1.1 Scope
 

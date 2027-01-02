@@ -14,6 +14,7 @@ All notable changes to li are documented in this file. Versions follow semantic 
 
 - Documentation rebuilt into a single `docs/` tree grouped as `specification/`, `architecture/`, `development/`, `benchmarks/`, `adr/`, and `glossary/`.
 - Milestone progress records removed from the documentation; durable technical facts moved into the owning specification or architecture document.
+- Removed repository-internal working-rules and handover notes from the tracked tree; contributor conventions live in `CONTRIBUTING.md` and the development documents.
 - Cold-compile and incremental-compile thresholds are grounded in recorded measurements: 1M-line `li build --no-cache` P50 1.834 s / P95 1.901 s with 472,180 KB peak RSS; 60k-line incremental P50 86.91 ms / P95 88.90 ms with 7,499/7,501 functions reused. The runtime gate criteria are evaluated on the four implemented kernels (geometric mean 1.134× vs C `-O3`, 1.420× vs Rust); the full runtime suite remains blocked by the six unimplemented kernels.
 
 ## [1.0.0] - 2027-01-02

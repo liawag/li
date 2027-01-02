@@ -4,7 +4,7 @@ English | [简体中文](CONTRIBUTING.zh-CN.md)
 
 ## 1. Before You Start
 
-Read [`docs/development/README.md`](docs/development/README.md) for the build and test commands, [`docs/architecture/README.md`](docs/architecture/README.md) for the module map, and [`AGENTS.md`](AGENTS.md) for comment and documentation conventions. For behavior changes, read the relevant specification under [`docs/specification/`](docs/specification/README.md).
+Read [`docs/development/README.md`](docs/development/README.md) for the build and test commands, [`docs/architecture/README.md`](docs/architecture/README.md) for the module map, and §4 below for comment and documentation conventions. For behavior changes, read the relevant specification under [`docs/specification/`](docs/specification/README.md).
 
 ## 2. Development Environment
 

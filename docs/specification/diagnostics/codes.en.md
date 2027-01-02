@@ -39,7 +39,7 @@ The [glossary](../../glossary/README.md) is the terminology baseline: error code
 - **REQ-DIAG-REG-04**: Error codes use the fixed form `LI-<CAT>-<NNNN>` (`<CAT>` is an uppercase ASCII category, `<NNNN>` a 4-digit decimal number); a frozen code **MUST NOT** be reused or change meaning.
 - **REQ-DIAG-REG-05**: This table is the frozen registry; new error codes **MUST** be registered in this table and the Chinese table together, and update the message catalog and tests at the same time.
 - **REQ-DIAG-REG-06**: The table also records stable diagnostic codes produced by the current implementation; being listed does not mean the corresponding language capability is fully implemented.
-- **REQ-DIAG-REG-07**: Changing the meaning of a frozen error code **MUST** go through a specification change recorded in `CHANGELOG.md` (`AGENTS.md` R8 and diagnostics specification §4.4).
+- **REQ-DIAG-REG-07**: Changing the meaning of a frozen error code **MUST** go through a specification change recorded in `CHANGELOG.md` (the gate-specification change-control rule and diagnostics specification §4.4).
 - **REQ-DIAG-REG-08**: Normative category-prefix scopes are defined in diagnostics specification §3.2; this table is the single registration point for code entries; `LI-LEX-0099` is the upper bound of the lexical error range, reserved and not corresponding to a single error.
 
 ### 3.2 Category Prefix Index
@@ -248,7 +248,7 @@ The [glossary](../../glossary/README.md) is the terminology baseline: error code
 
 This module defines no capability, capability-based permission, or sandbox boundary; those rules are in the [permission model](../permissions/README.md). This section only specifies change control for error-code registration:
 
-- An error-code number is frozen once registered; only a specification change recorded and approved under §4.2 and `AGENTS.md` R8 may change its meaning (REQ-DIAG-REG-07).
+- An error-code number is frozen once registered; only a specification change recorded and approved under §4.2 and the gate-specification change-control rule may change its meaning (REQ-DIAG-REG-07).
 - A module **MUST NOT** use an `LI-<CAT>-<NNNN>` identifier without registration; unregistered codes are barred from published builds by diagnostics specification §3.1 (REQ-DIAG-REG-12).
 - A pre-registered entry is a registration placeholder only and grants no runtime capability.
 

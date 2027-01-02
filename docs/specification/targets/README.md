@@ -103,7 +103,7 @@ English | [简体中文](README.zh-CN.md)
 
 #### §7.3 Change Control
 
-- Changing a target description must update this matrix, tests, and `CHANGELOG.md` together; Tier changes follow R8.
+- Changing a target description must update this matrix, tests, and `CHANGELOG.md` together; Tier changes follow the change-control rule in the gate specification.
 
 #### §7.4 Benchmark Host Basis
 

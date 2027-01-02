@@ -17,7 +17,7 @@ This document is intended for borrow-checker and drop-scheduling implementers, r
 
 ### 2.1 Normative Language and Terms
 
-This document uses the RFC 2119-style terms defined by `AGENTS.md` R9. Terminology follows `docs/glossary/`; the other-language form is given at first use. Key terms:
+This document uses the RFC 2119-style terms defined in the glossary. Terminology follows `docs/glossary/`; the other-language form is given at first use. Key terms:
 
 | English | 中文 | Meaning |
 |---|---|---|
@@ -175,7 +175,7 @@ The default mode is `owned` (§1–§4). The modes below are **disabled by defau
 - The core ownership and borrowing rules (moves, borrows, lifetimes, the `unsafe` boundary) should be covered by a formal specification as a basis for verification and differential testing; formalization does not block implementation or release.
 - If this document conflicts with `05-concurrency` (concurrency), `06-errors` (errors), or `08-ffi` (FFI/ABI), the stricter safety rule wins and the conflict is recorded in `CHANGELOG.md`.
 
-> **Note (informative):** Formalization and differential testing are verification methods and do not alter the effect of the normative clauses above; conflict records follow the process of `AGENTS.md` R8.
+> **Note (informative):** Formalization and differential testing are verification methods and do not alter the effect of the normative clauses above; conflict records follow the change-control process of the gate specification.
 
 ## 4. Process
 

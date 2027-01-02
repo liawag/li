@@ -23,7 +23,7 @@ This specification defines li quality and release gates: version and tag rules, 
 
 ### 1.4 Machine Roles
 
-Machine roles follow `AGENTS.md` R6:
+Machine roles follow the gate specification §1.4:
 
 | Role | Spec | Purpose |
 |---|---|---|
@@ -139,7 +139,7 @@ All of the following MUST hold:
 ### 3.12 Gate Failure Handling (REQ-GATE-21)
 
 - Any failed required item means the gate fails; a version that fails its gates **MUST NOT** be released.
-- When a hard-constraint conflict or infeasibility is found, record "finding + options + recommendation" in `CHANGELOG.md` with status "pending confirmation" per `AGENTS.md` R8, and continue work that does not depend on the decision.
+- When a hard-constraint conflict or infeasibility is found, record "finding + options + recommendation" in `CHANGELOG.md` with status "pending confirmation" under the change-control rule in the gate specification, and continue work that does not depend on the decision.
 - Gate evidence is stored in `CHANGELOG.md` and repository test records; reports **MUST** distinguish "verified" from "unverified".
 
 ## 4. Process

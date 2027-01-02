@@ -197,7 +197,6 @@ ROOT_DOCS = (
     "ARCHITECTURE.md",
     "ARCHITECTURE.zh-CN.md",
     "CHANGELOG.md",
-    "AGENTS.md",
     "LICENSE",
 )
 
@@ -339,7 +338,7 @@ def check_forbidden_and_emoji(root, report, doc_files):
     for path in doc_files:
         text = read_text(path)
         lines = text.splitlines()
-        zh = is_zh(path) or path.name in ("README.zh-CN.md", "AGENTS.md", "笔记.md")
+        zh = is_zh(path) or path.name in ("README.zh-CN.md", "笔记.md")
         for lineno, line in enumerate(lines, 1):
             low = line.lower()
             hits = [w for w in FORBIDDEN_ZH if w in line]

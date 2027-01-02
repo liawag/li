@@ -67,7 +67,7 @@ Package authors, package-management and dependency-resolution implementers, buil
 
 #### §3.3 Dependency Sources
 
-- Dependency sources are **decentralized by default**: local paths, Git commits, or content-addressed packages (pluggable indexes). Every source enters the lockfile with content checksums; signature verification is on by default (per `AGENTS.md`).
+- Dependency sources are **decentralized by default**: local paths, Git commits, or content-addressed packages (pluggable indexes). Every source enters the lockfile with content checksums; signature verification is on by default.
 
 #### §3.4 Package Layout
 

@@ -4,7 +4,7 @@
 
 ## 1. 开始之前
 
-先阅读 [`docs/development/README.zh-CN.md`](docs/development/README.zh-CN.md) 了解构建与测试命令，[`docs/architecture/README.zh-CN.md`](docs/architecture/README.zh-CN.md) 了解模块映射，[`AGENTS.md`](AGENTS.md) 了解注释与文档约定。涉及行为变更时，阅读 [`docs/specification/`](docs/specification/README.zh-CN.md) 下的相关规范。
+先阅读 [`docs/development/README.zh-CN.md`](docs/development/README.zh-CN.md) 了解构建与测试命令，[`docs/architecture/README.zh-CN.md`](docs/architecture/README.zh-CN.md) 了解模块映射，并参见下文 §4 的注释与文档约定。涉及行为变更时，阅读 [`docs/specification/`](docs/specification/README.zh-CN.md) 下的相关规范。
 
 ## 2. 开发环境
 

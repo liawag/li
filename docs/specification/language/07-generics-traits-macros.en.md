@@ -27,7 +27,7 @@ This document is a normative specification of li language 1.0.0. It defines the 
 
 ### 2.1 Normative Language and Terms
 
-This document follows the RFC 2119 terms of `AGENTS.md` R9: **MUST** denotes an absolute requirement, **MUST NOT** an absolute prohibition, **SHOULD** a deviation permitted only with a recorded reason, and **MAY** an option. Sections 1–7 are normative clauses; paragraphs marked "Note", code examples, and the summaries and links in sections 8–10 introduce no new requirements.
+This document follows the RFC 2119 terms defined in the glossary: **MUST** denotes an absolute requirement, **MUST NOT** an absolute prohibition, **SHOULD** a deviation permitted only with a recorded reason, and **MAY** an option. Sections 1–7 are normative clauses; paragraphs marked "Note", code examples, and the summaries and links in sections 8–10 introduce no new requirements.
 
 | Term | 中文 | Meaning |
 |---|---|---|

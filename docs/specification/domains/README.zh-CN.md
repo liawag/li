@@ -7,7 +7,7 @@
 > 摘要：本规范定义 li 的全领域覆盖矩阵（full-domain coverage matrix），列出 20 个总分类（top-level category）、第一版子分类（subcategory）、覆盖等级（L0–L3）、各等级的验证要求与缺口处理规则。
 
 - li 目标为**全领域语言**：同一语言、同一编译器、同一类型系统与同一 IR（中间表示，intermediate representation）覆盖应用与系统软件。本矩阵列出 20 个**总分类**（top-level category）、其第一版子分类（subcategory）以及每个覆盖等级必须满足的验证方式。
-- 官方库（official library）源码目录固定为 `libs/<总分类>/<子分类>/<包名>/li.toml + src/`；包内可以用其他语言源文件作为显式 FFI 依赖，但官方库默认源码为 li（见 `AGENTS.md`）。总分类名与子分类名使用本矩阵的 ASCII 名称。
+- 官方库（official library）源码目录固定为 `libs/<总分类>/<子分类>/<包名>/li.toml + src/`；包内可以用其他语言源文件作为显式 FFI 依赖，但官方库默认源码为 li。总分类名与子分类名使用本矩阵的 ASCII 名称。
 - 子分类清单固定为 1.0；调整须通过公开 RFC 与 `CHANGELOG.md` 记录进行，但**不得**取消总分类、**不得**在无替代条目时删除子分类。每个总分类至少覆盖 4 个子分类，单个子分类必须有归属包与验证用例。
 - 发布门禁**必须**运行全部 20 个总分类的完整冒烟验收，缺一即门禁失败（见[质量与发布门禁](../../development/gates.zh-CN.md)）。
 
@@ -72,7 +72,7 @@
 | 19 | `science` | 科学 | units, plotting, statistics, simulation, bio, chem, geospatial | 参考数据集对照 + 数值误差界 + 跨目标一致性 |
 | 20 | `ffi` | 跨语言边界 | c-abi, bindgen, dynamic-loading, inline-asm, cpp-via-c, posix-bridge | C ABI 符合性套件 + 绑定生成黄金 + 展开边界测试 |
 
-- `web` 仅覆盖由自研后端生成的原生服务端/客户端与原生嵌入库；**不**提供 WebAssembly 或浏览器字节码目标（见 `AGENTS.md` R5）。浏览器侧通过显式 JS FFI 或原生服务 API 集成。
+- `web` 仅覆盖由自研后端生成的原生服务端/客户端与原生嵌入库；**不**提供 WebAssembly 或浏览器字节码目标（见权限模型中的非虚拟机隔离规则）。浏览器侧通过显式 JS FFI 或原生服务 API 集成。
 - `database`、`network`、`cloud` 的集成测试若需要外部服务，必须使用本地模拟器或明确记录环境；不得依赖网络可达性作为默认门禁。
 - `embedded`、`game` 的目标专用验证允许使用硬件仿真器/实板；环境与结果必须记录（[基准规范](../../benchmarks/README.zh-CN.md) 口径）。无实板时标为“未验证”，不得声称通过。
 
