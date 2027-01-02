@@ -21,8 +21,12 @@ typedef enum {
     LI_IR_JUMP,
     LI_IR_JUMP_IF_FALSE,
     LI_IR_JUMP_IF_TRUE,
-    LI_IR_RETURN
+    LI_IR_RETURN,
+    LI_IR_FCONST
 } li_ir_op;
+
+/* 中文：指令 flags（reserved 字段）位定义。 / English: instruction flags (reserved field) bit definitions. */
+#define LI_IR_FLAG_FLOAT 1u
 
 typedef struct {
     /* 中文：紧凑 40 字节布局，按指针在前排布以消除填充。 */
@@ -33,10 +37,11 @@ typedef struct {
     int src1;
     int src2;
     uint32_t imm;           /* 中文：常量值或二元/一元运算的操作码。 / English: constant value or unary/binary opcode. */
+    uint64_t fimm;          /* 中文：f64 常量位模式。 / English: f64 constant bit pattern. */
     uint32_t callee_len;
     uint16_t arg_count;
     uint8_t op;             /* 中文：li_ir_op。 / English: li_ir_op. */
-    uint8_t reserved;
+    uint8_t flags;          /* 中文：LI_IR_FLAG_* 标志。 / English: LI_IR_FLAG_* flags. */
 } li_ir_insn;
 
 typedef struct {
@@ -47,6 +52,8 @@ typedef struct {
     size_t insn_count;
     int temp_count;
     int label_count;
+    uint8_t *local_float;   /* 中文：每个局部槽位是否 f64（长度 local_count）。 / English: whether each local slot is f64 (length local_count). */
+    uint8_t *temp_float;    /* 中文：每个临时量是否 f64（长度 temp_count）。 / English: whether each temp is f64 (length temp_count). */
 } li_ir_function;
 
 typedef struct {
@@ -65,5 +72,8 @@ bool li_ir_lower(const li_program *program, int entry_fn, li_arena *arena,
 /* 中文：导出确定性的文本 IR；同一程序的中英写法应产生逐字节相同输出。 */
 /* English: Dump deterministic textual IR; Chinese and English spellings of one program should produce byte-identical output. */
 bool li_ir_dump(const li_ir_module *module, li_buf *out);
+
+/* 中文：模块是否包含浮点指令（用于跳过仅支持整数的优化/内联路径）。 / English: whether the module contains float instructions (used to skip integer-only optimization/inlining paths). */
+bool li_ir_module_has_float(const li_ir_module *module);
 
 #endif /* LI_IR_H */

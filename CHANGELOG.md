@@ -4,6 +4,12 @@ All notable changes to li are documented in this file. Versions follow semantic 
 
 ## [Unreleased]
 
+## [1.1.0] - 2027-01-02
+
+### Added
+
+- `f64` execution on x86_64 Linux and in the test-only interpreter: `f64` literals, locals, parameters, returns, arithmetic (`+`, `-`, `*`, `/`), unary negation, and IEEE comparisons (`==`, `!=`, `<`, `<=`, `>`, `>=`, including NaN behavior). The IR now carries 64-bit float constants, float instruction flags, and per-slot float metadata; float modules skip the integer-only inlining and optimization passes. `f32`, structs, full arrays/strings, and generics remain unimplemented and are still documented as the implementation boundary.
+
 ## [1.0.10] - 2027-01-02
 
 ### Added

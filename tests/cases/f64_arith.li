@@ -1,0 +1,24 @@
+// 中文：f64 算术、比较、函数参数与返回值端到端用例。
+// English: f64 arithmetic, comparisons, parameters, and returns end-to-end case.
+@entry(main)
+pub fn main() -> i32 {
+    let a: f64 = 3.0;
+    let b: f64 = 4.0;
+    let c: f64 = avg(a, b);
+    if c != 3.5 { return 1; }
+    let d: f64 = -c;
+    if d >= 0.0 { return 2; }
+    if !(d < 0.0) { return 3; }
+    let nan: f64 = 0.0 / 0.0;
+    if nan == nan { return 4; }
+    if !(nan != nan) { return 5; }
+    return 42;
+}
+
+priv fn add(x: f64, y: f64) -> f64 {
+    return x + y;
+}
+
+priv fn avg(x: f64, y: f64) -> f64 {
+    return add(x, y) / 2.0;
+}

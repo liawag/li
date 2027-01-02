@@ -43,7 +43,21 @@ static bool is_basic_type(const li_type *t)
         return false;
     }
     return t->kind == LI_TK_UNIT || t->kind == LI_TK_I32 ||
-           t->kind == LI_TK_BOOL;
+           t->kind == LI_TK_BOOL || t->kind == LI_TK_F64;
+}
+
+static double bits_to_double(int64_t bits)
+{
+    double d = 0.0;
+    memcpy(&d, &bits, sizeof(d));
+    return d;
+}
+
+static int64_t double_to_bits(double d)
+{
+    int64_t bits = 0;
+    memcpy(&bits, &d, sizeof(bits));
+    return bits;
 }
 
 static bool validate_module(interp_ctx *ctx)
@@ -152,6 +166,9 @@ static bool exec_insn(interp_ctx *ctx, int fn_index, int *pc, int64_t *temps,
     case LI_IR_CONST:
         temps[in->dst] = (int64_t)(int32_t)in->imm;
         break;
+    case LI_IR_FCONST:
+        temps[in->dst] = (int64_t)in->fimm;
+        break;
     case LI_IR_LOAD:
         temps[in->dst] = locals[in->src1];
         break;
@@ -163,7 +180,12 @@ static bool exec_insn(interp_ctx *ctx, int fn_index, int *pc, int64_t *temps,
         break;
     case LI_IR_UNARY: {
         int64_t v = temps[in->src1];
-        if (in->imm == LI_TT_MINUS) {
+        if ((in->flags & LI_IR_FLAG_FLOAT) != 0) {
+            if (in->imm != LI_TT_MINUS) {
+                return fail_status(ctx, LI_INTERP_UNSUPPORTED);
+            }
+            temps[in->dst] = double_to_bits(-bits_to_double(v));
+        } else if (in->imm == LI_TT_MINUS) {
             if (v == (int64_t)INT32_MIN) {
                 return trap(ctx, "LI-PANIC-0001");
             }
@@ -176,6 +198,45 @@ static bool exec_insn(interp_ctx *ctx, int fn_index, int *pc, int64_t *temps,
         break;
     }
     case LI_IR_BINARY: {
+        if ((in->flags & LI_IR_FLAG_FLOAT) != 0) {
+            double a = bits_to_double(temps[in->src1]);
+            double b = bits_to_double(temps[in->src2]);
+            switch (in->imm) {
+            case LI_TT_PLUS:
+                temps[in->dst] = double_to_bits(a + b);
+                break;
+            case LI_TT_MINUS:
+                temps[in->dst] = double_to_bits(a - b);
+                break;
+            case LI_TT_STAR:
+                temps[in->dst] = double_to_bits(a * b);
+                break;
+            case LI_TT_SLASH:
+                temps[in->dst] = double_to_bits(a / b);
+                break;
+            case LI_TT_EQEQ:
+                temps[in->dst] = a == b ? 1 : 0;
+                break;
+            case LI_TT_NE:
+                temps[in->dst] = a != b ? 1 : 0;
+                break;
+            case LI_TT_LT:
+                temps[in->dst] = a < b ? 1 : 0;
+                break;
+            case LI_TT_LE:
+                temps[in->dst] = a <= b ? 1 : 0;
+                break;
+            case LI_TT_GT:
+                temps[in->dst] = a > b ? 1 : 0;
+                break;
+            case LI_TT_GE:
+                temps[in->dst] = a >= b ? 1 : 0;
+                break;
+            default:
+                return fail_status(ctx, LI_INTERP_UNSUPPORTED);
+            }
+            break;
+        }
         int64_t result = 0;
         if (!exec_binary(ctx, in->imm, temps[in->src1], temps[in->src2],
                          &result)) {

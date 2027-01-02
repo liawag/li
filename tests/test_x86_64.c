@@ -316,9 +316,10 @@ static void test_codegen_object(void)
                        "    return 0;\n"
                        "}\n"));
     if (uf.lower_ok) {
-        CHECK(uf.module.unsupported);
+        CHECK(!uf.module.unsupported);
         li_object obj;
-        CHECK(!li_x86_64_codegen_object(&uf.parse.program, &uf.module, &obj));
+        CHECK(li_x86_64_codegen_object(&uf.parse.program, &uf.module, &obj));
+        li_object_free(&obj);
     }
     fixture_free(&uf);
 }

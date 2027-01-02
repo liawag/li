@@ -1,7 +1,7 @@
-// 中文：M4 后端不支持子集的负向用例：浮点类型必须显式失败。
-// English: M4 backend unsupported-subset negative case: float types must fail explicitly.
+// 中文：后端不支持子集的负向用例：char 类型必须显式失败。
+// English: backend unsupported-subset negative case: char types must fail explicitly.
 @entry(main)
 pub fn main() -> i32 {
-    let x: f64 = 1.5;
+    let c: char = 'a';
     return 0;
 }

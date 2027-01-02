@@ -47,7 +47,7 @@ static void make_test_ir(li_ir_function *fn, li_ir_insn *insns, int *args,
     insns[0].callee_len = 0;
     insns[0].arg_count = 0;
     insns[0].op = LI_IR_CONST;
-    insns[0].reserved = 0;
+    insns[0].flags = 0;
     args[0] = 0;
     insns[1].callee = name;
     insns[1].args = args;
@@ -58,7 +58,7 @@ static void make_test_ir(li_ir_function *fn, li_ir_insn *insns, int *args,
     insns[1].callee_len = strlen(name);
     insns[1].arg_count = 1;
     insns[1].op = LI_IR_RETURN;
-    insns[1].reserved = 0;
+    insns[1].flags = 0;
     fn->name = name;
     fn->name_len = strlen(name);
     fn->return_type = NULL;

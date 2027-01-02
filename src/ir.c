@@ -28,6 +28,10 @@ typedef struct {
     int loop_depth;
     li_arena *arena;
     const li_program *program;
+    uint8_t *temp_float;
+    size_t temp_float_cap;
+    uint8_t *local_float;
+    int local_count;
     bool oom;
     bool unsupported; /* 中文： lowered 程序含 M1 IR 无法表达的 M2 语法。 / English: lowered program contains M2 syntax the M1 IR cannot express. */
 } ir_builder;
@@ -60,9 +64,47 @@ static li_ir_insn *push_insn(ir_builder *b)
     return ins;
 }
 
+static int new_temp_typed(ir_builder *b, bool is_float)
+{
+    int t = b->next_temp++;
+    if ((size_t)t >= b->temp_float_cap) {
+        size_t new_cap = b->temp_float_cap == 0 ? 16 : b->temp_float_cap * 2;
+        while (new_cap <= (size_t)t) {
+            new_cap *= 2;
+        }
+        uint8_t *grown = (uint8_t *)realloc(b->temp_float, new_cap);
+        if (grown == NULL) {
+            b->oom = true;
+            return t;
+        }
+        memset(grown + b->temp_float_cap, 0,
+               new_cap - b->temp_float_cap);
+        b->temp_float = grown;
+        b->temp_float_cap = new_cap;
+    }
+    b->temp_float[t] = is_float ? 1u : 0u;
+    return t;
+}
+
 static int new_temp(ir_builder *b)
 {
-    return b->next_temp++;
+    return new_temp_typed(b, false);
+}
+
+static bool type_is_f64(const li_type *t)
+{
+    return t != NULL && t->kind == LI_TK_F64;
+}
+
+static bool type_is_f32(const li_type *t)
+{
+    return t != NULL && t->kind == LI_TK_F32;
+}
+
+static bool slot_is_float(const ir_builder *b, int slot)
+{
+    return b->local_float != NULL && slot >= 0 && slot < b->local_count &&
+           b->local_float[slot] != 0;
 }
 
 static int new_label(ir_builder *b)
@@ -82,25 +124,40 @@ static int emit_const(ir_builder *b, uint32_t value)
     return t;
 }
 
-static int emit_load(ir_builder *b, int slot)
+static int emit_fconst(ir_builder *b, uint64_t bits)
 {
-    int t = new_temp(b);
+    int t = new_temp_typed(b, true);
+    li_ir_insn *ins = push_insn(b);
+    if (ins != NULL) {
+        ins->op = LI_IR_FCONST;
+        ins->dst = t;
+        ins->fimm = bits;
+        ins->flags = LI_IR_FLAG_FLOAT;
+    }
+    return t;
+}
+
+static int emit_load(ir_builder *b, int slot, bool is_float)
+{
+    int t = new_temp_typed(b, is_float);
     li_ir_insn *ins = push_insn(b);
     if (ins != NULL) {
         ins->op = LI_IR_LOAD;
         ins->dst = t;
         ins->src1 = slot;
+        ins->flags = is_float ? LI_IR_FLAG_FLOAT : 0;
     }
     return t;
 }
 
-static void emit_store(ir_builder *b, int slot, int src)
+static void emit_store(ir_builder *b, int slot, int src, bool is_float)
 {
     li_ir_insn *ins = push_insn(b);
     if (ins != NULL) {
         ins->op = LI_IR_STORE;
         ins->src1 = slot;
         ins->src2 = src;
+        ins->flags = is_float ? LI_IR_FLAG_FLOAT : 0;
     }
 }
 
@@ -114,22 +171,25 @@ static void emit_move(ir_builder *b, int dst, int src)
     }
 }
 
-static int emit_unary(ir_builder *b, uint32_t op, int src)
+static int emit_unary(ir_builder *b, uint32_t op, int src, bool is_float,
+                      bool result_float)
 {
-    int t = new_temp(b);
+    int t = new_temp_typed(b, result_float);
     li_ir_insn *ins = push_insn(b);
     if (ins != NULL) {
         ins->op = LI_IR_UNARY;
         ins->dst = t;
         ins->src1 = src;
         ins->imm = op;
+        ins->flags = is_float ? LI_IR_FLAG_FLOAT : 0;
     }
     return t;
 }
 
-static int emit_binary(ir_builder *b, uint32_t op, int lhs, int rhs)
+static int emit_binary(ir_builder *b, uint32_t op, int lhs, int rhs,
+                       bool is_float, bool result_float)
 {
-    int t = new_temp(b);
+    int t = new_temp_typed(b, result_float);
     li_ir_insn *ins = push_insn(b);
     if (ins != NULL) {
         ins->op = LI_IR_BINARY;
@@ -137,6 +197,7 @@ static int emit_binary(ir_builder *b, uint32_t op, int lhs, int rhs)
         ins->src1 = lhs;
         ins->src2 = rhs;
         ins->imm = op;
+        ins->flags = is_float ? LI_IR_FLAG_FLOAT : 0;
     }
     return t;
 }
@@ -169,12 +230,13 @@ static void emit_branch(ir_builder *b, li_ir_op op, int cond, int label)
     }
 }
 
-static void emit_return(ir_builder *b, int value)
+static void emit_return(ir_builder *b, int value, bool is_float)
 {
     li_ir_insn *ins = push_insn(b);
     if (ins != NULL) {
         ins->op = LI_IR_RETURN;
         ins->src1 = value;
+        ins->flags = is_float ? LI_IR_FLAG_FLOAT : 0;
     }
 }
 
@@ -201,11 +263,18 @@ static int lower_call(ir_builder *b, const li_expr *e)
     for (size_t i = 0; i < e->u.call.arg_count; i++) {
         args[i] = lower_expr(b, e->u.call.args[i]);
     }
-    int t = new_temp(b);
+    bool ret_float = type_is_f64(e->type);
+    if (!ret_float && e->u.call.fn_index >= 0 &&
+        (size_t)e->u.call.fn_index < b->program->fn_count) {
+        ret_float = type_is_f64(
+            b->program->fns[e->u.call.fn_index].return_type);
+    }
+    int t = new_temp_typed(b, ret_float);
     li_ir_insn *ins = push_insn(b);
     if (ins != NULL) {
         ins->op = LI_IR_CALL;
         ins->dst = t;
+        ins->flags = ret_float ? LI_IR_FLAG_FLOAT : 0;
         /* 中文：@bilingual 别名调用在 IR 中规范化为目标函数规范名，保证内联/优化按名解析一致。 */
         /* English: @bilingual alias calls are canonicalized to the callee's canonical name in IR so inlining/optimization name lookup stays consistent. */
         if (e->u.call.fn_index >= 0 &&
@@ -233,11 +302,31 @@ static int lower_expr(ir_builder *b, const li_expr *e)
         return emit_const(b, (uint32_t)e->u.int_value);
     case LI_EXPR_BOOL:
         return emit_const(b, e->u.bool_value ? 1u : 0u);
+    case LI_EXPR_FLOAT: {
+        if (type_is_f32(e->type)) {
+            mark_unsupported(b);
+            return emit_const(b, 0);
+        }
+        uint64_t bits = 0;
+        memcpy(&bits, &e->u.float_value, sizeof(bits));
+        return emit_fconst(b, bits);
+    }
     case LI_EXPR_IDENT:
-        return emit_load(b, e->u.ident.slot);
-    case LI_EXPR_UNARY:
-        return emit_unary(b, (uint32_t)e->u.unary.op,
-                          lower_expr(b, e->u.unary.operand));
+        return emit_load(b, e->u.ident.slot,
+                         slot_is_float(b, e->u.ident.slot));
+    case LI_EXPR_UNARY: {
+        const li_type *ot = e->u.unary.operand->type;
+        bool is_float = type_is_f64(ot);
+        if (type_is_f32(ot)) {
+            mark_unsupported(b);
+        }
+        if (is_float && e->u.unary.op != LI_TT_MINUS) {
+            mark_unsupported(b);
+        }
+        int v = lower_expr(b, e->u.unary.operand);
+        return emit_unary(b, (uint32_t)e->u.unary.op, v, is_float,
+                          type_is_f64(e->type));
+    }
     case LI_EXPR_BINARY: {
         int op = e->u.binary.op;
         if (op == LI_TT_AMPAMP || op == LI_TT_PIPEPIPE) {
@@ -259,22 +348,32 @@ static int lower_expr(ir_builder *b, const li_expr *e)
             emit_label(b, end_label);
             return t;
         }
+        bool is_float = type_is_f64(e->u.binary.lhs->type) ||
+                        type_is_f64(e->u.binary.rhs->type);
+        if (type_is_f32(e->u.binary.lhs->type) ||
+            type_is_f32(e->u.binary.rhs->type)) {
+            mark_unsupported(b);
+        }
+        if (is_float && op == LI_TT_PERCENT) {
+            mark_unsupported(b);
+        }
         int lhs = lower_expr(b, e->u.binary.lhs);
         int rhs = lower_expr(b, e->u.binary.rhs);
-        return emit_binary(b, (uint32_t)op, lhs, rhs);
+        return emit_binary(b, (uint32_t)op, lhs, rhs, is_float,
+                           type_is_f64(e->type));
     }
     case LI_EXPR_CALL:
         return lower_call(b, e);
     case LI_EXPR_ASSIGN: {
+        bool is_float = type_is_f64(e->u.assign.value->type);
         int value = lower_expr(b, e->u.assign.value);
         if (e->u.assign.target->kind == LI_EXPR_IDENT) {
-            emit_store(b, e->u.assign.target->u.ident.slot, value);
+            emit_store(b, e->u.assign.target->u.ident.slot, value, is_float);
         }
         return value;
     }
     /* 中文：以下 M2 语法超出 M1 IR 能力，显式标记由调用方失败，不得静默生成常量。 */
     /* English: the following M2 syntax exceeds M1 IR capability; mark explicitly so callers fail instead of silently emitting constants. */
-    case LI_EXPR_FLOAT:
     case LI_EXPR_CHAR:
     case LI_EXPR_BORROW:
     case LI_EXPR_DEREF:
@@ -296,7 +395,7 @@ static void lower_block(ir_builder *b, const li_block *block);
 static bool ir_basic_type(const li_type *t)
 {
     return t != NULL && (t->kind == LI_TK_UNIT || t->kind == LI_TK_I32 ||
-                         t->kind == LI_TK_BOOL);
+                         t->kind == LI_TK_BOOL || t->kind == LI_TK_F64);
 }
 
 static bool ir_signature_supported(const li_fn *fn)
@@ -316,14 +415,25 @@ static void lower_stmt(ir_builder *b, const li_stmt *s)
 {
     switch (s->kind) {
     case LI_STMT_LET: {
+        bool is_float = type_is_f64(s->u.let.declared_type) ||
+                        (s->u.let.init != NULL &&
+                         type_is_f64(s->u.let.init->type));
+        if (s->u.let.slot >= 0 && s->u.let.slot < b->local_count) {
+            b->local_float[s->u.let.slot] = is_float ? 1u : 0u;
+        }
         int value = lower_expr(b, s->u.let.init);
-        emit_store(b, s->u.let.slot, value);
+        emit_store(b, s->u.let.slot, value, is_float);
         break;
     }
-    case LI_STMT_RETURN:
-        emit_return(b, s->u.ret.value == NULL ? -1
-                                               : lower_expr(b, s->u.ret.value));
+    case LI_STMT_RETURN: {
+        bool is_float = s->u.ret.value != NULL &&
+                        type_is_f64(s->u.ret.value->type);
+        int value = s->u.ret.value == NULL
+                        ? -1
+                        : lower_expr(b, s->u.ret.value);
+        emit_return(b, value, is_float);
         break;
+    }
     case LI_STMT_EXPR:
         (void)lower_expr(b, s->u.expr.value);
         break;
@@ -429,12 +539,29 @@ bool li_ir_lower(const li_program *program, int entry_fn, li_arena *arena,
         memset(&b, 0, sizeof(b));
         b.arena = arena;
         b.program = program;
+        b.local_count = src->local_count;
+        if (src->local_count > 0) {
+            b.local_float = (uint8_t *)calloc((size_t)src->local_count, 1);
+            if (b.local_float == NULL) {
+                out->oom = true;
+                return false;
+            }
+            for (size_t pi = 0; pi < src->param_count; pi++) {
+                int ps = src->params[pi].slot;
+                if (ps >= 0 && ps < src->local_count &&
+                    type_is_f64(src->params[pi].type)) {
+                    b.local_float[ps] = 1u;
+                }
+            }
+        }
         if (!ir_signature_supported(src)) {
             mark_unsupported(&b);
         }
         lower_block(&b, &src->body);
         if (b.oom) {
             free(b.insns);
+            free(b.temp_float);
+            free(b.local_float);
             out->oom = true;
             return false;
         }
@@ -463,7 +590,35 @@ bool li_ir_lower(const li_program *program, int entry_fn, li_arena *arena,
         dst->insn_count = b.count;
         dst->temp_count = b.next_temp;
         dst->label_count = b.next_label;
+        if (b.local_count > 0 && b.local_float != NULL) {
+            uint8_t *lf = (uint8_t *)li_arena_calloc(
+                arena, (size_t)b.local_count, 1, 1);
+            if (lf == NULL) {
+                free(b.insns);
+                free(b.temp_float);
+                free(b.local_float);
+                out->oom = true;
+                return false;
+            }
+            memcpy(lf, b.local_float, (size_t)b.local_count);
+            dst->local_float = lf;
+        }
+        if (b.next_temp > 0 && b.temp_float != NULL) {
+            uint8_t *tf = (uint8_t *)li_arena_calloc(
+                arena, (size_t)b.next_temp, 1, 1);
+            if (tf == NULL) {
+                free(b.insns);
+                free(b.temp_float);
+                free(b.local_float);
+                out->oom = true;
+                return false;
+            }
+            memcpy(tf, b.temp_float, (size_t)b.next_temp);
+            dst->temp_float = tf;
+        }
         free(b.insns);
+        free(b.temp_float);
+        free(b.local_float);
     }
     return true;
 }
@@ -546,6 +701,12 @@ bool li_ir_dump(const li_ir_module *module, li_buf *out)
             case LI_IR_CONST:
                 ok = append_fmt(out, "  t%d = const %u\n", in->dst, in->imm);
                 break;
+            case LI_IR_FCONST: {
+                double dv = 0.0;
+                memcpy(&dv, &in->fimm, sizeof(dv));
+                ok = append_fmt(out, "  t%d = fconst %.17g\n", in->dst, dv);
+                break;
+            }
             case LI_IR_LOAD:
                 ok = append_fmt(out, "  t%d = load s%d\n", in->dst, in->src1);
                 break;
@@ -605,4 +766,25 @@ bool li_ir_dump(const li_ir_module *module, li_buf *out)
         }
     }
     return true;
+}
+
+bool li_ir_module_has_float(const li_ir_module *module)
+{
+    if (module == NULL) {
+        return false;
+    }
+    for (size_t i = 0; i < module->fn_count; i++) {
+        const li_ir_function *fn = &module->fns[i];
+        for (size_t j = 0; j < fn->insn_count; j++) {
+            if (fn->insns[j].op == LI_IR_FCONST ||
+                (fn->insns[j].flags & LI_IR_FLAG_FLOAT) != 0) {
+                return true;
+            }
+        }
+        if (fn->return_type != NULL &&
+            fn->return_type->kind == LI_TK_F64) {
+            return true;
+        }
+    }
+    return false;
 }

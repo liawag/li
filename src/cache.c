@@ -93,6 +93,8 @@ uint64_t li_hash_ir_function(const li_ir_function *fn)
         hash_u64(&h, (uint64_t)(int64_t)in->src1);
         hash_u64(&h, (uint64_t)(int64_t)in->src2);
         hash_u64(&h, (uint64_t)in->imm);
+        hash_u64(&h, in->fimm);
+        hash_u64(&h, (uint64_t)in->flags);
         hash_u64(&h, (uint64_t)in->arg_count);
         hash_u64(&h, (uint64_t)in->callee_len);
         if (in->callee != NULL && in->callee_len != 0) {

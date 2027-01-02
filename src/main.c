@@ -29,7 +29,7 @@
 #include <stdlib.h>
 #include <string.h>
 #ifndef LI_VERSION
-#define LI_VERSION "1.0.10"
+#define LI_VERSION "1.1.0"
 #endif
 /* 中文：编译器实现修订号；任何影响生成代码或缓存格式的实现变更都必须递增，
  * 使既有 .liinc 缓存整体失效，避免命中旧实现产物（M6 教训：addend 修正后旧缓存仍命中）。
@@ -805,49 +805,59 @@ static int cmd_build(int argc, char **argv)
     /* 中文：函数体 AST 已完全降低进 IR，立即释放该区域（约 240MB/100 万行），仅保留函数签名与类型信息。 */
     /* English: Function-body AST is fully lowered into IR; release that arena now (~240MB per 1M lines) and keep only signatures and types. */
     li_arena_destroy(&fe.arena);
-    /* 中文：M5 默认优化顺序：先保守内联小函数，再做常量传播/折叠、分支化简与安全死代码消除。 */
-    /* English: M5 default optimization order: conservatively inline small functions, then run constant propagation/folding, branch simplification, and safe dead-code elimination. */
-    li_progress_step(&progress, 65, "函数内联", "inlining");
-    li_inline_options inline_opts;
-    li_inline_options_default(&inline_opts);
-    li_ir_module inlined;
-    memset(&inlined, 0, sizeof(inlined));
-    if (!li_inline_module(&fe.parse.program, &module, &inline_arena,
-                          &inline_opts, &inlined, NULL)) {
-        li_progress_stop(&progress);
-        fprintf(stderr, "%s\n", zh ? "内联优化失败" : "inlining failed");
+    bool has_float = li_ir_module_has_float(&module);
+    if (has_float) {
+        /* 中文：含 f64 指令的函数跳过仅面向整数 IR 的内联与优化阶段。 */
+        /* English: Functions containing f64 instructions skip the integer-only inlining and optimization passes. */
+        li_progress_step(&progress, 65, "函数内联", "inlining");
+        li_progress_step(&progress, 73, "IR 优化", "optimizing");
+        li_arena_destroy(&inline_arena);
+    } else {
+        /* 中文：M5 默认优化顺序：先保守内联小函数，再做常量传播/折叠、分支化简与安全死代码消除。 */
+        /* English: M5 default optimization order: conservatively inline small functions, then run constant propagation/folding, branch simplification, and safe dead-code elimination. */
+        li_progress_step(&progress, 65, "函数内联", "inlining");
+        li_inline_options inline_opts;
+        li_inline_options_default(&inline_opts);
+        li_ir_module inlined;
+        memset(&inlined, 0, sizeof(inlined));
+        if (!li_inline_module(&fe.parse.program, &module, &inline_arena,
+                              &inline_opts, &inlined, NULL)) {
+            li_progress_stop(&progress);
+            fprintf(stderr, "%s\n", zh ? "内联优化失败" : "inlining failed");
+            li_arena_destroy(&lower_arena);
+            li_arena_destroy(&inline_arena);
+            li_arena_destroy(&opt_arena);
+            frontend_free(&fe);
+            li_cache_free(&cache);
+            free(cache_path);
+            return 2;
+        }
+        module = inlined;
+        li_progress_step(&progress, 73, "IR 优化", "optimizing");
+        if (!li_opt_module_inplace(&module, &opt_arena, NULL)) {
+            li_progress_stop(&progress);
+            fprintf(stderr, "%s\n", zh ? "优化失败" : "optimization failed");
+            li_arena_destroy(&lower_arena);
+            li_arena_destroy(&inline_arena);
+            li_arena_destroy(&opt_arena);
+            frontend_free(&fe);
+            li_cache_free(&cache);
+            free(cache_path);
+            return 2;
+        }
+        /* 中文：优化输出已完整复制到 opt_arena，降低与内联区域可以释放。 */
+        /* English: Optimized output is fully copied into opt_arena, so lowering and inlining arenas can be freed. */
         li_arena_destroy(&lower_arena);
         li_arena_destroy(&inline_arena);
-        li_arena_destroy(&opt_arena);
-        frontend_free(&fe);
-        li_cache_free(&cache);
-        free(cache_path);
-        return 2;
     }
-    module = inlined;
-    li_progress_step(&progress, 73, "IR 优化", "optimizing");
-    if (!li_opt_module_inplace(&module, &opt_arena, NULL)) {
-        li_progress_stop(&progress);
-        fprintf(stderr, "%s\n", zh ? "优化失败" : "optimization failed");
-        li_arena_destroy(&lower_arena);
-        li_arena_destroy(&inline_arena);
-        li_arena_destroy(&opt_arena);
-        frontend_free(&fe);
-        li_cache_free(&cache);
-        free(cache_path);
-        return 2;
-    }
-    /* 中文：优化输出已完整复制到 opt_arena，降低与内联区域可以释放。 */
-    /* English: Optimized output is fully copied into opt_arena, so lowering and inlining arenas can be freed. */
-    li_arena_destroy(&lower_arena);
-    li_arena_destroy(&inline_arena);
     /* 中文：M4 生成路径：IR -> 自研 x86_64 对象 -> 自研启动/运行时对象 -> 自研链接器 -> 静态 ELF；不调用系统 C 工具链。 */
     /* English: M4 generation path: IR -> self-built x86_64 object -> self-built startup/runtime objects -> self-built linker -> static ELF; no system C toolchain is invoked. */
     /* 中文：缓存可用时按函数拆分对象，以“优化后 IR 哈希”复用未变函数的机器码；无缓存时走整程序对象路径。 */
     /* English: with a usable cache, split objects per function and reuse unchanged functions' machine code keyed by the optimized-IR hash; without a cache use the whole-program object path. */
     size_t fn_count = module.fn_count;
     bool split_mode =
-        reuse && fn_count != 0 && !li_ffi_program_has_ffi(&fe.parse.program);
+        reuse && fn_count != 0 && !has_float &&
+        !li_ffi_program_has_ffi(&fe.parse.program);
     li_object *fn_objs = NULL;
     uint8_t *need = NULL;
     uint8_t *decoded = NULL;

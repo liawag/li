@@ -278,7 +278,7 @@ gh release view v1.0.2
 
 ## 9. 已知限制与注意事项
 
-- 编译器只实现语言规范的一个子集；结构体、浮点执行、完整数组/字符串与泛型已在规范中定义但尚未实现，详见 `docs/architecture/README.md` 第 6 节当前实现边界。
+- 编译器只实现语言规范的一个子集；`f64` 算术、比较、参数与返回值已在 x86_64 Linux 实现，`f32`、结构体、完整数组/字符串与泛型已在规范中定义但尚未实现，详见 `docs/architecture/README.md` 第 6 节当前实现边界。
 - 基准套件第一版（`benchmark suite v1`）共 10 项基准，目前均未实现，正式运行门禁保持未判定；`int_loop_sum`、`fib_rec`、`arith_mix`、`branch_heavy` 只是 4 项补充微型基准，不要写成“套件 10 项中的 4 项已实现”。
 - 能力沙箱仅支持 x86_64 Linux；包索引传输为本地/内容寻址；密码学原语尚未经过侧信道审查。
 - 构建产物 `build/`、官网 `website/node_modules/`、`website/.next/`、`website/out/`、`website/next-env.d.ts` 已被忽略，不要提交。

@@ -198,10 +198,12 @@ static void test_unsupported(void)
         "@entry(main)\n"
         "pub fn main() -> i32 {\n"
         "    let x: f64 = 1.5;\n"
+        "    let y: f64 = x * 2.0 + 0.25;\n"
+        "    if y == 3.25 { return 42; }\n"
         "    return 0;\n"
         "}\n";
     CHECK(eval_source(float_src, &r, &unsupported));
-    CHECK(unsupported);
+    CHECK(!unsupported && r.status == LI_INTERP_OK && r.value == 42);
 
     tests_run++;
     const char *generic_src =

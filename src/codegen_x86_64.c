@@ -48,6 +48,7 @@ typedef struct {
 
 typedef struct {
     x64_loc *slots;
+    uint8_t *is_float;
     int regs[X64_MAX_REG_SLOTS];
     int reg_count;
     int stack_count;
@@ -56,7 +57,12 @@ typedef struct {
 static bool basic_type(const li_type *t)
 {
     return t != NULL && (t->kind == LI_TK_UNIT || t->kind == LI_TK_I32 ||
-                         t->kind == LI_TK_BOOL);
+                         t->kind == LI_TK_BOOL || t->kind == LI_TK_F64);
+}
+
+static bool is_f64_type(const li_type *t)
+{
+    return t != NULL && t->kind == LI_TK_F64;
 }
 
 static bool signature_supported(const li_fn *fn)
@@ -367,6 +373,125 @@ static void emit_store_imm_to_slot(x64_builder *b, const x64_loc *dst,
     } else {
         emit_store_imm_rbp(b, dst->disp, imm);
     }
+}
+
+/* 中文：64 位通用寄存器与 XMM 辅助指令（f64 槽位固定位于栈上）。 */
+/* English: 64-bit GPR and XMM helper instructions (f64 slots are always stack-resident). */
+static void emit_rex_w(x64_builder *b, bool reg_ext, bool base_ext)
+{
+    uint8_t rex = (uint8_t)(0x48u | (reg_ext ? 0x04u : 0u) |
+                            (base_ext ? 0x01u : 0u));
+    emit_u8(b, rex);
+}
+
+static void emit_mov_r64_imm(x64_builder *b, int reg, uint64_t imm)
+{
+    emit_rex_w(b, false, reg >= 8);
+    emit_u8(b, (uint8_t)(0xB8u + (unsigned)(reg & 7)));
+    emit_u64(b, imm);
+}
+
+static void emit_load_rbp64_to_reg(x64_builder *b, int reg, int32_t disp)
+{
+    emit_rex_w(b, reg >= 8, false);
+    emit_u8(b, 0x8B);
+    emit_u8(b, (uint8_t)(0x85u | ((unsigned)(reg & 7) << 3)));
+    emit_i32(b, disp);
+}
+
+static void emit_store_reg64_to_rbp(x64_builder *b, int reg, int32_t disp)
+{
+    emit_rex_w(b, reg >= 8, false);
+    emit_u8(b, 0x89);
+    emit_u8(b, (uint8_t)(0x85u | ((unsigned)(reg & 7) << 3)));
+    emit_i32(b, disp);
+}
+
+static void emit_copy_f64_slots(x64_builder *b, int32_t dst_disp,
+                                int32_t src_disp)
+{
+    emit_load_rbp64_to_reg(b, X64_SCRATCH_EAX, src_disp);
+    emit_store_reg64_to_rbp(b, X64_SCRATCH_EAX, dst_disp);
+}
+
+static void emit_store_f64_imm_slot(x64_builder *b, int32_t disp,
+                                    uint64_t bits)
+{
+    emit_mov_r64_imm(b, X64_SCRATCH_EAX, bits);
+    emit_store_reg64_to_rbp(b, X64_SCRATCH_EAX, disp);
+}
+
+static void emit_movsd_xmm_from_rbp(x64_builder *b, int xmm, int32_t disp)
+{
+    emit_u8(b, 0xF2);
+    emit_u8(b, 0x0F);
+    emit_u8(b, 0x10);
+    emit_u8(b, (uint8_t)(0x85u | ((unsigned)(xmm & 7) << 3)));
+    emit_i32(b, disp);
+}
+
+static void emit_movsd_rbp_from_xmm(x64_builder *b, int32_t disp, int xmm)
+{
+    emit_u8(b, 0xF2);
+    emit_u8(b, 0x0F);
+    emit_u8(b, 0x11);
+    emit_u8(b, (uint8_t)(0x85u | ((unsigned)(xmm & 7) << 3)));
+    emit_i32(b, disp);
+}
+
+static void emit_sse_xmm0_xmm1(x64_builder *b, uint8_t opcode)
+{
+    emit_u8(b, 0xF2);
+    emit_u8(b, 0x0F);
+    emit_u8(b, opcode);
+    emit_u8(b, 0xC1);
+}
+
+static void emit_ucomisd_xmm0_xmm1(x64_builder *b)
+{
+    emit_u8(b, 0x66);
+    emit_u8(b, 0x0F);
+    emit_u8(b, 0x2E);
+    emit_u8(b, 0xC1);
+}
+
+/* 中文：浮点比较结果按 IEEE 语义写入 eax（0/1），NaN 参与时 ==、<、<=、>、>= 为假，!= 为真。 */
+/* English: Write the IEEE comparison result to eax (0/1); with NaN, ==, <, <=, >, >= are false and != is true. */
+static bool emit_fcmp_to_eax(x64_builder *b, uint32_t op)
+{
+    emit_ucomisd_xmm0_xmm1(b);
+    switch (op) {
+    case LI_TT_EQEQ:
+        emit_u8(b, 0x0F); emit_u8(b, 0x94); emit_u8(b, 0xC0);
+        emit_u8(b, 0x0F); emit_u8(b, 0x9B); emit_u8(b, 0xC1);
+        emit_u8(b, 0x20); emit_u8(b, 0xC8);
+        break;
+    case LI_TT_NE:
+        emit_u8(b, 0x0F); emit_u8(b, 0x95); emit_u8(b, 0xC0);
+        emit_u8(b, 0x0F); emit_u8(b, 0x9A); emit_u8(b, 0xC1);
+        emit_u8(b, 0x08); emit_u8(b, 0xC8);
+        break;
+    case LI_TT_LT:
+        emit_u8(b, 0x0F); emit_u8(b, 0x92); emit_u8(b, 0xC0);
+        emit_u8(b, 0x0F); emit_u8(b, 0x9B); emit_u8(b, 0xC1);
+        emit_u8(b, 0x20); emit_u8(b, 0xC8);
+        break;
+    case LI_TT_LE:
+        emit_u8(b, 0x0F); emit_u8(b, 0x96); emit_u8(b, 0xC0);
+        emit_u8(b, 0x0F); emit_u8(b, 0x9B); emit_u8(b, 0xC1);
+        emit_u8(b, 0x20); emit_u8(b, 0xC8);
+        break;
+    case LI_TT_GT:
+        emit_u8(b, 0x0F); emit_u8(b, 0x97); emit_u8(b, 0xC0);
+        break;
+    case LI_TT_GE:
+        emit_u8(b, 0x0F); emit_u8(b, 0x93); emit_u8(b, 0xC0);
+        break;
+    default:
+        return false;
+    }
+    emit_u8(b, 0x0F); emit_u8(b, 0xB6); emit_u8(b, 0xC0);
+    return true;
 }
 
 static void fixup_push(x64_fixups *fixups, size_t disp_offset,
@@ -804,12 +929,15 @@ static bool alloc_slots(x64_alloc *alloc, const li_ir_function *irfn,
         return true;
     }
     alloc->slots = (x64_loc *)calloc((size_t)total_slots, sizeof(x64_loc));
+    alloc->is_float = (uint8_t *)calloc((size_t)total_slots, 1);
     x64_interval *iv =
         (x64_interval *)malloc((size_t)total_slots * sizeof(x64_interval));
     int *next = (int *)malloc((size_t)total_slots * sizeof(int));
     size_t bucket_count = irfn->insn_count + 1u;
     int *head = (int *)malloc(bucket_count * sizeof(int));
-    if (alloc->slots == NULL || iv == NULL || next == NULL || head == NULL) {
+    if (alloc->slots == NULL || alloc->is_float == NULL || iv == NULL ||
+        next == NULL || head == NULL) {
+        free(alloc->is_float);
         free(alloc->slots);
         free(iv);
         free(next);
@@ -824,11 +952,17 @@ static bool alloc_slots(x64_alloc *alloc, const li_ir_function *irfn,
         iv[i].first = INT_MAX;
         iv[i].last = -1;
         next[i] = -1;
+        if (i < local_count && irfn->local_float != NULL) {
+            alloc->is_float[i] = irfn->local_float[i];
+        } else if (i >= local_count && irfn->temp_float != NULL) {
+            alloc->is_float[i] = irfn->temp_float[i - local_count];
+        }
     }
     for (size_t i = 0; i < bucket_count; i++) {
         head[i] = -1;
     }
     if (!compute_intervals(irfn, src, local_count, temp_count, iv)) {
+        free(alloc->is_float);
         free(alloc->slots);
         free(iv);
         free(next);
@@ -843,6 +977,7 @@ static bool alloc_slots(x64_alloc *alloc, const li_ir_function *irfn,
             continue;
         }
         if (iv[i].first < 0 || (size_t)iv[i].first >= bucket_count) {
+            free(alloc->is_float);
             free(alloc->slots);
             free(iv);
             free(next);
@@ -874,12 +1009,14 @@ static bool alloc_slots(x64_alloc *alloc, const li_ir_function *irfn,
     for (size_t b = 0; b < bucket_count; b++) {
         for (int slot = head[b]; slot >= 0; slot = next[slot]) {
             int chosen = -1;
-            for (int r = 0; r < reg_pool_count; r++) {
-                if (reg_used[r] && reg_last[r] < iv[slot].first) {
-                    reg_used[r] = false;
-                }
-                if (!reg_used[r] && chosen < 0) {
-                    chosen = r;
+            if (!alloc->is_float[slot]) {
+                for (int r = 0; r < reg_pool_count; r++) {
+                    if (reg_used[r] && reg_last[r] < iv[slot].first) {
+                        reg_used[r] = false;
+                    }
+                    if (!reg_used[r] && chosen < 0) {
+                        chosen = r;
+                    }
                 }
             }
             if (chosen >= 0) {
@@ -891,7 +1028,7 @@ static bool alloc_slots(x64_alloc *alloc, const li_ir_function *irfn,
             } else {
                 alloc->slots[slot].kind = X64_LOC_STACK;
                 alloc->slots[slot].reg = -1;
-                alloc->slots[slot].disp = -4 * (spill_count + 1);
+                alloc->slots[slot].disp = -8 * (spill_count + 1);
                 spill_count++;
             }
         }
@@ -902,7 +1039,7 @@ static bool alloc_slots(x64_alloc *alloc, const li_ir_function *irfn,
         if (iv[i].first == INT_MAX) {
             alloc->slots[i].kind = X64_LOC_STACK;
             alloc->slots[i].reg = -1;
-            alloc->slots[i].disp = -4 * (spill_count + 1);
+            alloc->slots[i].disp = -8 * (spill_count + 1);
             spill_count++;
         }
     }
@@ -982,6 +1119,7 @@ static bool analyze_temp_consts(const li_ir_function *irfn, int temp_count,
         int dst = -1;
         switch (in->op) {
         case LI_IR_CONST:
+        case LI_IR_FCONST:
         case LI_IR_LOAD:
         case LI_IR_MOVE:
         case LI_IR_UNARY:
@@ -1113,7 +1251,8 @@ static bool analyze_fusable_branches(const li_ir_function *irfn,
             continue;
         }
         const li_ir_insn *prev = &irfn->insns[i - 1];
-        if (prev->op != LI_IR_BINARY) {
+        if (prev->op != LI_IR_BINARY ||
+            (prev->flags & LI_IR_FLAG_FLOAT) != 0) {
             continue;
         }
         switch (prev->imm) {
@@ -1326,10 +1465,11 @@ static bool emit_function(x64_builder *b, size_t fn_index)
         return false;
     }
     if ((size_t)alloc.stack_count > (size_t)INT32_MAX / 4u) {
+        free(alloc.is_float);
         free(alloc.slots);
         return false;
     }
-    size_t frame_bytes = ((size_t)alloc.stack_count * 4u + 15u) & ~(size_t)15u;
+    size_t frame_bytes = ((size_t)alloc.stack_count * 8u + 15u) & ~(size_t)15u;
     /* 中文：分析函数内常量临时量，供常量除数/取模强度削减使用。 */
     /* English: Analyze constant temporaries in the function for constant-divisor divide/modulo strength reduction. */
     uint8_t *temp_const = NULL;
@@ -1347,7 +1487,8 @@ static bool emit_function(x64_builder *b, size_t fn_index)
             free(temp_const);
             free(temp_value);
             free(temp_needed);
-            free(alloc.slots);
+            free(alloc.is_float);
+        free(alloc.slots);
             return false;
         }
         mark_needed_consts(irfn, temp_count, temp_const, temp_value,
@@ -1364,7 +1505,8 @@ static bool emit_function(x64_builder *b, size_t fn_index)
             free(temp_const);
             free(temp_value);
             free(temp_needed);
-            free(alloc.slots);
+            free(alloc.is_float);
+        free(alloc.slots);
             return false;
         }
     }
@@ -1380,6 +1522,7 @@ static bool emit_function(x64_builder *b, size_t fn_index)
     free(temp_needed);
     free(skip_insn);
     free(fuse_insn);
+        free(alloc.is_float);
         free(alloc.slots);
         return false;
     }
@@ -1396,6 +1539,7 @@ static bool emit_function(x64_builder *b, size_t fn_index)
     free(temp_needed);
     free(skip_insn);
     free(fuse_insn);
+        free(alloc.is_float);
         free(alloc.slots);
         return false;
     }
@@ -1429,10 +1573,17 @@ static bool emit_function(x64_builder *b, size_t fn_index)
     free(temp_needed);
     free(skip_insn);
     free(fuse_insn);
-            free(alloc.slots);
+            free(alloc.is_float);
+        free(alloc.slots);
             return false;
         }
         const x64_loc *pslot = &alloc.slots[slot];
+        if (is_f64_type(src->params[i].type)) {
+            int disp = c_abi_fn ? (16 + 8 * ((int)i - 6)) : (16 + 8 * (int)i);
+            emit_load_rbp64_to_reg(b, X64_SCRATCH_EAX, (int32_t)disp);
+            emit_store_reg64_to_rbp(b, X64_SCRATCH_EAX, pslot->disp);
+            continue;
+        }
         if (c_abi_fn && i < 6) {
             /* 中文：C ABI 导出函数从前 6 个参数寄存器取参；调用约定寄存器不在分配器池内。 */
             /* English: C ABI exported functions read the first six parameters from argument registers; convention registers are outside the allocator pool. */
@@ -1462,6 +1613,18 @@ static bool emit_function(x64_builder *b, size_t fn_index)
             continue;
         }
         switch (in->op) {
+        case LI_IR_FCONST:
+            if (!temp_ok(in->dst, temp_count)) {
+                goto fail;
+            }
+            {
+                const x64_loc *fl = &alloc.slots[local_count + in->dst];
+                if (fl->kind != X64_LOC_STACK) {
+                    goto fail;
+                }
+                emit_store_f64_imm_slot(b, fl->disp, in->fimm);
+            }
+            break;
         case LI_IR_CONST:
             if (!temp_ok(in->dst, temp_count)) {
                 goto fail;
@@ -1480,24 +1643,54 @@ static bool emit_function(x64_builder *b, size_t fn_index)
                 in->src1 < 0 || in->src1 >= local_count) {
                 goto fail;
             }
-            emit_copy_slot(b, &alloc.slots[local_count + in->dst],
-                           &alloc.slots[in->src1]);
+            if ((in->flags & LI_IR_FLAG_FLOAT) != 0) {
+                const x64_loc *fd = &alloc.slots[local_count + in->dst];
+                const x64_loc *fs = &alloc.slots[in->src1];
+                if (fd->kind != X64_LOC_STACK ||
+                    fs->kind != X64_LOC_STACK) {
+                    goto fail;
+                }
+                emit_copy_f64_slots(b, fd->disp, fs->disp);
+            } else {
+                emit_copy_slot(b, &alloc.slots[local_count + in->dst],
+                               &alloc.slots[in->src1]);
+            }
             break;
         case LI_IR_STORE:
             if (in->src1 < 0 || in->src1 >= local_count ||
                 !temp_ok(in->src2, temp_count)) {
                 goto fail;
             }
-            emit_copy_slot(b, &alloc.slots[in->src1],
-                           &alloc.slots[local_count + in->src2]);
+            if ((in->flags & LI_IR_FLAG_FLOAT) != 0) {
+                const x64_loc *fd = &alloc.slots[in->src1];
+                const x64_loc *fs = &alloc.slots[local_count + in->src2];
+                if (fd->kind != X64_LOC_STACK ||
+                    fs->kind != X64_LOC_STACK) {
+                    goto fail;
+                }
+                emit_copy_f64_slots(b, fd->disp, fs->disp);
+            } else {
+                emit_copy_slot(b, &alloc.slots[in->src1],
+                               &alloc.slots[local_count + in->src2]);
+            }
             break;
         case LI_IR_MOVE:
             if (!temp_ok(in->dst, temp_count) ||
                 !temp_ok(in->src1, temp_count)) {
                 goto fail;
             }
-            emit_copy_slot(b, &alloc.slots[local_count + in->dst],
-                           &alloc.slots[local_count + in->src1]);
+            if ((in->flags & LI_IR_FLAG_FLOAT) != 0) {
+                const x64_loc *fd = &alloc.slots[local_count + in->dst];
+                const x64_loc *fs = &alloc.slots[local_count + in->src1];
+                if (fd->kind != X64_LOC_STACK ||
+                    fs->kind != X64_LOC_STACK) {
+                    goto fail;
+                }
+                emit_copy_f64_slots(b, fd->disp, fs->disp);
+            } else {
+                emit_copy_slot(b, &alloc.slots[local_count + in->dst],
+                               &alloc.slots[local_count + in->src1]);
+            }
             break;
         case LI_IR_UNARY: {
             if (!temp_ok(in->dst, temp_count) ||
@@ -1509,6 +1702,21 @@ static bool emit_function(x64_builder *b, size_t fn_index)
             }
             x64_loc *udst = &alloc.slots[local_count + in->dst];
             const x64_loc *usrc = &alloc.slots[local_count + in->src1];
+            if ((in->flags & LI_IR_FLAG_FLOAT) != 0) {
+                if (in->imm != LI_TT_MINUS ||
+                    udst->kind != X64_LOC_STACK ||
+                    usrc->kind != X64_LOC_STACK) {
+                    goto fail;
+                }
+                emit_load_rbp64_to_reg(b, X64_SCRATCH_EAX, usrc->disp);
+                emit_mov_r64_imm(b, X64_SCRATCH_ECX,
+                                 0x8000000000000000ULL);
+                emit_u8(b, 0x48);
+                emit_u8(b, 0x31);
+                emit_u8(b, 0xC8);
+                emit_store_reg64_to_rbp(b, X64_SCRATCH_EAX, udst->disp);
+                break;
+            }
             if (udst->kind == X64_LOC_REG) {
                 if (usrc->kind == X64_LOC_REG) {
                     if (usrc->reg != udst->reg) {
@@ -1554,6 +1762,38 @@ static bool emit_function(x64_builder *b, size_t fn_index)
             x64_loc *bdst = &alloc.slots[local_count + in->dst];
             const x64_loc *bs1 = &alloc.slots[local_count + in->src1];
             const x64_loc *bs2 = &alloc.slots[local_count + in->src2];
+            if ((in->flags & LI_IR_FLAG_FLOAT) != 0) {
+                if (bs1->kind != X64_LOC_STACK ||
+                    bs2->kind != X64_LOC_STACK) {
+                    goto fail;
+                }
+                emit_movsd_xmm_from_rbp(b, 0, bs1->disp);
+                emit_movsd_xmm_from_rbp(b, 1, bs2->disp);
+                bool cmp = in->imm == LI_TT_EQEQ || in->imm == LI_TT_NE ||
+                           in->imm == LI_TT_LT || in->imm == LI_TT_LE ||
+                           in->imm == LI_TT_GT || in->imm == LI_TT_GE;
+                if (cmp) {
+                    if (!emit_fcmp_to_eax(b, in->imm)) {
+                        goto fail;
+                    }
+                    emit_store_reg_to_slot(b, bdst, X64_SCRATCH_EAX);
+                    break;
+                }
+                uint8_t sse_op = 0;
+                switch (in->imm) {
+                case LI_TT_PLUS: sse_op = 0x58; break;
+                case LI_TT_MINUS: sse_op = 0x5C; break;
+                case LI_TT_STAR: sse_op = 0x59; break;
+                case LI_TT_SLASH: sse_op = 0x5E; break;
+                default: goto fail;
+                }
+                emit_sse_xmm0_xmm1(b, sse_op);
+                if (bdst->kind != X64_LOC_STACK) {
+                    goto fail;
+                }
+                emit_movsd_rbp_from_xmm(b, bdst->disp, 0);
+                break;
+            }
             if ((in->imm == LI_TT_SLASH || in->imm == LI_TT_PERCENT) &&
                 temp_const != NULL && temp_const[in->src2] == 1 &&
                 temp_value[in->src2] > 0) {
@@ -1670,6 +1910,17 @@ static bool emit_function(x64_builder *b, size_t fn_index)
                 }
             }
             const li_fn *callee_src = &program->fns[callee];
+            bool callee_ret_float = is_f64_type(callee_src->return_type);
+            if (li_ffi_fn_is_c_abi(callee_src)) {
+                if (callee_ret_float) {
+                    goto fail;
+                }
+                for (size_t pa = 0; pa < callee_src->param_count; pa++) {
+                    if (is_f64_type(callee_src->params[pa].type)) {
+                        goto fail;
+                    }
+                }
+            }
             char callee_sym[192];
             li_ffi_fn_symbol(callee_src, callee_sym, sizeof(callee_sym));
             if (li_ffi_fn_is_c_abi(callee_src)) {
@@ -1726,9 +1977,17 @@ static bool emit_function(x64_builder *b, size_t fn_index)
                 if (total != 0) {
                     emit_stack_adjust(b, false, total);
                 }
-                emit_store_reg_to_slot(
-                    b, &alloc.slots[local_count + in->dst],
-                    X64_SCRATCH_EAX);
+                if (callee_ret_float) {
+                    const x64_loc *cd = &alloc.slots[local_count + in->dst];
+                    if (cd->kind != X64_LOC_STACK) {
+                        goto fail;
+                    }
+                    emit_store_reg64_to_rbp(b, X64_SCRATCH_EAX, cd->disp);
+                } else {
+                    emit_store_reg_to_slot(
+                        b, &alloc.slots[local_count + in->dst],
+                        X64_SCRATCH_EAX);
+                }
                 break;
             }
             uint32_t arg_bytes = (uint32_t)((uint32_t)in->arg_count * 8u);
@@ -1737,7 +1996,17 @@ static bool emit_function(x64_builder *b, size_t fn_index)
             for (int a = 0; a < in->arg_count; a++) {
                 const x64_loc *argloc =
                     &alloc.slots[local_count + in->args[a]];
-                if (argloc->kind == X64_LOC_REG) {
+                bool arg_float = (size_t)a < callee_src->param_count &&
+                                 is_f64_type(callee_src->params[a].type);
+                if (arg_float) {
+                    if (argloc->kind != X64_LOC_STACK) {
+                        goto fail;
+                    }
+                    emit_load_rbp64_to_reg(b, X64_SCRATCH_EAX, argloc->disp);
+                    static const uint8_t st64_rsp[] = {0x48, 0x89, 0x84, 0x24};
+                    emit_raw(b, st64_rsp, sizeof(st64_rsp));
+                    emit_u32(b, (uint32_t)a * 8u);
+                } else if (argloc->kind == X64_LOC_REG) {
                     emit_store_reg_rsp(b, argloc->reg, (uint32_t)a * 8u);
                 } else {
                     emit_load_rbp_to_reg(b, X64_SCRATCH_EAX, argloc->disp);
@@ -1775,8 +2044,17 @@ static bool emit_function(x64_builder *b, size_t fn_index)
                 goto fail;
             }
             emit_stack_adjust(b, false, area);
-            emit_store_reg_to_slot(
-                b, &alloc.slots[local_count + in->dst], X64_SCRATCH_EAX);
+            if (callee_ret_float) {
+                const x64_loc *cd = &alloc.slots[local_count + in->dst];
+                if (cd->kind != X64_LOC_STACK) {
+                    goto fail;
+                }
+                emit_store_reg64_to_rbp(b, X64_SCRATCH_EAX, cd->disp);
+            } else {
+                emit_store_reg_to_slot(
+                    b, &alloc.slots[local_count + in->dst],
+                    X64_SCRATCH_EAX);
+            }
             break;
         }
         case LI_IR_LABEL:
@@ -1864,6 +2142,12 @@ static bool emit_function(x64_builder *b, size_t fn_index)
             if (in->src1 < 0) {
                 static const uint8_t xor_eax[] = {0x31, 0xC0};
                 emit_raw(b, xor_eax, sizeof(xor_eax));
+            } else if ((in->flags & LI_IR_FLAG_FLOAT) != 0) {
+                const x64_loc *rl = &alloc.slots[local_count + in->src1];
+                if (rl->kind != X64_LOC_STACK) {
+                    goto fail;
+                }
+                emit_load_rbp64_to_reg(b, X64_SCRATCH_EAX, rl->disp);
             } else {
                 emit_load_slot_to_reg(
                     b, &alloc.slots[local_count + in->src1],
@@ -1923,7 +2207,8 @@ static bool emit_function(x64_builder *b, size_t fn_index)
     free(temp_needed);
     free(skip_insn);
     free(fuse_insn);
-    free(alloc.slots);
+    free(alloc.is_float);
+        free(alloc.slots);
     return !b->oom;
 
 fail:
@@ -1934,7 +2219,8 @@ fail:
     free(temp_needed);
     free(skip_insn);
     free(fuse_insn);
-    free(alloc.slots);
+    free(alloc.is_float);
+        free(alloc.slots);
     return false;
 }
 

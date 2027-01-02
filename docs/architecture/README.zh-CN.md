@@ -62,7 +62,7 @@
 
 规范覆盖的语言表面大于当前编译器。以下由仓库测试套件验证：
 
-- 前端支持 `i32`/`bool`/`()`、函数、`let`/`if`/`while`/`return`、模块、`extern`/`@export`/`@link_name`/`@link`/`@abort_on_unwind`、`@bilingual` 与双语文档注释；结构体、浮点执行、完整数组/字符串与泛型尚未在当前编译器中实现。
+- 编译器支持 `i32`/`bool`/`()`/`f64`、函数、`let`/`if`/`while`/`return`、模块、`extern`/`@export`/`@link_name`/`@link`/`@abort_on_unwind`、`@bilingual` 与双语文档注释。`f64` 算术、比较、参数与返回值已在 x86_64 Linux 与测试用解释器中实现；`f32`、结构体、完整数组/字符串与泛型尚未在当前编译器中实现。
 - 原生代码生成与链接在 x86_64 Linux 上经过测试；aarch64、riscv64、armv7 与 thumbv7em 具备用于交叉目标格式/冒烟检查的后端。Tier 2/3 目标尚未全部在真实硬件上运行测试。
 - C 标准库/POSIX 兼容对象实现了[标准库规范 §3–§4](../specification/stdlib/README.zh-CN.md)中的符号清单；其他接口（含 `FILE*` 流）未实现。
 - 能力沙箱使用 seccomp-BPF，仅在 x86_64 Linux 可用；其他宿主报告错误而非静默降级。

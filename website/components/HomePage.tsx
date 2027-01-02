@@ -124,7 +124,7 @@ const COPY = {
     sourceLabel: "From source",
     boundaryTitle: "Implementation boundary",
     boundaryBody:
-      "The compiler implements a subset of the language specification: i32, bool, unit, functions, let/if/while/return, modules, and FFI declarations. Structs, floating-point execution, full arrays and strings, and generics are specified but not yet implemented.",
+      "The compiler implements a subset of the language specification: i32, bool, unit, f64 (arithmetic, comparisons, parameters, and returns on x86_64 Linux), functions, let/if/while/return, modules, and FFI declarations. f32, structs, full arrays and strings, and generics are specified but not yet implemented.",
     boundaryLink: "Read the implementation boundary",
     advantagesKicker: "Why li",
     advantagesTitle: "What li does differently from mainstream languages.",
@@ -214,7 +214,7 @@ const COPY = {
       ],
       [
         "Language and ecosystem scope",
-        "Language subset: structs, floating-point execution, full arrays/strings, and generics are specified but not implemented; 134 official library packages.",
+        "Language subset: f64 arithmetic, comparisons, parameters, and returns work on x86_64 Linux; f32, structs, full arrays/strings, and generics are specified but not implemented; 134 official library packages.",
         "Mature, complete languages with large ecosystems.",
       ],
       [
@@ -393,7 +393,7 @@ const COPY = {
     sourceLabel: "从源码构建",
     boundaryTitle: "实现边界",
     boundaryBody:
-      "编译器实现了语言规范的一个子集：i32、bool、unit、函数、let/if/while/return、模块与 FFI 声明。结构体、浮点执行、完整数组与字符串以及泛型已在规范中定义，但尚未实现。",
+      "编译器实现了语言规范的一个子集：i32、bool、unit、f64（在 x86_64 Linux 上支持算术、比较、参数与返回值）、函数、let/if/while/return、模块与 FFI 声明。f32、结构体、完整数组与字符串以及泛型已在规范中定义，但尚未实现。",
     boundaryLink: "阅读实现边界",
     advantagesKicker: "为什么是 li",
     advantagesTitle: "li 与主流语言的不同之处。",
@@ -483,7 +483,7 @@ const COPY = {
       ],
       [
         "语言与生态范围",
-        "语言子集：结构体、浮点执行、完整数组/字符串与泛型已在规范中定义但尚未实现；官方库包 134 个。",
+        "语言子集：f64 算术、比较、参数与返回值已在 x86_64 Linux 实现；f32、结构体、完整数组/字符串与泛型已在规范中定义但尚未实现；官方库包 134 个。",
         "成熟完整的语言与庞大生态。",
       ],
       [
