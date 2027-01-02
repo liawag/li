@@ -101,7 +101,6 @@ Note: these release binaries are host builds of the `li` compiler itself. The M4
 
 - Compiler and core toolchain: Apache-2.0 (see [`LICENSE`](LICENSE)).
 - Standard library: permissive (Apache-2.0 OR MIT, dual-licensed).
-- Commercial layer: separately licensed; pricing undecided.
 
 Package signing and supply-chain auditing are never paywalled.
 

@@ -102,7 +102,6 @@ CI（`.github/workflows/ci.yml`）是单一工作流：一个 `ubuntu-26.04` run
 
 - 编译器与核心工具链：Apache-2.0（见 [`LICENSE`](LICENSE)）。
 - 标准库：宽松许可（Apache-2.0 OR MIT，双许可）。
-- 商业层：独立授权；价格未定案。
 
 包签名与供应链审计不设付费墙。
 
