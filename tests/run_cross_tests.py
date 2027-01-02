@@ -229,6 +229,12 @@ def main():
                     skipped += 1
                 continue
             if key == "native":
+                # 中文：本机默认目标为 Linux ELF；非 Linux 宿主（如 macOS）无法直接执行 ELF，仅保留编译与格式校验。
+                # English: The default native target is Linux ELF; non-Linux hosts (such as macOS)
+                #          cannot execute ELF directly, so keep compile and format checks only.
+                if sys.platform != "linux":
+                    skipped += 1
+                    continue
                 got = subprocess.run([out]).returncode
             elif key == "freebsd":
                 if QEMU[key] is None:
