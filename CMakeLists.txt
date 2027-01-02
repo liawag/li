@@ -20,6 +20,7 @@ add_library(li_core STATIC
     src/parser.c
     src/sema.c
     src/ir.c
+    src/cache.c
     src/opt.c
     src/inline.c
     src/ast_dump.c
@@ -81,6 +82,10 @@ add_test(NAME test_x86_64 COMMAND test_x86_64)
 add_executable(test_progress tests/test_progress.c)
 target_link_libraries(test_progress PRIVATE li_core)
 add_test(NAME test_progress COMMAND test_progress)
+
+add_executable(test_cache tests/test_cache.c)
+target_link_libraries(test_cache PRIVATE li_core)
+add_test(NAME test_cache COMMAND test_cache)
 
 if(UNIX)
     add_test(NAME e2e

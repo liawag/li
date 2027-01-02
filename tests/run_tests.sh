@@ -128,8 +128,9 @@ else
     fail=$((fail + 1))
 fi
 
-# 中文：非终端默认不输出进度；--progress 在非终端逐阶段打印百分比，并按 --lang 切换中英文文本。
-# English: Progress is off by default when not a terminal; --progress prints per-stage percentages and switches Chinese/English text via --lang.
+# 中文：非终端默认不输出进度；--progress 在非终端逐阶段打印百分比，并按 --lang 切换中英文文本。先清理上一轮遗留的缓存文件，确保走冷编译路径。
+# English: Progress is off by default when not a terminal; --progress prints per-stage percentages and switches Chinese/English text via --lang. Stale cache files are removed first so the cold path is exercised.
+rm -f "$OUT/progress_default.liinc" "$OUT/progress_en.liinc" "$OUT/progress_zh.liinc"
 set +e
 default_progress_out=$("$LI" build "$CASES/return42.li" -o "$OUT/progress_default" 2>&1)
 default_progress_status=$?
@@ -162,6 +163,76 @@ if PATH=/nonexistent "$LI" build "$CASES/return42.li" -o "$OUT/return42_nopath" 
     pass=$((pass + 1))
 else
     echo "FAIL build_without_path"
+    fail=$((fail + 1))
+fi
+
+# 中文：增量编译缓存：首次冷建写缓存；源码未变时整图命中；修改单个函数体后按 IR 哈希复用其余函数并保证语义不变；--no-cache 关闭缓存。
+# English: Incremental-compile cache: the first cold build writes the cache; an unchanged source hits the whole image; editing one function body reuses the rest by IR hash with unchanged semantics; --no-cache disables the cache.
+incr_dir="$OUT/incr"
+rm -rf "$incr_dir"
+mkdir -p "$incr_dir"
+cat > "$incr_dir/a.li" <<'LI_SRC'
+@entry(main)
+pub fn main() -> i32 {
+    let mut x: i32 = 0;
+    let mut i: i32 = 0;
+    while i < 10 {
+        x = x + add1(i);
+        i = i + 1;
+    }
+    if x / 7 == 9 { return x % 100; }
+    return 200;
+}
+priv fn add1(v: i32) -> i32 {
+    return v + 1;
+}
+LI_SRC
+incr_fail=0
+# 中文：expect_run <程序> <期望退出码>：直接核对退出码而非 stdout。
+# English: expect_run <binary> <expected exit>: checks the exit code, not stdout.
+expect_run() {
+    "$1"
+    [ $? -eq "$2" ]
+}
+if "$LI" build "$incr_dir/a.li" -o "$incr_dir/a.bin" &&
+   "$LI" build --progress "$incr_dir/a.li" -o "$incr_dir/a.bin" 2> "$incr_dir/img.log" &&
+   printf '%s' "$(cat "$incr_dir/img.log")" | grep -q 'cache: image hit' &&
+   expect_run "$incr_dir/a.bin" 200; then
+    :
+else
+    incr_fail=$((incr_fail + 1))
+fi
+# 中文：原地修改 add1 的函数体（v + 1 -> v + 2）并在同一输出路径重建：内联使调用方 IR 一并失效（缓存键按优化后 IR 哈希，正确性优先），语义变为 65。
+# English: edit add1's body in place (v + 1 -> v + 2) and rebuild to the same output path: inlining also invalidates callers' IR (the cache key is the optimized-IR hash, correctness first), and semantics change to 65.
+sed -i 's/return v + 1;/return v + 2;/' "$incr_dir/a.li"
+if "$LI" build --progress "$incr_dir/a.li" -o "$incr_dir/a.bin" 2> "$incr_dir/incr.log" &&
+   printf '%s' "$(cat "$incr_dir/incr.log")" | grep -q 'cache: [0-9]*/2 functions reused' &&
+   expect_run "$incr_dir/a.bin" 65; then
+    :
+else
+    incr_fail=$((incr_fail + 1))
+fi
+# 中文：再次重建（源码未变）必须整图命中且产物一致。
+# English: rebuilding again (unchanged source) must hit the whole image and produce the same artifact.
+if "$LI" build --progress "$incr_dir/a.li" -o "$incr_dir/a.bin" 2> "$incr_dir/img2.log" &&
+   printf '%s' "$(cat "$incr_dir/img2.log")" | grep -q 'cache: image hit' &&
+   expect_run "$incr_dir/a.bin" 65; then
+    :
+else
+    incr_fail=$((incr_fail + 1))
+fi
+if "$LI" build --no-cache "$incr_dir/a.li" -o "$incr_dir/c.bin" &&
+   expect_run "$incr_dir/c.bin" 65 &&
+   [ ! -e "$incr_dir/c.bin.liinc" ]; then
+    :
+else
+    incr_fail=$((incr_fail + 1))
+fi
+if [ "$incr_fail" -eq 0 ]; then
+    echo "PASS build_cache"
+    pass=$((pass + 1))
+else
+    echo "FAIL build_cache: $incr_fail sub-checks failed"
     fail=$((fail + 1))
 fi
 

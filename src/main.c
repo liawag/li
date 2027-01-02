@@ -4,6 +4,7 @@
 #define _POSIX_C_SOURCE 200809L
 #endif
 #include "li/base.h"
+#include "li/cache.h"
 #include "li/codegen.h"
 #include "li/inline.h"
 #include "li/ir.h"
@@ -46,7 +47,7 @@ static void usage(FILE *out)
             "  li check [--lang zh-CN|en] <file.li>\n"
             "  li ast <file.li>\n"
             "  li ir <file.li>\n"
-            "  li build [--lang zh-CN|en] [--progress|--no-progress] <file.li> -o <output>\n");
+            "  li build [--lang zh-CN|en] [--progress|--no-progress] [--no-cache] <file.li> -o <output>\n");
 }
 
 /* 中文：判断 stderr 是否连接到交互式终端；终端下默认显示编译进度，重定向时默认静默。 */
@@ -384,6 +385,7 @@ static int cmd_build(int argc, char **argv)
     const char *output = NULL;
     bool stderr_tty = stderr_is_tty();
     bool show_progress = stderr_tty;
+    bool cache_enabled = true;
     for (int i = 0; i < argc; i++) {
         if (strcmp(argv[i], "--lang") == 0 && i + 1 < argc) {
             lang = argv[++i];
@@ -393,6 +395,8 @@ static int cmd_build(int argc, char **argv)
             show_progress = true;
         } else if (strcmp(argv[i], "--no-progress") == 0) {
             show_progress = false;
+        } else if (strcmp(argv[i], "--no-cache") == 0) {
+            cache_enabled = false;
         } else if (argv[i][0] != '-') {
             path = argv[i];
         } else {
@@ -405,8 +409,53 @@ static int cmd_build(int argc, char **argv)
         return 2;
     }
     bool zh = strcmp(lang, "zh-CN") == 0;
+    /* 中文：缓存文件 <output>.liinc 与输出同目录，属于输出写入范围；缺席或损坏时静默回退冷编译。 */
+    /* English: the cache file <output>.liinc lives next to the output within the output-write scope; a missing or corrupt cache silently falls back to a cold compile. */
+    char *cache_path = (char *)malloc(strlen(output) + 8);
+    if (cache_path == NULL) {
+        return 2;
+    }
+    sprintf(cache_path, "%s.liinc", output);
+    uint64_t options_hash =
+        li_fnv1a64((const uint8_t *)LI_VERSION, strlen(LI_VERSION));
+    li_cache cache;
+    memset(&cache, 0, sizeof(cache));
+    bool cache_loaded = false;
+    if (cache_enabled) {
+        cache_loaded = li_cache_load(cache_path, &cache);
+    }
+    bool reuse = cache_loaded && cache.options_hash == options_hash;
     li_progress progress;
     li_progress_init(&progress, stderr, show_progress, stderr_tty, zh);
+    /* 中文：先计算源码哈希；源码未变且缓存有效时直接复用整图，跳过全部编译阶段。 */
+    /* English: hash the source first; when the source is unchanged and the cache is valid, reuse the whole image and skip every compile stage. */
+    char *src0 = NULL;
+    size_t len0 = 0;
+    bool have_src = read_file(path, &src0, &len0);
+    uint64_t source_hash =
+        have_src ? li_fnv1a64((const uint8_t *)src0, len0) : 0;
+    free(src0);
+    if (have_src && reuse && cache.source_hash == source_hash &&
+        cache.image != NULL && cache.image_len != 0) {
+        li_progress_step(&progress, 98, "写入输出", "writing output");
+        bool ok = write_file(output, cache.image, cache.image_len, true);
+        if (!ok) {
+            li_progress_stop(&progress);
+            fprintf(stderr, "%s: %s\n", output,
+                    zh ? "无法写入输出文件" : "cannot write output file");
+            li_cache_free(&cache);
+            free(cache_path);
+            return 2;
+        }
+        li_progress_finish(&progress, "完成", "done");
+        if (show_progress) {
+            fprintf(stderr, "%s\n",
+                    zh ? "缓存：整图命中" : "cache: image hit");
+        }
+        li_cache_free(&cache);
+        free(cache_path);
+        return 0;
+    }
     frontend fe;
     size_t diags = run_frontend_ex(&fe, path, zh, &progress);
     if (diags != 0) {
@@ -418,6 +467,8 @@ static int cmd_build(int argc, char **argv)
         li_progress_stop(&progress);
         fprintf(stderr, "%s\n", zh ? "缺少入口函数" : "missing entry function");
         frontend_free(&fe);
+        li_cache_free(&cache);
+        free(cache_path);
         return 2;
     }
     /* 中文：IR 降低、内联与优化各自使用独立区域，前阶段可尽早整体释放；函数体 AST 与签名/类型分置，降低后即可丢弃函数体。 */
@@ -435,6 +486,8 @@ static int cmd_build(int argc, char **argv)
         li_arena_destroy(&inline_arena);
         li_arena_destroy(&opt_arena);
         frontend_free(&fe);
+        li_cache_free(&cache);
+        free(cache_path);
         return 2;
     }
     li_progress_step(&progress, 55, "IR 降低", "IR lowering");
@@ -451,6 +504,8 @@ static int cmd_build(int argc, char **argv)
         li_arena_destroy(&inline_arena);
         li_arena_destroy(&opt_arena);
         frontend_free(&fe);
+        li_cache_free(&cache);
+        free(cache_path);
         return 2;
     }
     /* 中文：函数体 AST 已完全降低进 IR，立即释放该区域（约 240MB/100 万行），仅保留函数签名与类型信息。 */
@@ -471,6 +526,8 @@ static int cmd_build(int argc, char **argv)
         li_arena_destroy(&inline_arena);
         li_arena_destroy(&opt_arena);
         frontend_free(&fe);
+        li_cache_free(&cache);
+        free(cache_path);
         return 2;
     }
     module = inlined;
@@ -482,6 +539,8 @@ static int cmd_build(int argc, char **argv)
         li_arena_destroy(&inline_arena);
         li_arena_destroy(&opt_arena);
         frontend_free(&fe);
+        li_cache_free(&cache);
+        free(cache_path);
         return 2;
     }
     /* 中文：优化输出已完整复制到 opt_arena，降低与内联区域可以释放。 */
@@ -490,6 +549,41 @@ static int cmd_build(int argc, char **argv)
     li_arena_destroy(&inline_arena);
     /* 中文：M4 生成路径：IR -> 自研 x86_64 对象 -> 自研启动/运行时对象 -> 自研链接器 -> 静态 ELF；不调用系统 C 工具链。 */
     /* English: M4 generation path: IR -> self-built x86_64 object -> self-built startup/runtime objects -> self-built linker -> static ELF; no system C toolchain is invoked. */
+    /* 中文：缓存可用时按函数拆分对象，以“优化后 IR 哈希”复用未变函数的机器码；无缓存时走整程序对象路径。 */
+    /* English: with a usable cache, split objects per function and reuse unchanged functions' machine code keyed by the optimized-IR hash; without a cache use the whole-program object path. */
+    size_t fn_count = module.fn_count;
+    bool split_mode = reuse && fn_count != 0;
+    li_object *fn_objs = NULL;
+    uint8_t *need = NULL;
+    uint8_t *decoded = NULL;
+    size_t cache_hits = 0;
+    if (split_mode) {
+        fn_objs = (li_object *)calloc(fn_count, sizeof(li_object));
+        need = (uint8_t *)calloc(fn_count, sizeof(uint8_t));
+        decoded = (uint8_t *)calloc(fn_count, sizeof(uint8_t));
+        if (fn_objs == NULL || need == NULL || decoded == NULL) {
+            li_progress_stop(&progress);
+            fprintf(stderr, "%s\n", zh ? "内存不足" : "out of memory");
+            free(fn_objs);
+            free(need);
+            free(decoded);
+            li_arena_destroy(&opt_arena);
+            frontend_free(&fe);
+            li_cache_free(&cache);
+            free(cache_path);
+            return 2;
+        }
+        for (size_t i = 0; i < fn_count; i++) {
+            const li_ir_function *ifn = &module.fns[i];
+            if (li_cache_find(&cache, ifn->name, ifn->name_len,
+                              li_hash_ir_function(ifn), &fn_objs[i])) {
+                decoded[i] = 1;
+                cache_hits++;
+            } else {
+                need[i] = 1;
+            }
+        }
+    }
     li_object program_obj;
     li_object startup_obj;
     li_object runtime_obj;
@@ -500,25 +594,65 @@ static int cmd_build(int argc, char **argv)
     memset(&image, 0, sizeof(image));
     const li_fn *entry = &fe.parse.program.fns[entry_fn];
     li_progress_step(&progress, 81, "代码生成", "code generation");
-    bool built = li_x86_64_codegen_object(&fe.parse.program, &module,
-                                          &program_obj);
+    bool built;
+    if (split_mode) {
+        built = li_x86_64_codegen_objects(&fe.parse.program, &module, need,
+                                          fn_objs);
+    } else {
+        built = li_x86_64_codegen_object(&fe.parse.program, &module,
+                                         &program_obj);
+    }
     if (built) {
         built = li_x86_64_runtime_objects(entry->name, entry->len,
                                           &startup_obj, &runtime_obj);
     }
-    /* 中文：目标码已生成，IR 与前端数据都不再需要；链接前释放它们，让峰值内存只保留对象与最终镜像。 */
-    /* English: Machine code is generated, so neither IR nor frontend data is needed; release both before linking so peak memory holds only objects and the final image. */
-    li_arena_destroy(&opt_arena);
-    frontend_free(&fe);
     if (built) {
         li_progress_step(&progress, 93, "链接", "linking");
-        const li_object *objects[3] = {&startup_obj, &program_obj,
-                                       &runtime_obj};
-        built = li_link_objects(objects, 3, "_start", &image);
+        if (split_mode) {
+            const li_object **objs = (const li_object **)malloc(
+                (fn_count + 2) * sizeof(*objs));
+            if (objs == NULL) {
+                built = false;
+            } else {
+                objs[0] = &startup_obj;
+                for (size_t i = 0; i < fn_count; i++) {
+                    objs[i + 1] = &fn_objs[i];
+                }
+                objs[fn_count + 1] = &runtime_obj;
+                built = li_link_objects(objs, fn_count + 2, "_start", &image);
+                free(objs);
+            }
+        } else {
+            const li_object *objects[3] = {&startup_obj, &program_obj,
+                                           &runtime_obj};
+            built = li_link_objects(objects, 3, "_start", &image);
+        }
     }
-    li_object_free(&program_obj);
+    /* 中文：先保存缓存（IR 与对象此刻仍存活），再统一释放对象、IR 与前端数据。 */
+    /* English: save the cache first (IR and objects are still alive here), then release objects, IR, and frontend data uniformly. */
+    bool saved = false;
+    if (built && cache_enabled) {
+        saved = li_cache_save(cache_path, source_hash, options_hash,
+                              image.data, image.size,
+                              split_mode ? &module : NULL,
+                              split_mode ? fn_objs : NULL);
+    }
+    if (split_mode) {
+        for (size_t i = 0; i < fn_count; i++) {
+            if (decoded[i] != 0 || need[i] != 0) {
+                li_object_free(&fn_objs[i]);
+            }
+        }
+        free(fn_objs);
+        free(need);
+        free(decoded);
+    } else {
+        li_object_free(&program_obj);
+    }
     li_object_free(&startup_obj);
     li_object_free(&runtime_obj);
+    li_arena_destroy(&opt_arena);
+    frontend_free(&fe);
     bool wrote = false;
     if (built) {
         li_progress_step(&progress, 98, "写入输出", "writing output");
@@ -528,15 +662,38 @@ static int cmd_build(int argc, char **argv)
     if (!built) {
         li_progress_stop(&progress);
         fprintf(stderr, "%s\n", zh ? "代码生成失败" : "code generation failed");
+        li_cache_free(&cache);
+        free(cache_path);
         return 2;
     }
     if (!wrote) {
         li_progress_stop(&progress);
         fprintf(stderr, "%s: %s\n", output,
                 zh ? "无法写入输出文件" : "cannot write output file");
+        li_cache_free(&cache);
+        free(cache_path);
         return 2;
     }
     li_progress_finish(&progress, "完成", "done");
+    if (show_progress) {
+        if (!cache_enabled) {
+            fprintf(stderr, "%s\n",
+                    zh ? "缓存：已禁用" : "cache: disabled");
+        } else if (!saved) {
+            fprintf(stderr, "%s\n",
+                    zh ? "缓存：写入失败" : "cache: save failed");
+        } else if (split_mode) {
+            fprintf(stderr,
+                    zh ? "缓存：复用 %zu/%zu 个函数\n"
+                       : "cache: %zu/%zu functions reused\n",
+                    cache_hits, fn_count);
+        } else {
+            fprintf(stderr, "%s\n",
+                    zh ? "缓存：未启用（写入整图）" : "cache: image saved");
+        }
+    }
+    li_cache_free(&cache);
+    free(cache_path);
     return 0;
 }
 

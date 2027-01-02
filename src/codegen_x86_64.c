@@ -18,6 +18,7 @@ typedef struct {
     const li_ir_module *module;
     int *fn_symbols;
     size_t fn_count;
+    bool split; /* 中文：按函数拆分对象模式；调用重定位以被调名导入符号解析。 / English: per-function object mode; call relocations resolve via callee-name import symbols. */
     bool oom;
 } x64_builder;
 
@@ -1343,7 +1344,8 @@ static bool emit_function(x64_builder *b, size_t fn_index)
         return false;
     }
     uint32_t fn_start = (uint32_t)b->obj->text.len;
-    b->obj->symbols[b->fn_symbols[fn_index]].offset = fn_start;
+    b->obj->symbols[b->split ? 0 : (size_t)b->fn_symbols[fn_index]]
+        .offset = fn_start;
 
     uint32_t *label_offsets =
         (uint32_t *)malloc((size_t)(label_count + 1) * sizeof(uint32_t));
@@ -1627,8 +1629,24 @@ static bool emit_function(x64_builder *b, size_t fn_index)
             emit_u8(b, 0xE8);
             size_t disp_pos = b->obj->text.len;
             emit_u32(b, 0);
+            int callee_sym = b->fn_symbols[callee];
+            if (b->split) {
+                /* 中文：拆分模式下被调符号按名解析；自递归直接命中本对象内的定义符号。 */
+                /* English: In split mode the callee symbol resolves by name; self-recursion hits this object's own defined symbol. */
+                callee_sym = li_object_find_symbol(b->obj, in->callee,
+                                                   in->callee_len);
+                if (callee_sym < 0) {
+                    callee_sym = li_object_add_symbol(
+                        b->obj, in->callee, in->callee_len,
+                        LI_OBJ_BIND_GLOBAL, LI_OBJ_SEC_UNDEFINED, 0);
+                }
+                if (callee_sym < 0) {
+                    b->oom = true;
+                    goto fail;
+                }
+            }
             if (li_object_add_reloc(b->obj, (uint32_t)disp_pos,
-                                    (uint32_t)b->fn_symbols[callee],
+                                    (uint32_t)callee_sym,
                                     LI_RELOC_X86_64_PC32, -4) < 0) {
                 b->oom = true;
                 goto fail;
@@ -1853,4 +1871,50 @@ fail:
     free(b.fn_symbols);
     li_object_free(out);
     return false;
+}
+
+/* 中文：按函数拆分生成目标对象；select 非空时仅生成 select[i] 非零的函数，未选中的 out_objs[i] 保持调用方原状。 */
+/* English: Emit per-function objects; when select is non-NULL only functions with select[i] nonzero are emitted and unselected out_objs[i] are left untouched. */
+bool li_x86_64_codegen_objects(const li_program *program,
+                               const li_ir_module *module,
+                               const uint8_t *select, li_object *out_objs)
+{
+    if (program == NULL || module == NULL || out_objs == NULL) {
+        return false;
+    }
+    if (module->oom || module->unsupported ||
+        module->fn_count != program->fn_count ||
+        module->entry_fn < 0 ||
+        (size_t)module->entry_fn >= program->fn_count) {
+        return false;
+    }
+    x64_builder b;
+    memset(&b, 0, sizeof(b));
+    b.program = program;
+    b.module = module;
+    b.fn_count = program->fn_count;
+    b.split = true;
+    for (size_t i = 0; i < program->fn_count; i++) {
+        if (select != NULL && select[i] == 0) {
+            continue;
+        }
+        const li_fn *fn = &program->fns[i];
+        if (!signature_supported(fn)) {
+            return false;
+        }
+        li_object *obj = &out_objs[i];
+        li_object_init(obj, LI_OBJ_ARCH_X86_64);
+        b.obj = obj;
+        /* 中文：失败时不在此处释放；已初始化的对象统一由调用方释放。 */
+        /* English: do not free here on failure; initialized objects are freed uniformly by the caller. */
+        if (li_object_add_symbol(obj, fn->name, fn->len,
+                                 LI_OBJ_BIND_GLOBAL, LI_OBJ_SEC_TEXT,
+                                 0) != 0) {
+            return false;
+        }
+        if (!emit_function(&b, i) || b.oom) {
+            return false;
+        }
+    }
+    return true;
 }
