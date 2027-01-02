@@ -18,7 +18,7 @@ This specification defines li quality and release gates: version and tag rules, 
 
 ### 1.3 Versions and Tags
 
-- Versions follow semantic versioning (MAJOR.MINOR.PATCH); release tags are `v<version>` (for example `v1.1.0`). The current release is 1.1.0 with tag `v1.1.0`.
+- Versions follow semantic versioning (MAJOR.MINOR.PATCH); release tags are `v<version>` (for example `v1.2.0`). The current release is 1.2.0 with tag `v1.2.0`.
 - Every release **MUST** increment the version according to SemVer: incompatible changes increment MAJOR, backward-compatible functionality increments MINOR, and backward-compatible fixes, documentation, CI, or tooling increment PATCH. Changes **MUST NOT** accumulate under `[Unreleased]` across releases without a version bump.
 - A release tag **MUST** point to a commit that passes all gates; the version-to-tag mapping is authoritative in repository tags.
 

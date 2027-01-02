@@ -43,7 +43,8 @@ static bool is_basic_type(const li_type *t)
         return false;
     }
     return t->kind == LI_TK_UNIT || t->kind == LI_TK_I32 ||
-           t->kind == LI_TK_BOOL || t->kind == LI_TK_F64;
+           t->kind == LI_TK_BOOL || t->kind == LI_TK_F64 ||
+           t->kind == LI_TK_F32;
 }
 
 static double bits_to_double(int64_t bits)
@@ -58,6 +59,21 @@ static int64_t double_to_bits(double d)
     int64_t bits = 0;
     memcpy(&bits, &d, sizeof(bits));
     return bits;
+}
+
+static float bits_to_float(int64_t bits)
+{
+    uint32_t u = (uint32_t)(bits & 0xFFFFFFFFu);
+    float f = 0.0f;
+    memcpy(&f, &u, sizeof(f));
+    return f;
+}
+
+static int64_t float_to_bits(float f)
+{
+    uint32_t u = 0;
+    memcpy(&u, &f, sizeof(u));
+    return (int64_t)(uint64_t)u;
 }
 
 static bool validate_module(interp_ctx *ctx)
@@ -167,7 +183,9 @@ static bool exec_insn(interp_ctx *ctx, int fn_index, int *pc, int64_t *temps,
         temps[in->dst] = (int64_t)(int32_t)in->imm;
         break;
     case LI_IR_FCONST:
-        temps[in->dst] = (int64_t)in->fimm;
+        temps[in->dst] = (in->flags & LI_IR_FLAG_F32) != 0
+                             ? (int64_t)(in->fimm & 0xFFFFFFFFu)
+                             : (int64_t)in->fimm;
         break;
     case LI_IR_LOAD:
         temps[in->dst] = locals[in->src1];
@@ -184,7 +202,11 @@ static bool exec_insn(interp_ctx *ctx, int fn_index, int *pc, int64_t *temps,
             if (in->imm != LI_TT_MINUS) {
                 return fail_status(ctx, LI_INTERP_UNSUPPORTED);
             }
-            temps[in->dst] = double_to_bits(-bits_to_double(v));
+            if ((in->flags & LI_IR_FLAG_F32) != 0) {
+                temps[in->dst] = float_to_bits(-bits_to_float(v));
+            } else {
+                temps[in->dst] = double_to_bits(-bits_to_double(v));
+            }
         } else if (in->imm == LI_TT_MINUS) {
             if (v == (int64_t)INT32_MIN) {
                 return trap(ctx, "LI-PANIC-0001");
@@ -198,6 +220,26 @@ static bool exec_insn(interp_ctx *ctx, int fn_index, int *pc, int64_t *temps,
         break;
     }
     case LI_IR_BINARY: {
+        if ((in->flags & LI_IR_FLAG_FLOAT) != 0 &&
+            (in->flags & LI_IR_FLAG_F32) != 0) {
+            float a = bits_to_float(temps[in->src1]);
+            float b = bits_to_float(temps[in->src2]);
+            switch (in->imm) {
+            case LI_TT_PLUS: temps[in->dst] = float_to_bits(a + b); break;
+            case LI_TT_MINUS: temps[in->dst] = float_to_bits(a - b); break;
+            case LI_TT_STAR: temps[in->dst] = float_to_bits(a * b); break;
+            case LI_TT_SLASH: temps[in->dst] = float_to_bits(a / b); break;
+            case LI_TT_EQEQ: temps[in->dst] = a == b ? 1 : 0; break;
+            case LI_TT_NE: temps[in->dst] = a != b ? 1 : 0; break;
+            case LI_TT_LT: temps[in->dst] = a < b ? 1 : 0; break;
+            case LI_TT_LE: temps[in->dst] = a <= b ? 1 : 0; break;
+            case LI_TT_GT: temps[in->dst] = a > b ? 1 : 0; break;
+            case LI_TT_GE: temps[in->dst] = a >= b ? 1 : 0; break;
+            default:
+                return fail_status(ctx, LI_INTERP_UNSUPPORTED);
+            }
+            break;
+        }
         if ((in->flags & LI_IR_FLAG_FLOAT) != 0) {
             double a = bits_to_double(temps[in->src1]);
             double b = bits_to_double(temps[in->src2]);

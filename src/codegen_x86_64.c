@@ -57,12 +57,13 @@ typedef struct {
 static bool basic_type(const li_type *t)
 {
     return t != NULL && (t->kind == LI_TK_UNIT || t->kind == LI_TK_I32 ||
-                         t->kind == LI_TK_BOOL || t->kind == LI_TK_F64);
+                         t->kind == LI_TK_BOOL || t->kind == LI_TK_F64 ||
+                         t->kind == LI_TK_F32);
 }
 
-static bool is_f64_type(const li_type *t)
+static bool is_float_type(const li_type *t)
 {
-    return t != NULL && t->kind == LI_TK_F64;
+    return t != NULL && (t->kind == LI_TK_F64 || t->kind == LI_TK_F32);
 }
 
 static bool signature_supported(const li_fn *fn)
@@ -455,11 +456,46 @@ static void emit_ucomisd_xmm0_xmm1(x64_builder *b)
     emit_u8(b, 0xC1);
 }
 
-/* 中文：浮点比较结果按 IEEE 语义写入 eax（0/1），NaN 参与时 ==、<、<=、>、>= 为假，!= 为真。 */
-/* English: Write the IEEE comparison result to eax (0/1); with NaN, ==, <, <=, >, >= are false and != is true. */
-static bool emit_fcmp_to_eax(x64_builder *b, uint32_t op)
+static void emit_movss_xmm_from_rbp(x64_builder *b, int xmm, int32_t disp)
 {
-    emit_ucomisd_xmm0_xmm1(b);
+    emit_u8(b, 0xF3);
+    emit_u8(b, 0x0F);
+    emit_u8(b, 0x10);
+    emit_u8(b, (uint8_t)(0x85u | ((unsigned)(xmm & 7) << 3)));
+    emit_i32(b, disp);
+}
+
+static void emit_movss_rbp_from_xmm(x64_builder *b, int32_t disp, int xmm)
+{
+    emit_u8(b, 0xF3);
+    emit_u8(b, 0x0F);
+    emit_u8(b, 0x11);
+    emit_u8(b, (uint8_t)(0x85u | ((unsigned)(xmm & 7) << 3)));
+    emit_i32(b, disp);
+}
+
+static void emit_sse_ss_xmm0_xmm1(x64_builder *b, uint8_t opcode)
+{
+    emit_u8(b, 0xF3);
+    emit_u8(b, 0x0F);
+    emit_u8(b, opcode);
+    emit_u8(b, 0xC1);
+}
+
+static void emit_ucomiss_xmm0_xmm1(x64_builder *b)
+{
+    emit_u8(b, 0x0F);
+    emit_u8(b, 0x2E);
+    emit_u8(b, 0xC1);
+}
+
+static bool emit_fcmp_to_eax_typed(x64_builder *b, uint32_t op, bool is_f32)
+{
+    if (is_f32) {
+        emit_ucomiss_xmm0_xmm1(b);
+    } else {
+        emit_ucomisd_xmm0_xmm1(b);
+    }
     switch (op) {
     case LI_TT_EQEQ:
         emit_u8(b, 0x0F); emit_u8(b, 0x94); emit_u8(b, 0xC0);
@@ -1578,7 +1614,7 @@ static bool emit_function(x64_builder *b, size_t fn_index)
             return false;
         }
         const x64_loc *pslot = &alloc.slots[slot];
-        if (is_f64_type(src->params[i].type)) {
+        if (is_float_type(src->params[i].type)) {
             int disp = c_abi_fn ? (16 + 8 * ((int)i - 6)) : (16 + 8 * (int)i);
             emit_load_rbp64_to_reg(b, X64_SCRATCH_EAX, (int32_t)disp);
             emit_store_reg64_to_rbp(b, X64_SCRATCH_EAX, pslot->disp);
@@ -1709,11 +1745,18 @@ static bool emit_function(x64_builder *b, size_t fn_index)
                     goto fail;
                 }
                 emit_load_rbp64_to_reg(b, X64_SCRATCH_EAX, usrc->disp);
-                emit_mov_r64_imm(b, X64_SCRATCH_ECX,
-                                 0x8000000000000000ULL);
-                emit_u8(b, 0x48);
-                emit_u8(b, 0x31);
-                emit_u8(b, 0xC8);
+                if ((in->flags & LI_IR_FLAG_F32) != 0) {
+                    emit_u8(b, 0xB9);
+                    emit_u32(b, 0x80000000u);
+                    emit_u8(b, 0x31);
+                    emit_u8(b, 0xC8);
+                } else {
+                    emit_mov_r64_imm(b, X64_SCRATCH_ECX,
+                                     0x8000000000000000ULL);
+                    emit_u8(b, 0x48);
+                    emit_u8(b, 0x31);
+                    emit_u8(b, 0xC8);
+                }
                 emit_store_reg64_to_rbp(b, X64_SCRATCH_EAX, udst->disp);
                 break;
             }
@@ -1767,13 +1810,19 @@ static bool emit_function(x64_builder *b, size_t fn_index)
                     bs2->kind != X64_LOC_STACK) {
                     goto fail;
                 }
-                emit_movsd_xmm_from_rbp(b, 0, bs1->disp);
-                emit_movsd_xmm_from_rbp(b, 1, bs2->disp);
+                bool is_f32 = (in->flags & LI_IR_FLAG_F32) != 0;
+                if (is_f32) {
+                    emit_movss_xmm_from_rbp(b, 0, bs1->disp);
+                    emit_movss_xmm_from_rbp(b, 1, bs2->disp);
+                } else {
+                    emit_movsd_xmm_from_rbp(b, 0, bs1->disp);
+                    emit_movsd_xmm_from_rbp(b, 1, bs2->disp);
+                }
                 bool cmp = in->imm == LI_TT_EQEQ || in->imm == LI_TT_NE ||
                            in->imm == LI_TT_LT || in->imm == LI_TT_LE ||
                            in->imm == LI_TT_GT || in->imm == LI_TT_GE;
                 if (cmp) {
-                    if (!emit_fcmp_to_eax(b, in->imm)) {
+                    if (!emit_fcmp_to_eax_typed(b, in->imm, is_f32)) {
                         goto fail;
                     }
                     emit_store_reg_to_slot(b, bdst, X64_SCRATCH_EAX);
@@ -1787,11 +1836,19 @@ static bool emit_function(x64_builder *b, size_t fn_index)
                 case LI_TT_SLASH: sse_op = 0x5E; break;
                 default: goto fail;
                 }
-                emit_sse_xmm0_xmm1(b, sse_op);
+                if (is_f32) {
+                    emit_sse_ss_xmm0_xmm1(b, sse_op);
+                } else {
+                    emit_sse_xmm0_xmm1(b, sse_op);
+                }
                 if (bdst->kind != X64_LOC_STACK) {
                     goto fail;
                 }
-                emit_movsd_rbp_from_xmm(b, bdst->disp, 0);
+                if (is_f32) {
+                    emit_movss_rbp_from_xmm(b, bdst->disp, 0);
+                } else {
+                    emit_movsd_rbp_from_xmm(b, bdst->disp, 0);
+                }
                 break;
             }
             if ((in->imm == LI_TT_SLASH || in->imm == LI_TT_PERCENT) &&
@@ -1910,13 +1967,13 @@ static bool emit_function(x64_builder *b, size_t fn_index)
                 }
             }
             const li_fn *callee_src = &program->fns[callee];
-            bool callee_ret_float = is_f64_type(callee_src->return_type);
+            bool callee_ret_float = is_float_type(callee_src->return_type);
             if (li_ffi_fn_is_c_abi(callee_src)) {
-                if (callee_ret_float) {
+                if (is_float_type(callee_src->return_type)) {
                     goto fail;
                 }
                 for (size_t pa = 0; pa < callee_src->param_count; pa++) {
-                    if (is_f64_type(callee_src->params[pa].type)) {
+                    if (is_float_type(callee_src->params[pa].type)) {
                         goto fail;
                     }
                 }
@@ -1997,7 +2054,7 @@ static bool emit_function(x64_builder *b, size_t fn_index)
                 const x64_loc *argloc =
                     &alloc.slots[local_count + in->args[a]];
                 bool arg_float = (size_t)a < callee_src->param_count &&
-                                 is_f64_type(callee_src->params[a].type);
+                                 is_float_type(callee_src->params[a].type);
                 if (arg_float) {
                     if (argloc->kind != X64_LOC_STACK) {
                         goto fail;

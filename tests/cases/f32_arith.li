@@ -1,0 +1,20 @@
+// 中文：f32 算术、比较与 NaN 语义端到端用例。
+// English: f32 arithmetic, comparisons, and NaN semantics end-to-end case.
+@entry(main)
+pub fn main() -> i32 {
+    let a: f32 = 1.5f32;
+    let b: f32 = 2.25f32;
+    let c: f32 = add32(a, b);
+    if c != 3.75f32 { return 1; }
+    let d: f32 = -c;
+    if d >= 0.0f32 { return 2; }
+    if !(d < 0.0f32) { return 3; }
+    let nan: f32 = 0.0f32 / 0.0f32;
+    if nan == nan { return 4; }
+    if !(nan != nan) { return 5; }
+    return 42;
+}
+
+priv fn add32(x: f32, y: f32) -> f32 {
+    return x + y;
+}

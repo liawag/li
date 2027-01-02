@@ -4,6 +4,12 @@ All notable changes to li are documented in this file. Versions follow semantic 
 
 ## [Unreleased]
 
+## [1.2.0] - 2027-01-02
+
+### Added
+
+- `f32` execution on x86_64 Linux and in the test-only interpreter: `f32` literals with suffix, locals, parameters, returns, arithmetic, unary negation, and IEEE comparisons using SSE single-precision instructions. Structs, full arrays/strings, and generics remain unimplemented and are still documented as the implementation boundary.
+
 ## [1.1.0] - 2027-01-02
 
 ### Added

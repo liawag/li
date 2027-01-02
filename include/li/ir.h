@@ -27,6 +27,7 @@ typedef enum {
 
 /* 中文：指令 flags（reserved 字段）位定义。 / English: instruction flags (reserved field) bit definitions. */
 #define LI_IR_FLAG_FLOAT 1u
+#define LI_IR_FLAG_F32 2u
 
 typedef struct {
     /* 中文：紧凑 40 字节布局，按指针在前排布以消除填充。 */
