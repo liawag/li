@@ -6,6 +6,7 @@
 #include "li/lexer.h"
 #include "li/linker.h"
 #include "li/object.h"
+#include "li/opt.h"
 #include "li/parser.h"
 #include "li/sema.h"
 #include "li/x86_64.h"
@@ -366,6 +367,13 @@ static int cmd_build(int argc, char **argv)
                 "outside the M1 IR subset "
                 "(float/char/borrow/deref/tuple/array/index/field/generics/"
                 "non-i32-bool signatures)\n");
+        frontend_free(&fe);
+        return 2;
+    }
+    /* 中文：M5 默认优化档位：在代码生成前执行常量传播/折叠、分支化简、不可达与安全死代码消除。 */
+    /* English: M5 default optimization level: run constant propagation/folding, branch simplification, and unreachable/safe dead-code elimination before code generation. */
+    if (!li_opt_module_inplace(&module, &fe.arena, NULL)) {
+        fprintf(stderr, "%s\n", zh ? "优化失败" : "optimization failed");
         frontend_free(&fe);
         return 2;
     }
