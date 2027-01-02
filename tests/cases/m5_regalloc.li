@@ -1,0 +1,35 @@
+// 中文：M5 寄存器分配回归用例：超过 10 个活跃槽位、调用/递归期间保留内部非易失寄存器，期望入口返回 187。
+// English: M5 register-allocation regression case: more than 10 live slots and preservation of internal non-volatile registers across calls/recursion, expected entry return 187.
+@entry(main)
+pub fn main() -> i32 {
+    let a: i32 = 1;
+    let b: i32 = 2;
+    let c: i32 = 3;
+    let d: i32 = 4;
+    let e: i32 = 5;
+    let f: i32 = 6;
+    let g: i32 = 7;
+    let h: i32 = 8;
+    let i: i32 = 9;
+    let j: i32 = 10;
+    let k: i32 = 11;
+    let l: i32 = 12;
+    let s: i32 = sum8(a, b, c, d, e, f, g, h);
+    let r: i32 = fib(10);
+    let total: i32 = a + b + c + d + e + f + g + h + i + j + k + l;
+    if s == 36 && r == 55 && total == 78 {
+        return 187;
+    }
+    return 1;
+}
+
+priv fn sum8(a: i32, b: i32, c: i32, d: i32, e: i32, f: i32, g: i32, h: i32) -> i32 {
+    return a + b + c + d + e + f + g + h;
+}
+
+priv fn fib(n: i32) -> i32 {
+    if n <= 1 {
+        return n;
+    }
+    return fib(n - 1) + fib(n - 2);
+}
