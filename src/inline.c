@@ -602,9 +602,50 @@ static bool inline_call_site(fn_builder *b, const li_ir_insn *call,
     return builder_push(b, &result);
 }
 
+/* 中文：把构建完成的函数指令复制进 arena 输出并立即释放构建期堆缓冲，避免同时保留全部函数的构建副本与输出副本。 */
+/* English: Copy one finished function's instructions into the arena output and free its heap builder immediately, avoiding holding all builders and output copies at once. */
+static bool emit_built_function(li_arena *arena, const li_ir_module *module,
+                                size_t index, fn_builder *b,
+                                li_ir_function *dst)
+{
+    dst->name = module->fns[index].name;
+    dst->name_len = module->fns[index].name_len;
+    dst->return_type = module->fns[index].return_type;
+    dst->insn_count = b->count;
+    dst->temp_count = b->temp_count;
+    dst->label_count = b->label_count;
+    if (b->count == 0) {
+        dst->insns = NULL;
+        return true;
+    }
+    dst->insns = (li_ir_insn *)li_arena_calloc(
+        arena, b->count, sizeof(li_ir_insn), _Alignof(li_ir_insn));
+    if (dst->insns == NULL) {
+        return false;
+    }
+    for (size_t j = 0; j < b->count; j++) {
+        const li_ir_insn *src = &b->insns[j];
+        li_ir_insn *out = &dst->insns[j];
+        *out = *src;
+        if (src->op == LI_IR_CALL && src->arg_count > 0) {
+            int *args = (int *)li_arena_calloc(
+                arena, (size_t)src->arg_count, sizeof(int), _Alignof(int));
+            if (args == NULL) {
+                return false;
+            }
+            memcpy(args, src->args, (size_t)src->arg_count * sizeof(int));
+            out->args = args;
+        } else {
+            out->args = NULL;
+        }
+    }
+    return true;
+}
+
 static bool build_functions(li_program *program, const li_ir_module *module,
                             const li_inline_options *opts,
                             const bool *recursive, fn_builder *builds,
+                            li_ir_module *built, li_arena *arena,
                             li_inline_stats *st)
 {
     /* 中文：构建期间 st->insns_after 暂存净增指令数，结束后再加上 insns_before。 */
@@ -701,58 +742,14 @@ static bool build_functions(li_program *program, const li_ir_module *module,
         if (changed) {
             st->functions_changed++;
         }
-    }
-    return true;
-}
-
-static bool clone_module(li_arena *arena, const li_ir_module *module,
-                         const fn_builder *builds, li_ir_module *built)
-{
-    memset(built, 0, sizeof(*built));
-    built->entry_fn = module->entry_fn;
-    built->fn_count = module->fn_count;
-    built->fns = (li_ir_function *)li_arena_calloc(
-        arena, module->fn_count, sizeof(li_ir_function),
-        _Alignof(li_ir_function));
-    if (built->fns == NULL) {
-        return false;
-    }
-    for (size_t i = 0; i < module->fn_count; i++) {
-        const fn_builder *b = &builds[i];
-        li_ir_function *dst = &built->fns[i];
-        dst->name = module->fns[i].name;
-        dst->name_len = module->fns[i].name_len;
-        dst->return_type = module->fns[i].return_type;
-        dst->insn_count = b->count;
-        dst->temp_count = b->temp_count;
-        dst->label_count = b->label_count;
-        if (b->count == 0) {
-            dst->insns = NULL;
-            continue;
-        }
-        dst->insns = (li_ir_insn *)li_arena_calloc(
-            arena, b->count, sizeof(li_ir_insn), _Alignof(li_ir_insn));
-        if (dst->insns == NULL) {
+        if (!emit_built_function(arena, module, i, b, &built->fns[i])) {
             return false;
         }
-        for (size_t j = 0; j < b->count; j++) {
-            const li_ir_insn *src = &b->insns[j];
-            li_ir_insn *out = &dst->insns[j];
-            *out = *src;
-            if (src->op == LI_IR_CALL && src->arg_count > 0) {
-                int *args = (int *)li_arena_calloc(
-                    arena, (size_t)src->arg_count, sizeof(int),
-                    _Alignof(int));
-                if (args == NULL) {
-                    return false;
-                }
-                memcpy(args, src->args,
-                       (size_t)src->arg_count * sizeof(int));
-                out->args = args;
-            } else {
-                out->args = NULL;
-            }
-        }
+        int local_count = b->local_count;
+        builder_free(b);
+        /* 中文：builder_free 会清零结构体，这里保留 local_count 供成功时回写 program。 */
+        /* English: builder_free zeroes the struct; keep local_count so it can be written back to program on success. */
+        b->local_count = local_count;
     }
     return true;
 }
@@ -815,16 +812,22 @@ bool li_inline_module(li_program *program, const li_ir_module *module,
             return false;
         }
     }
-    bool ok = build_functions(program, module, options, recursive, builds,
-                              &st);
+    li_ir_module built;
+    memset(&built, 0, sizeof(built));
+    built.entry_fn = module->entry_fn;
+    built.fn_count = module->fn_count;
+    built.fns = (li_ir_function *)li_arena_calloc(
+        arena, module->fn_count, sizeof(li_ir_function),
+        _Alignof(li_ir_function));
+    bool ok = built.fns != NULL;
+    if (ok) {
+        ok = build_functions(program, module, options, recursive, builds,
+                             &built, arena, &st);
+    }
     if (ok) {
         if (!size_add_ok(st.insns_after, st.insns_before, &st.insns_after)) {
             ok = false;
         }
-    }
-    li_ir_module built;
-    if (ok) {
-        ok = clone_module(arena, module, builds, &built);
     }
     if (ok) {
         for (size_t i = 0; i < module->fn_count; i++) {

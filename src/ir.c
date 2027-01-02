@@ -4,6 +4,8 @@
 
 #include <stdarg.h>
 #include <stdio.h>
+#include <stdint.h>
+#include <stdlib.h>
 #include <string.h>
 
 #include "li/lexer.h"
@@ -32,15 +34,19 @@ typedef struct {
 static li_ir_insn *push_insn(ir_builder *b)
 {
     if (b->count == b->cap) {
+        /* 中文：构建期用堆 realloc 增长，降低函数结束时再按精确大小复制进 arena，避免 arena 无法回收旧缓冲造成的约 2 倍浪费。 */
+        /* English: Grow on the heap with realloc while building and copy the exact size into the arena at function end, avoiding ~2x waste because arena cannot reclaim old buffers. */
         size_t new_cap = b->cap == 0 ? 16 : b->cap * 2;
-        li_ir_insn *grown = (li_ir_insn *)li_arena_calloc(
-            b->arena, new_cap, sizeof(li_ir_insn), _Alignof(li_ir_insn));
-        if (grown == NULL) {
+        if (new_cap < b->cap ||
+            new_cap > SIZE_MAX / sizeof(li_ir_insn)) {
             b->oom = true;
             return NULL;
         }
-        if (b->insns != NULL && b->count != 0) {
-            memcpy(grown, b->insns, b->count * sizeof(li_ir_insn));
+        li_ir_insn *grown = (li_ir_insn *)realloc(
+            b->insns, new_cap * sizeof(li_ir_insn));
+        if (grown == NULL) {
+            b->oom = true;
+            return NULL;
         }
         b->insns = grown;
         b->cap = new_cap;
@@ -417,6 +423,7 @@ bool li_ir_lower(const li_program *program, int entry_fn, li_arena *arena,
         }
         lower_block(&b, &src->body);
         if (b.oom) {
+            free(b.insns);
             out->oom = true;
             return false;
         }
@@ -427,10 +434,25 @@ bool li_ir_lower(const li_program *program, int entry_fn, li_arena *arena,
         dst->name = src->name;
         dst->name_len = src->len;
         dst->return_type = src->return_type;
-        dst->insns = b.insns;
+        if (b.count != 0) {
+            /* 中文：按最终指令数精确分配 arena 内存并复制，随后释放构建期堆缓冲。 */
+            /* English: Allocate the exact final instruction count in the arena, copy, and free the build-time heap buffer. */
+            li_ir_insn *insns = (li_ir_insn *)li_arena_calloc(
+                arena, b.count, sizeof(li_ir_insn), _Alignof(li_ir_insn));
+            if (insns == NULL) {
+                free(b.insns);
+                out->oom = true;
+                return false;
+            }
+            memcpy(insns, b.insns, b.count * sizeof(li_ir_insn));
+            dst->insns = insns;
+        } else {
+            dst->insns = NULL;
+        }
         dst->insn_count = b.count;
         dst->temp_count = b.next_temp;
         dst->label_count = b.next_label;
+        free(b.insns);
     }
     return true;
 }

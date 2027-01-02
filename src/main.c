@@ -159,6 +159,10 @@ static size_t run_frontend(frontend *fe, const char *path, bool zh)
     if (fe->lex.diag_count != 0 || fe->parse.diag_count != 0) {
         return fe->lex.diag_count + fe->parse.diag_count;
     }
+    /* 中文：AST 只引用源码缓冲区而不引用 token 数组；解析完成后立即释放 token，降低编译峰值内存。 */
+    /* English: The AST references only the source buffer, not the token array; release the tokens right after parsing to cut peak compile memory. */
+    size_t lex_diag_count = fe->lex.diag_count;
+    li_lex_result_free(&fe->lex);
     fe->sema_ok = li_sema(&fe->parse.program, &fe->sema);
     fe->sema_ran = true;
     for (size_t i = 0; i < fe->sema.diag_count; i++) {
@@ -169,7 +173,7 @@ static size_t run_frontend(frontend *fe, const char *path, bool zh)
         fprintf(stderr, "%s\n", zh ? "内存不足" : "out of memory");
         return (size_t)-1;
     }
-    return fe->lex.diag_count + fe->parse.diag_count + fe->sema.diag_count;
+    return lex_diag_count + fe->parse.diag_count + fe->sema.diag_count;
 }
 
 static int cmd_lex(int argc, char **argv)

@@ -994,57 +994,41 @@ static bool opt_optimize_work_fn(opt_work_fn *w, li_opt_stats *stats)
     return true;
 }
 
-static bool opt_emit_module(const li_ir_module *input, opt_work_fn *work,
-                            li_arena *arena, li_ir_module *out)
+/* 中文：把单个优化后的函数复制进 arena 输出；调用方随即释放该函数的堆工作副本，从而不再同时保留整模块的多份拷贝。 */
+/* English: Copy one optimized function into the arena output; the caller frees its heap work copy immediately, so multiple whole-module copies are not kept alive together. */
+static bool opt_emit_function(const li_ir_function *src, const opt_work_fn *w,
+                              li_arena *arena, li_ir_function *dst)
 {
-    li_ir_module built;
-    memset(&built, 0, sizeof(built));
-    built.entry_fn = input->entry_fn;
-    built.fn_count = input->fn_count;
-    built.fns = (li_ir_function *)li_arena_calloc(
-        arena, input->fn_count, sizeof(li_ir_function),
-        _Alignof(li_ir_function));
-    if (built.fns == NULL) {
+    dst->name = src->name;
+    dst->name_len = src->name_len;
+    dst->return_type = src->return_type;
+    dst->temp_count = src->temp_count;
+    dst->label_count = src->label_count;
+    dst->insn_count = w->count;
+    if (w->count == 0) {
+        dst->insns = NULL;
+        return true;
+    }
+    li_ir_insn *out_insns = (li_ir_insn *)li_arena_calloc(
+        arena, w->count, sizeof(li_ir_insn), _Alignof(li_ir_insn));
+    if (out_insns == NULL) {
         return false;
     }
-    for (size_t i = 0; i < input->fn_count; i++) {
-        const li_ir_function *src = &input->fns[i];
-        li_ir_function *dst = &built.fns[i];
-        dst->name = src->name;
-        dst->name_len = src->name_len;
-        dst->return_type = src->return_type;
-        dst->temp_count = src->temp_count;
-        dst->label_count = src->label_count;
-        dst->insn_count = work[i].count;
-        if (work[i].count == 0) {
-            dst->insns = NULL;
-            continue;
-        }
-        li_ir_insn *out_insns = (li_ir_insn *)li_arena_calloc(
-            arena, work[i].count, sizeof(li_ir_insn),
-            _Alignof(li_ir_insn));
-        if (out_insns == NULL) {
-            return false;
-        }
-        for (size_t j = 0; j < work[i].count; j++) {
-            out_insns[j] = work[i].insns[j];
-            out_insns[j].args = NULL;
-            if (work[i].insns[j].op == LI_IR_CALL &&
-                work[i].insns[j].arg_count > 0) {
-                size_t arg_count = (size_t)work[i].insns[j].arg_count;
-                int *out_args = (int *)li_arena_calloc(
-                    arena, arg_count, sizeof(int), _Alignof(int));
-                if (out_args == NULL) {
-                    return false;
-                }
-                memcpy(out_args, work[i].insns[j].args,
-                       arg_count * sizeof(int));
-                out_insns[j].args = out_args;
+    for (size_t j = 0; j < w->count; j++) {
+        out_insns[j] = w->insns[j];
+        out_insns[j].args = NULL;
+        if (w->insns[j].op == LI_IR_CALL && w->insns[j].arg_count > 0) {
+            size_t arg_count = (size_t)w->insns[j].arg_count;
+            int *out_args = (int *)li_arena_calloc(
+                arena, arg_count, sizeof(int), _Alignof(int));
+            if (out_args == NULL) {
+                return false;
             }
+            memcpy(out_args, w->insns[j].args, arg_count * sizeof(int));
+            out_insns[j].args = out_args;
         }
-        dst->insns = out_insns;
     }
-    *out = built;
+    dst->insns = out_insns;
     return true;
 }
 
@@ -1057,13 +1041,22 @@ bool li_opt_module(const li_ir_module *input, li_ir_module *out,
     if (!opt_validate_module(input)) {
         return false;
     }
-    opt_work_fn *work = (opt_work_fn *)opt_calloc_array(
-        input->fn_count, sizeof(opt_work_fn));
-    if (work == NULL) {
-        return false;
+    li_ir_module built;
+    memset(&built, 0, sizeof(built));
+    built.entry_fn = input->entry_fn;
+    built.fn_count = input->fn_count;
+    if (input->fn_count != 0) {
+        built.fns = (li_ir_function *)li_arena_calloc(
+            arena, input->fn_count, sizeof(li_ir_function),
+            _Alignof(li_ir_function));
+        if (built.fns == NULL) {
+            return false;
+        }
     }
     li_opt_stats local;
     memset(&local, 0, sizeof(local));
+    opt_work_fn work;
+    memset(&work, 0, sizeof(work));
     bool ok = true;
     for (size_t i = 0; i < input->fn_count; i++) {
         if (input->fns[i].insn_count > SIZE_MAX - local.insns_before) {
@@ -1071,41 +1064,37 @@ bool li_opt_module(const li_ir_module *input, li_ir_module *out,
             break;
         }
         local.insns_before += input->fns[i].insn_count;
-        if (!opt_work_init_from_fn(&work[i], &input->fns[i])) {
+        if (!opt_work_init_from_fn(&work, &input->fns[i])) {
             ok = false;
             break;
         }
-        if (!opt_optimize_work_fn(&work[i], &local)) {
+        if (!opt_optimize_work_fn(&work, &local)) {
+            opt_work_free(&work);
             ok = false;
             break;
         }
-        if (work[i].count > SIZE_MAX - local.insns_after) {
+        if (work.count > SIZE_MAX - local.insns_after) {
+            opt_work_free(&work);
             ok = false;
             break;
         }
-        local.insns_after += work[i].count;
-    }
-    if (ok) {
-        li_ir_module built;
-        if (!opt_emit_module(input, work, arena, &built)) {
+        local.insns_after += work.count;
+        if (!opt_emit_function(&input->fns[i], &work, arena,
+                               &built.fns[i])) {
+            opt_work_free(&work);
             ok = false;
-        } else {
-            for (size_t i = 0; i < input->fn_count; i++) {
-                opt_work_free(&work[i]);
-            }
-            free(work);
-            *out = built;
-            if (stats != NULL) {
-                *stats = local;
-            }
-            return true;
+            break;
         }
+        opt_work_free(&work);
     }
-    for (size_t i = 0; i < input->fn_count; i++) {
-        opt_work_free(&work[i]);
+    if (!ok) {
+        return false;
     }
-    free(work);
-    return false;
+    *out = built;
+    if (stats != NULL) {
+        *stats = local;
+    }
+    return true;
 }
 
 bool li_opt_module_inplace(li_ir_module *module, li_arena *arena,
