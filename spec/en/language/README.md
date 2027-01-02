@@ -10,18 +10,49 @@ language: en
 
 # li Language Specification Overview
 
-This directory is the normative specification of the li language 0.1.0 (frozen at M0). It defines the semantic contract of the language; full implementation is required only at M10, and each milestone covers it progressively per the exit gates in `spec/gates/`. The terms **MUST / MUST NOT / SHOULD / MAY** are interpreted per `AGENTS.md` R9.
+This directory is the normative specification of the li language 0.1.0 (frozen at M0). It defines the semantic contract of the language; full implementation is required only at M10, and each milestone covers it progressively per the exit gates in `spec/gates/`.
+
+## Summary and Reading Guide
+
+This document (`LI-SPEC-LANG-000`) is the overview and index of the language specification. It describes the design goals, non-goals, versioning and conformance model, document map, safety model, and example conventions, and gives the reading relations among language specifications. It is frozen at M0 and, together with language specifications `01`–`11` and the repository's other specifications, forms the normative baseline of li 0.1.0.
+
+### Normative Force and Terms
+
+- **MUST / MUST NOT / SHOULD / MAY** in this directory and the language documents are interpreted per the RFC 2119 terms of `AGENTS.md` R9; the conflict priority and maintenance rules of specifications are in the [specification index](../README.md).
+- Language versions are organized as numbered entries (`01`–`11`); every language clause carries stable error codes whose registry is the [error-code registry](../diagnostics/codes.md).
+- "MUST"-class clauses in normative text are formal requirements; non-normative notes, examples, and suggestions impose no additional requirements.
+
+### Audience and Reading Guide
+
+- **Language users and package authors**: read §§1–3 and 6–7 first, then consult `01`–`11` for the relevant topic.
+- **Compiler and toolchain implementers**: read in order from `01` to `11`; cross-references follow clause numbers in each document, and migration and incremental implementation follow the [gates specification](../gates/README.md).
+- **Language designers and reviewers**: read §§1–4 and 6, plus the [glossary](../glossary/README.md) and [bilingual specification](../bilingual/README.md).
+- **Domain library and ecosystem authors**: beyond the language specification, read the [full-domain coverage matrix](../domains/README.md), [Tier matrix](../targets/README.md), [manifest specification](../manifest/README.md), and [permission model](../permissions/README.md).
+
+### Terminology
+
+| Term | 中文 | Meaning |
+|---|---|---|
+| safe region | 安全区 | The default language subset guaranteed free of undefined behavior by ownership, borrowing, type, and `Send`/`Sync` checks. |
+| undefined behavior | 未定义行为 (UB) | A phenomenon allowed only inside `unsafe` by violating a safety contract; the safe region must not produce it. |
+| full bilingualism | 全量双语 | Chinese and English keywords, APIs, errors, documentation, and tool outputs correspond one-to-one; mixing is legal and they share one AST/IR. |
+| edition | 版本世代 | The version channel isolating breaking syntax or semantic changes; stable semantics do not change within an edition. |
+| monomorphization | 单态化 | The implementation approach generating specialized code per concrete generic argument combination. |
+| coherence | 一致性 | The rule set preventing conflicting trait implementations. |
+| target feature | 目标特性 | A boolean capability declared by the target description and queried via conditional compilation. |
+| entry | 入口 | A root-module free function marked `@entry(kind)`. |
+| build provenance | 构建来源证明 | The verifiable record of sources, toolchain, options, permission grants, and result hashes. |
 
 ## 1. Design Goals
 
 1. **One language, every domain**: systems, remote, CLI, servers, Web, embedded, real-time, scientific computing, AI, scripting, DSLs, and automation share one syntax, one type system, and one AST/IR.
 2. **Safe by default**: the safe region has no undefined behavior; ownership and borrow checking are zero-cost; undefined behavior is allowed only inside `unsafe`.
 3. **Native performance**: monomorphization by default, zero runtime, statically self-contained native binaries; no implicit boxing, no implicit RC/GC.
-4. **Explicit first**: choices that change semantics (overflow, allocation failure, memory mode, dynamic dispatch, layout, ABI, unwinding, fast-math, cross-package inlining) MUST be explicitly annotated and auditable.
-5. **Full bilingualism**: Chinese and English keywords, APIs, errors, documentation, and tool outputs are equivalent; mixing is legal; one shared AST/IR (see `spec/bilingual/`).
+4. **Explicit first**: choices that change semantics (overflow, allocation failure, memory mode, dynamic dispatch, layout, ABI, unwinding, fast-math, cross-package inlining) **MUST** be explicitly annotated and auditable.
+5. **Full bilingualism**: Chinese and English keywords, APIs, errors, documentation, and tool outputs are equivalent; mixing is legal; one shared AST/IR (see the [bilingual specification](../bilingual/README.md)).
 6. **Verifiable**: every rule can be tested, audited, or reviewed; diagnostics carry stable error codes.
 
-## 2. Non-goals (0.1.0 scope)
+## 2. Non-Goals (0.1.0 Scope)
 
 - Not compatible with arbitrary C/C++ sources; cross-language support promises C ABI interoperability and explicit binding generation only.
 - No text preprocessor; no implicit global constructors; no implicit numeric conversions.
@@ -52,34 +83,51 @@ This directory is the normative specification of the li language 0.1.0 (frozen a
 
 ### 4.2 Target Features
 
-The core language does not require a heap, an operating system, threads, floating point, or atomics. Constructs that depend on such features (`async`, atomics, floating-point literals) are checked against target feature availability or rejected with an explicit compile error. Queryable target features are specified in `11-conditional-compilation`.
+The core language does not require a heap, an operating system, threads, floating point, or atomics. Constructs that depend on such features (`async`, atomics, floating-point literals) are checked against target feature availability or rejected with an explicit compile error. Queryable target features are specified in [11-conditional-compilation.md](11-conditional-compilation.md).
 
 ## 5. Document Map
 
 | No. | Document | Content |
 |---|---|---|
-| 01 | Lexical | Source encoding, comments, identifiers, keywords, literals, attributes, tokens |
-| 02 | Grammar | Grammar, items, statements, expressions, patterns, precedence, attribute positions |
-| 03 | Types | Primitive/composite/nominal types, generic parameters, coercions, inference, variance, DSTs, object safety |
-| 04 | Memory | Ownership, borrowing, lifetimes, drop, interior mutability, optional memory modes, unsafe boundary |
-| 05 | Concurrency | Send/Sync, threads, atomics and memory order, async ownership, panic propagation |
-| 06 | Errors | Option/Result, `?`, panic, unwinding, allocation failure, local exceptions |
-| 07 | Generics and metaprogramming | Monomorphization, traits, coherence, macros, procedural macros, compile-time evaluation |
-| 08 | FFI and ABI | C ABI, layout, symbol mangling, external interface description, inline assembly, dynamic linking |
-| 09 | Numerics and text | Integer overflow, IEEE 754, fixed-point/Decimal/complex/SIMD, strings, reflection, serialization |
-| 10 | Modules and entry points | In-package modules, visibility, paths, entry kinds, module initialization |
-| 11 | Target configuration and conditional compilation | Structured target queries, `@cfg`, feature flags, cache keys |
+| 01 | [Lexical](01-lexical.md) | Source encoding, comments, identifiers, keywords, literals, attributes, tokens |
+| 02 | [Grammar](02-grammar.md) | Grammar, items, statements, expressions, patterns, precedence, attribute positions |
+| 03 | [Types](03-types.md) | Primitive, composite, and nominal types, generic parameters, coercions, inference, variance, DSTs, object safety |
+| 04 | [Memory](04-memory.md) | Ownership, borrowing, lifetimes, drop, interior mutability, optional memory modes, unsafe boundary |
+| 05 | [Concurrency](05-concurrency.md) | Send/Sync, threads, atomics and memory order, async ownership, panic propagation |
+| 06 | [Errors](06-errors.md) | Option/Result, `?`, panic, unwinding, allocation failure, local exceptions |
+| 07 | [Generics and metaprogramming](07-generics-traits-macros.md) | Monomorphization, traits, coherence, macros, procedural macros, compile-time evaluation |
+| 08 | [FFI and ABI](08-ffi.md) | C ABI, layout, symbol mangling, external interface description, inline assembly, dynamic linking |
+| 09 | [Numerics and text](09-numerics-strings.md) | Integer overflow, IEEE 754, fixed-point, Decimal, complex, SIMD, strings, reflection, serialization |
+| 10 | [Modules and entry points](10-modules-entry.md) | In-package modules, visibility, paths, entry kinds, module initialization |
+| 11 | [Target configuration and conditional compilation](11-conditional-compilation.md) | Structured target queries, `@cfg`, feature flags, cache keys |
 
-Related specifications: bilingual `spec/bilingual/`, diagnostics `spec/diagnostics/`, manifest `spec/manifest/`, permissions `spec/permissions/`, gates `spec/gates/`, glossary `spec/glossary/`.
+Related specifications: [bilingual specification](../bilingual/README.md), [diagnostics specification](../diagnostics/README.md), [manifest specification](../manifest/README.md), [permission model](../permissions/README.md), [gates specification](../gates/README.md), [glossary](../glossary/README.md).
 
 ## 6. Safety Model Overview
 
 - **Safe region**: default code. The compiler guarantees no UB via ownership, borrowing, lifetimes, types, `Send`/`Sync`, and bounds checks.
 - **`unsafe`**: an explicit annotation on a block or function; it relaxes only the relevant checks (dereferencing raw pointers, calling `unsafe fn`, accessing `static mut`, reading/writing union fields, inline assembly, `unsafe impl`) and never disables ownership semantics.
-- **Contract responsibility**: uses of `unsafe` must satisfy the safety contract documented by the callee; violating it is UB.
-- **Auditable**: the compiler counts `unsafe` blocks/functions per package by location and reason category, emits an audit report, and records it in build provenance (`li audit unsafe`).
-- **FFI, assembly, and compiler intrinsics** are explicit boundaries outside the safe region; boundary types, layout, and symbol rules are in 08.
+- **Contract responsibility**: uses of `unsafe` **MUST** satisfy the safety contract documented by the callee; violating it is UB.
+- **Auditable**: the compiler counts `unsafe` blocks or functions per package by location and reason category, emits an audit report, and records it in build provenance (`li audit unsafe`).
+- **FFI, assembly, and compiler intrinsics** are explicit boundaries outside the safe region; boundary types, layout, and symbol rules are in [08-ffi.md](08-ffi.md).
 
 ## 7. Example Conventions
 
-Examples in the specification use English spellings by default; `spec/bilingual/` gives equivalent Chinese spellings. Examples illustrate semantics only and add no requirements. `std::` paths in examples refer to the standard library; concrete APIs are not frozen in M0 and are frozen by the specification of the corresponding milestone.
+Examples in the specification use English spellings by default; the [bilingual specification](../bilingual/README.md) gives equivalent Chinese spellings. Examples illustrate semantics only and add no requirements. `std::` paths in examples refer to the standard library; concrete APIs are not frozen in M0 and are frozen by the specification of the corresponding milestone.
+
+## 8. Maintenance and Acceptance Summary (Non-Normative)
+
+This section is a maintenance and acceptance summary and adds no requirements; formal rules are in `AGENTS.md` and the [gates specification](../gates/README.md).
+
+- The edition and milestone mapping of language versions follows §3; specification changes must keep identical relative paths in the Chinese and English trees, clause-for-clause semantic equivalence, and valid links.
+- Per the [gates specification](../gates/README.md): M0 checks that language specifications `01`–`11` and related specifications are present, the cross-language trees have identical relative paths and equivalent semantics, internal Markdown links are valid, every stable error code referenced in the body exists in the [error-code registry](../diagnostics/codes.md), and the body contains no forbidden wording; M10 checks that all affected specification documents are synchronized bilingually, with valid links and no forbidden wording.
+- Verifiability of specification clauses is realized through tests, audits, or reviews; implementation progress and acceptance evidence follow the [gates specification](../gates/README.md), and unexecuted checks must not be claimed as passing (`AGENTS.md` R7).
+
+## 9. Related Specifications
+
+- [Bilingual specification](../bilingual/README.md): Chinese/English spellings, shared AST/IR, and documentation-comment rules.
+- [Glossary](../glossary/README.md): authoritative definitions of specification terms.
+- [Full-domain coverage matrix](../domains/README.md), [Tier matrix](../targets/README.md), [benchmarks specification](../benchmarks/README.md).
+- [Diagnostics specification](../diagnostics/README.md), [error-code registry](../diagnostics/codes.md).
+- [Manifest and lockfile specification](../manifest/README.md), [permission model](../permissions/README.md).
+- [Linker specification](../linker/README.md), [gates specification](../gates/README.md), [specification index](../README.md).

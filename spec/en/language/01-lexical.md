@@ -10,6 +10,36 @@ language: en
 
 # 01 Lexical Structure and Tokens
 
+> Language edition: English | [简体中文](../../zh-CN/language/01-lexical.md)
+
+## Abstract
+
+This document specifies the lexical contract that maps li source text to a token stream: source encoding and newlines, whitespace and comments, identifiers, keywords, lifetimes and labels, literals, punctuation and operators, attribute entry syntax, and lexical error reporting. The lexer operates with a given "script mode" flag, and its output is the token sequence consumed by `02-grammar`.
+
+## Scope and Non-goals
+
+- **Scope**: decoding and validation of the source byte sequence, tokenization and maximal munch, unified token kinds for bilingual keywords, lexical forms and escapes of literals, and lexical diagnostic codes with their reporting policy.
+- **Non-goals**: syntactic structure and precedence (see `02-grammar`), Unicode normalization of text other than identifiers, type checking and constant range checking (see `03-types` and `09-numerics-strings`), and macro expansion semantics (see `07-generics-traits-macros`). This document does not prescribe the internal implementation structure of the lexer.
+
+## Audience and Reading Guide
+
+This document is intended for compiler front-end implementers, formatter and static-analysis tool authors, and language specification reviewers. Numbered sections (§1–§9) are normative clauses; the abstract, scope, audience guide, terminology table, blocks marked "Note (informative)", and the verification and relations sections at the end are informative. Examples within sections illustrate semantics only and add no requirements.
+
+## Terminology and Normative Conventions
+
+This document uses the RFC 2119-style terms defined by `AGENTS.md` R9: **MUST**, **MUST NOT**, **SHOULD**, and **MAY**. Terminology follows `spec/glossary/`; the other-language form is given at first use. Key terms:
+
+| English | 中文 | Meaning |
+|---|---|---|
+| source text | 源文本 | The byte sequence input to lexical analysis, after UTF-8 decoding as a character sequence |
+| token | 记号 | The smallest syntactic unit produced by lexical analysis |
+| token kind | 记号种类 | Spelling-independent token classification; English and Chinese keywords share one token kind |
+| maximal munch | 最长匹配 | Tokenization rule that selects the longest legal token among competing prefixes |
+| NFC (Normalization Form C) | 规范化形式 C | Unicode Normalization Form C, used for identifier comparison |
+| lexical error | 词法错误 | Stable-error-code diagnostic reported at the source-text layer |
+
+> **Note (informative):** "Illegal character" in this document means a character not permitted outside the relevant legal context; its legal uses (for example `#` in raw-string delimiters) are unaffected.
+
 ## 1. Source Text
 
 - A source file **MUST** be valid UTF-8; invalid UTF-8 is a lexical error (`LI-LEX-0001`).
@@ -19,6 +49,8 @@ language: en
 - In script mode (`script_entry`) the first line may be a shebang: it starts with `#!` and runs to the end of the line, treated as a comment as a whole. In non-script modes a leading `#!` is also a lexical error `LI-LEX-0002` (`#` is not a legal token start).
 - Source text is not normalized; only identifiers are NFC-normalized before comparison (see §3).
 
+> **Note (informative):** Shebang handling depends on whether script entry mode is enabled when the compiler is invoked, not on whether the file contains `#!`. `CRLF` and `LF` each count as one newline in source locations.
+
 ## 2. Whitespace and Comments
 
 - Whitespace: `U+0009`, `U+000A`, `U+000D`, `U+0020`. Other Unicode whitespace (e.g. no-break space) outside strings and comments is an illegal character (`LI-LEX-0002`). Whitespace only separates tokens and carries no semantics.
@@ -26,6 +58,8 @@ language: en
 - Block comment: `/* ... */`; nesting **MUST** be supported; an unterminated comment is `LI-LEX-0003`.
 - Doc comments: `///` (outer, documents the following item) and `//!` (inner, documents the enclosing module). `////` and `//!!` are ordinary comments. Structure and bilingual rules for doc comments are in `spec/bilingual/`.
 - Comments are lexically equivalent to whitespace. An unterminated string, character literal, or raw-string delimiter is `LI-LEX-0004`.
+
+> **Note (informative):** Nested block comments are matched by counting open/close markers; `/* /* */` is still unterminated. Comments and whitespace affect only token separation and source locations, not syntax or semantics.
 
 ## 3. Identifiers
 
@@ -41,7 +75,9 @@ RAW_IDENT  = "r#" ( XID_Start | "_" ) { XID_Continue | "_" }
 - Raw identifiers `r#name` **MUST** bypass keyword recognition and may name identifiers that coincide with keywords (e.g. `r#match`, `r#若`). `r#_` is illegal.
 - Package names, module names, and package aliases follow the same identifier rules; a module name used as a file name is its NFC form plus `.li`.
 - Homoglyphs (distinct code point sequences that look the same or similar after NFC) trigger a lint warning (`LI-LINT-0001`), not a hard error; rules are in `spec/bilingual/`.
-- Non-ASCII identifiers are legal but **MUST NOT** automatically become C ABI symbol names; external symbol rules are in 08.
+- Non-ASCII identifiers are legal but **MUST NOT** automatically become C ABI symbol names; external symbol rules are in `08-ffi`.
+
+> **Note (informative):** A raw identifier bypasses only keyword recognition; it still obeys the identifier character set and NFC rules. `r#_` is not a bindable name and is therefore illegal.
 
 ## 4. Keywords
 
@@ -100,10 +136,14 @@ Keywords are reserved identifiers. The two spellings map to **the same token kin
 
 Contextual keyword: `raw` / `原始` acts as a keyword **only** after `&` and when followed by `const`/`mut` (`&raw const place`, `&raw mut place`); elsewhere it is an ordinary identifier. The `static` in `'static` is part of a lifetime token.
 
+> **Note (informative):** The keyword ID is the compiler's internal classification marker; the specification requires only that the two spellings of one keyword produce the same token kind and the same AST, without fixing the numeric ID encoding. Keywords cannot be used as ordinary identifiers; use the raw-identifier form of §3 when such a name is needed.
+
 ## 5. Lifetimes and Labels
 
 - Lifetime token: `'` followed by an identifier, or `'static`, or `'_`. Lifetime names are NFC-normalized per identifier rules; `static` and `_` are reserved lifetime names.
 - Loop label: `'label:` before a loop expression; it has the same shape as a lifetime and is distinguished by position.
+
+> **Note (informative):** Lifetimes and loop labels share the apostrophe-prefix lexical shape; the parser determines their role from position (type/bound positions versus before a loop expression).
 
 ## 6. Literals
 
@@ -119,12 +159,16 @@ INT = "0" | [1-9][0-9_]* | "0x"[0-9a-fA-F][0-9a-fA-F_]* | "0o"[0-7][0-7_]* | "0b
 - An unsuffixed literal takes the expected integer type from inference; when unconstrained it falls back to `i32`. The literal value must be representable in the target type, otherwise `LI-TYPE-0010`; explicit truncation requires `as` or a wrapping literal method.
 - A prefix `-` applied directly to an integer literal is type-checked as one signed literal (so `-9223372036854775808i64` is allowed).
 
+> **Note (informative):** The legality of `-9223372036854775808i64` follows from checking the leading minus together with the literal as one signed literal, rather than constructing an overflowing positive literal first and negating it. `0x_1`, `1_`, and `0x` do not match the grammar above.
+
 ### 6.2 Floating-Point Literals
 
 - Decimal forms: `digits "." digits [exp]` or `digits exp`, where `exp = ("e"|"E") ["+"|"-"] digits`; digits are required on both sides of the decimal point (so in `1.abs()` the `1` is an integer literal, while `1.0.abs()` is a float literal). The forms `1.` and `.5` are not supported.
 - Optional suffixes: `f16 f32 f64 f128`; unsuffixed defaults to `f64`. Literals are rounded to the target format per IEEE 754 round-to-nearest, ties-to-even; out-of-range literals become `±inf`, underflow yields zero or subnormals; neither is an error.
-- Whether a float literal's type is supported is determined by target features (see 11); targets without `f16`/`f128` may provide software support, but it must be explicitly enabled as a software-float feature.
+- Whether a float literal's type is supported is determined by target features (see `11-conditional-compilation`); targets without `f16`/`f128` may provide software support, but it must be explicitly enabled as a software-float feature.
 - `NaN` and `inf` are not literals; use standard library constants/constructors.
+
+> **Note (informative):** Because digits are required on both sides of the decimal point, `1.` is not accepted as a float literal; `1.abs()` is tokenized by maximal munch as an integer literal followed by a method call.
 
 ### 6.3 Booleans, Characters, and Bytes
 
@@ -146,6 +190,8 @@ INT = "0" | [1-9][0-9_]* | "0x"[0-9a-fA-F][0-9a-fA-F_]* | "0o"[0-7][0-7_]* | "0b
 - `str` literals **MUST** be valid UTF-8; `\xFF` and similar in `str` are `LI-LEX-0007`.
 - Byte strings may contain arbitrary bytes; raw byte strings `br` do not process `\` escapes.
 
+> **Note (informative):** Raw strings and raw byte strings do not process escape sequences; line-continuation escapes apply only to ordinary `"..."` strings. C-string literals require content without NUL so that the automatically appended terminating NUL is unambiguous.
+
 ### 6.5 Null Pointer Literal
 
 `null` has an inferred raw-pointer type `*const T` or `*mut T`; without context it is `LI-TYPE-0011`. Only dereferencing a null pointer (and other invalid pointer operations) needs `unsafe` and violates the contract; creating `null` is not UB by itself.
@@ -159,12 +205,51 @@ INT = "0" | [1-9][0-9_]* | "0x"[0-9a-fA-F][0-9a-fA-F_]* | "0o"[0-7][0-7_]* | "0b
 - `$` is allowed only in declarative macro definitions and transcriptions; elsewhere it is `LI-LEX-0008`. `#` appears only in raw-string delimiters; elsewhere it is `LI-LEX-0002`.
 - ASCII punctuation not listed above (such as `` ` `` or `\`) outside strings/comments is `LI-LEX-0002`.
 
+> **Note (informative):** Maximal munch is the sole tie-breaker for tokenization. For example `a +? b` is tokenized with `+?`, while the `?` in `x?` is a postfix operator; context and whitespace do not alter the maximal-munch result.
+
 ## 8. Attributes
 
 - Attribute syntax: `@` path [ `(` attribute input `)` ]. The attribute input is a lexically balanced, parenthesized token sequence parsed by the specific attribute's grammar.
 - The list of built-in attributes is in 02 §8; an unknown attribute is `LI-ATTR-0001`, and invalid arguments to a built-in attribute are `LI-ATTR-0002`.
-- Procedural macros **MUST NOT** define new attribute syntax; optional procedural-macro attributes must be explicitly declared and use the sandbox channel (see 07).
+- Procedural macros **MUST NOT** define new attribute syntax; optional procedural-macro attributes must be explicitly declared and use the sandbox channel (see `07-generics-traits-macros`).
+
+> **Note (informative):** The lexer recognizes only the attribute prefix and the balanced token sequence inside parentheses; it does not validate attribute names or argument semantics. That validation belongs to `02-grammar` and the attribute semantics specifications.
 
 ## 9. Lexical Errors
 
 Lexical errors are always reported at the source-text level with a stable error code (range `LI-LEX-0001`–`LI-LEX-0099`; registry in `spec/diagnostics/codes`). After the first error the compiler **MUST** continue scanning to report further lexical errors in the same file, but **MAY** stop when the error count reaches a cap (default 100).
+
+| Error code | Trigger | Reference |
+|---|---|---|
+| `LI-LEX-0001` | Source file is not valid UTF-8 | §1 |
+| `LI-LEX-0002` | Illegal character; leading `#!` in non-script mode; `#` in an illegal position; unlisted ASCII punctuation | §1, §2, §7 |
+| `LI-LEX-0003` | Unterminated nested block comment | §2 |
+| `LI-LEX-0004` | Unterminated string, character literal, or raw-string delimiter | §2 |
+| `LI-LEX-0005` | Decimal integer literal with a leading zero | §6.1 |
+| `LI-LEX-0006` | Character literal empty or containing more than one scalar value | §6.3 |
+| `LI-LEX-0007` | `str` literal contains invalid UTF-8 (e.g. `\xFF`) | §6.4 |
+| `LI-LEX-0008` | `$` outside declarative macros | §7 |
+
+> **Note (informative):** This table summarizes the lexical error codes appearing in this document; it neither extends nor replaces the registry in `spec/diagnostics/codes`. Full fields and structured diagnostic formats follow that registry.
+
+## Verification and Conformance
+
+The following are acceptance focus points (informative; they describe behavior that tests should cover):
+
+1. Errors at the source-text layer must hit the stable error codes in the table above; when a file contains multiple lexical errors, reporting must continue until the error cap is reached.
+2. Keyword bilingual equivalence must be verifiable: the same program written with English and Chinese keywords must produce the same token-kind sequence and AST.
+3. NFC equivalence of identifiers, `r#` raw identifiers bypassing keywords, and maximal-munch tokenization (`+?` versus postfix `?`, `1.abs()` versus `1.0.abs()`) should each have positive and negative test cases.
+4. Formatter output must satisfy the `LF` line-ending requirement and the NFC identifier form.
+
+## Relations to Other Specifications
+
+| Specification | Relation |
+|---|---|
+| [02 Syntax and Grammar](02-grammar.md) | Consumes the token stream defined here; its §8 lists built-in attributes |
+| [03 Type System](03-types.md) | Defines type checking and value-range constraints for literals |
+| [08 FFI and ABI](08-ffi.md) | Specifies external symbol and ABI name rules for non-ASCII identifiers |
+| [11 Target Configuration and Conditional Compilation](11-conditional-compilation.md) | Defines floating-point target features and capability queries |
+| [Bilingual Documentation Specification](../bilingual/README.md) | Specifies keyword mapping and bilingual rules for doc comments |
+| [Diagnostic Code Registry](../diagnostics/codes.md) | Defines registration and fields of stable error codes |
+| [Glossary](../glossary/README.md) | Authoritative definitions of terms used here |
+| [Exit Gates](../gates/README.md) | Specifies milestone acceptance requirements for the language specification |

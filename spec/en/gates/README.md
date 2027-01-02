@@ -10,13 +10,56 @@ language: en
 
 # M0–M10 Acceptance Gates
 
+## Abstract
+
+This specification defines the li milestone order from M0 to M10, version mapping, machine roles, hard prohibitions, and the exit gates for each milestone, together with failure handling and evidence-retention requirements. The next milestone may start only after every required gate of the current milestone has passed with retained evidence.
+
 ## 1. General
 
+### 1.1 Scope and Terminology
+
+- This specification applies to acceptance and delivery decisions for all milestones M0–M10. It uses RFC 2119 terms (**MUST**, **MUST NOT**, **SHOULD**, **MAY**); paragraphs marked "non-normative" (非规范说明) add no requirements.
+- Terminology: milestone (里程碑) is a sequentially delivered stage; gate (门禁) is an acceptance condition that must be satisfied with retained evidence before a milestone completes; evidence (证据) is verifiable records such as commands, output summaries, dates, and machine configuration; unverified (未验证) marks a check that was not actually run.
+
+### 1.2 Milestone Order and Evidence
+
 - Milestones advance strictly in order M0 → M1 → … → M10; before entering the next M, every required gate of the current M **MUST** pass with evidence retained (command, output summary, date, machine configuration). Items not run are marked "unverified" and **MUST NOT** be claimed as passed.
-- Version mapping is fixed: M0=0.1.0, M1=0.2.0, M2=0.3.0, M3=0.4.0, M4=0.5.0, M5=0.6.0, M6=0.7.0, M7=0.8.0, M8=0.9.0, M9=0.10.0, M10=1.0.0. Tag each completed M with a semantic version `v<version>` (`v0.1.0`…`v0.10.0`, `v1.0.0`).
-- Machine roles (`AGENTS.md` R6): local 4-core/8GB for M0–M4 functional development and acceptance; GitHub Actions standard runner (4 vCPU/16GB) for PR CI, differential/fuzz/diagnostic/crash tests, Tier shards, and perf regression records; high-spec benchmark host (≥16 cores/32GB/NVMe) directly executes M5 performance, M10 final acceptance, and the 1M-line cold compile ≤1s and incremental <100ms targets; minimum device line (1 core/512MB) verifies no OOM and recoverable allocation failure.
-- Prohibitions are hard gates: no VM/bytecode virtual machine as runtime, sandbox, or acceptance environment; no reliance on a system C compiler/assembler/linker to generate deliverables; no deleting or relaxing existing gates under a promise to "fix it later".
-- Each M **MUST** end with an update to `笔记.md` (append only) recording gate evidence; affected paired Chinese/English documents must be updated together.
+- Each M **MUST** end with an update to `笔记.md` (append only) recording gate evidence; affected paired Chinese/English documents **MUST** be updated together.
+
+### 1.3 Version Mapping
+
+The version mapping is fixed as follows:
+
+| Milestone | Version | Tag |
+|---|---|---|
+| M0 | 0.1.0 | `v0.1.0` |
+| M1 | 0.2.0 | `v0.2.0` |
+| M2 | 0.3.0 | `v0.3.0` |
+| M3 | 0.4.0 | `v0.4.0` |
+| M4 | 0.5.0 | `v0.5.0` |
+| M5 | 0.6.0 | `v0.6.0` |
+| M6 | 0.7.0 | `v0.7.0` |
+| M7 | 0.8.0 | `v0.8.0` |
+| M8 | 0.9.0 | `v0.9.0` |
+| M9 | 0.10.0 | `v0.10.0` |
+| M10 | 1.0.0 | `v1.0.0` |
+
+Each completed M **MUST** be tagged with a semantic version `v<version>` (`v0.1.0`…`v0.10.0`, `v1.0.0`).
+
+### 1.4 Machine Roles
+
+Machine roles follow `AGENTS.md` R6:
+
+| Role | Specification | Use |
+|---|---|---|
+| Local dev / functional acceptance | 4 cores / 8GB | Functional development and acceptance for M0–M4 |
+| GitHub Actions standard runner | 4 vCPU / 16GB | PR CI, differential/fuzz/diagnostic/crash tests, Tier shards, and perf regression records |
+| High-spec benchmark host | ≥16 cores / 32GB / NVMe | Direct execution of M5 performance, M10 final acceptance, and the 1M-line cold compile ≤1s and incremental <100ms targets |
+| Minimum device line | 1 core / 512MB | Verifies no OOM and recoverable allocation failure |
+
+### 1.5 Hard Prohibitions
+
+- Prohibitions are hard gates: no VM/bytecode virtual machine may serve as runtime, sandbox, or acceptance environment; no reliance on a system C compiler/assembler/linker to generate deliverables; existing gates **MUST NOT** be deleted or relaxed under a promise to "fix it later".
 
 ## 2. M0 Specification Freeze (0.1.0)
 
@@ -101,6 +144,32 @@ All must hold:
 
 ## 13. Handling Gate Failures
 
-- Any required item failing means the M is incomplete; the next M must not be entered.
+- Any required item failing means the M is incomplete; the next M **MUST NOT** be entered.
 - On finding a hard-constraint conflict or infeasibility, record "finding + options + recommendation" in `笔记.md` per `AGENTS.md` R8, mark it "pending confirmation", and continue work that does not depend on the decision.
-- Gate evidence is kept in `docs/{zh-CN,en}/m<N>.md` and `笔记.md`; reports must distinguish "verified" from "unverified".
+- Gate evidence is kept in `docs/{zh-CN,en}/m<N>.md` and `笔记.md`; reports **MUST** distinguish "verified" from "unverified".
+
+## Appendix A: Gate Evidence Record Template (Non-Normative)
+
+The field layout below is only a reference for recording; it adds no gate requirements:
+
+```text
+Milestone: M<N> (version <X.Y.Z>)
+Date and time: <UTC or with timezone>
+Machine configuration: <role, CPU, memory, storage, OS, toolchain versions>
+Repository state: <commit hash, tag>
+Checks:
+  - <command>
+    Result: <passed/failed/unverified; pass/fail counts; duration>
+    Output summary: <key output>
+Evidence location: <docs/{zh-CN,en}/m<N>.md, 笔记.md entry>
+```
+
+## Appendix B: Related Specifications (Non-Normative)
+
+- Diagnostics and error codes: [`spec/diagnostics/README.md`](../diagnostics/README.md), [`spec/diagnostics/codes.md`](../diagnostics/codes.md)
+- Manifest and lockfile: [`spec/manifest/README.md`](../manifest/README.md)
+- Permission model: [`spec/permissions/README.md`](../permissions/README.md)
+- Object file format and linker (M4): [`spec/linker/README.md`](../linker/README.md)
+- Target Tier matrix: [`spec/targets/README.md`](../targets/README.md)
+- Full-domain coverage matrix: [`spec/domains/README.md`](../domains/README.md)
+- Performance benchmark basis: [`spec/benchmarks/README.md`](../benchmarks/README.md)

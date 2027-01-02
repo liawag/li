@@ -10,6 +10,36 @@ language: en
 
 # 03 Type System
 
+> Language edition: English | [简体中文](../../zh-CN/language/03-types.md)
+
+## Abstract
+
+This document specifies the static semantics of li's type system: classification and representation of types, semantics of primitive and composite types, type inference, generics and bounds, implicit coercions, variance, unsized types and `Sized`, validity invariants and auto traits, object safety, exhaustiveness and well-formedness, and the boundary between default and stable layout. The type system is the static-checking contract the compiler must satisfy before code generation.
+
+## Scope and Non-goals
+
+- **Scope**: forms and equivalence of types, legality constraints on values and types, specified outcomes of inference and constraint solving, the implicit conversion list, the sole source of variance, `dyn` object-safety conditions, `match` exhaustiveness, and attribution of behavior to stable error codes.
+- **Non-goals**: concrete type-checking algorithms or constraint-solver implementation (the specification requires only outcomes and decision properties, see §5), value-level arithmetic semantics and overflow rules (see `09-numerics-strings`), ownership and borrow-checking rules (see `04-memory`), byte-level ABI layout details (see `08-ffi`), and the complete API list of standard library types (frozen by the corresponding milestones).
+
+## Audience and Reading Guide
+
+This document is intended for type-checker and borrow-checker implementers, code-generation backend authors, static-analysis and IDE tool authors, and language specification reviewers. §1–§12 are normative clauses; the abstract, scope, audience guide, terminology table, blocks marked "Note (informative)", and the verification and relations sections at the end are informative. Positions where types may appear and their grammar are in `02-grammar` §3.
+
+## Terminology and Normative Conventions
+
+This document uses the RFC 2119-style terms defined by `AGENTS.md` R9. Terminology follows `spec/glossary/`; the other-language form is given at first use. Key terms:
+
+| English | 中文 | Meaning |
+|---|---|---|
+| nominal type | 名义类型 | Type whose identity is determined by its declaration, with no structural equivalence |
+| coercion | 强制转换 | Implicit type conversion permitted in the safe region; complete list in §6 |
+| variance | 变型 | Subtyping rule for type/lifetime parameters within a generic constructor |
+| dynamically sized type (DST) | 未定长类型 | Type of unknown size at compile time, usable only through pointers or references |
+| auto trait | 自动 trait | Marker trait derived by the compiler from type structure, e.g. `Send`, `Sync` |
+| object safety | 对象安全 | Qualification conditions for a trait to be usable as a `dyn Trait` type argument |
+
+> **Note (informative):** "MUST" in this document constrains compiler behavior or program legality; constraints of the form "the compiler MUST NOT rely on ..." apply to optimizations and the backend, ensuring they use only semantics declared by the specification.
+
 ## 1. Kinds of Types
 
 | Kind | Forms |
@@ -20,28 +50,34 @@ language: en
 | Parameters | Type parameter `T`, const parameter `const N: T`, `Self`, inferred placeholder `_` (expression/local bindings only) |
 
 - `()` is the zero-element tuple; `(T)` is parenthesized `T`, and a one-element tuple is written `(T,)`.
-- Literal types (integers, floats) do not exist as separate types; literals take the target type directly (see 01, 09).
+- Literal types (integers, floats) do not exist as separate types; literals take the target type directly (see `01-lexical`, `09-numerics-strings`).
 - User-defined types have no structural equivalence: type aliases are fully transparent; structs, enums, unions, and newtypes are distinct nominal types; `@repr(transparent)` changes the ABI only, not the type.
+
+> **Note (informative):** `(T)` is not a one-element tuple; `(T,)` is. Type aliases resolve to the aliased type after type checking, whereas a newtype struct remains a distinct nominal type even if its layout and field type are identical.
 
 ## 2. Semantics of Primitive Types
 
-- **Integers**: two's complement, widths 8/16/32/64/128; `isize`/`usize` have the target pointer width (declared by the target description, at least 16 bits). No implicit integer promotion, truncation, or sign conversion; all arithmetic/conversion rules are in 09.
+- **Integers**: two's complement, widths 8/16/32/64/128; `isize`/`usize` have the target pointer width (declared by the target description, at least 16 bits). No implicit integer promotion, truncation, or sign conversion; all arithmetic/conversion rules are in `09-numerics-strings`.
 - **`bool`**: the only valid values are `false` (0x00) and `true` (0x01); any other encoding is invalid. 1 byte. `bool` never converts implicitly to or from integers.
 - **`char`**: one Unicode scalar value (`0x0000`–`0xD7FF`, `0xE000`–`0x10FFFF`); 4 bytes, compared by value; no implicit conversions with `u32`; integer conversion requires explicit `as`.
-- **`str`**: unsized UTF-8 text slice whose byte length comes from its storage; indexing, slicing, and comparison rules are in 09. `str` appears only behind a reference, in `Box`, or as a trailing field.
-- **Floats**: `f16`, `f32`, `f64`, `f128` correspond to IEEE 754 binary16/32/64/128; strict IEEE 754 by default (no algebraic reassociation, no NaN assumptions). `f16`/`f128` and software floating point depend on target features (see 11); using such a type without them is a compile error.
+- **`str`**: unsized UTF-8 text slice whose byte length comes from its storage; indexing, slicing, and comparison rules are in `09-numerics-strings`. `str` appears only behind a reference, in `Box`, or as a trailing field.
+- **Floats**: `f16`, `f32`, `f64`, `f128` correspond to IEEE 754 binary16/32/64/128; strict IEEE 754 by default (no algebraic reassociation, no NaN assumptions). `f16`/`f128` and software floating point depend on target features (see `11-conditional-compilation`); using such a type without them is a compile error.
 - **`!`**: the no-value type, coercible to any type; diverging expressions (`return`, `break`, `continue`, `throw`, infinite `loop`) have this type.
 - **`()`**: the only value `()`. A statement expression of type `()` without `;` discards its value.
+
+> **Note (informative):** The bit representations of `bool` and `char` are part of the validity invariants (§9); violating them cannot happen in the safe region, and producing an invalid encoding in `unsafe` is UB.
 
 ## 3. Composite Types
 
 - **Tuples**: fields are accessed by position (`t.0`) and the arity is fixed in the type; tuple types are covariant in their elements.
 - **Arrays `[T; N]`**: `N` is a `usize` constant expression; `N` is evaluated when the type is defined and is part of the type; length mismatch is a type error.
 - **Slices `[T]`**: unsized; usable only through references `&[T]`, `&mut [T]`, or pointer types that support unsized pointees.
-- **References**: `&'a T` and `&'a mut T` must be non-null, aligned, and point to a valid `T` for their lifetime; `&T` is `Copy`, `&mut T` is not; a mutable reference is exclusive. Validity, aliasing, and lifetime rules are in 04.
-- **Raw pointers**: `*const T` and `*mut T` may be null or dangling; dereferencing, offsetting, and validating them all happen inside `unsafe`; rules in 04 and 08.
+- **References**: `&'a T` and `&'a mut T` must be non-null, aligned, and point to a valid `T` for their lifetime; `&T` is `Copy`, `&mut T` is not; a mutable reference is exclusive. Validity, aliasing, and lifetime rules are in `04-memory`.
+- **Raw pointers**: `*const T` and `*mut T` may be null or dangling; dereferencing, offsetting, and validating them all happen inside `unsafe`; rules in `04-memory` and `08-ffi`.
 - **Function pointers**: `[extern "ABI"] fn(Args...) -> R`; omitting the ABI means the internal `"li"` ABI, valid within one process and not stable across compiler versions. `for<'a> fn(&'a T) -> &'a T` is the higher-ranked form. Function items and non-capturing closures coerce to function pointers.
 - **Closure types**: each closure expression produces an anonymous nominal type implementing whichever of `Fn`/`FnMut`/`FnOnce` apply (determined by capture mode); closure types cannot be named and are used via generic `F: Fn(..)` or `impl Fn(..)`.
+
+> **Note (informative):** The `"li"` ABI of a function pointer does not promise cross-compiler-version stability; use a defined ABI such as `extern "C"` for stable cross-version or cross-language calls (see `08-ffi`). Although anonymous, closure types still obey nominal-type rules: different closure expressions have different types.
 
 ## 4. Type Inference
 
@@ -51,15 +87,19 @@ language: en
 - A type that cannot be uniquely determined is `LI-TYPE-0020`; `_` is not allowed in item signatures, struct fields, or constant/static types (`LI-TYPE-0021`).
 - Constants and statics **MUST** have explicit types; `let` bindings may omit them.
 
+> **Note (informative):** Locality of inference together with query cache keys guarantees that cross-package checking only needs signatures; changing a function body therefore does not change the type-checking result of a published interface.
+
 ## 5. Generics, Bounds, and Associated Types
 
 - Type parameters `T`, lifetime parameters `'a`, const parameters `const N: T`; parameters are declared in `<>`, bounds follow the parameter or appear in a `where` clause.
 - Every type parameter **MUST** satisfy `Sized` unless explicitly written `?Sized`; `?Sized` relaxes only `Sized`.
 - Constraint solving is deterministic: expand supertrait closures; satisfied means accepted; ambiguity (multiple candidate impls) is `LI-TYPE-0030`; no candidate is `LI-TYPE-0031`. Results enter the query cache.
 - Associated type projection `<T as Trait>::Item`; associated type bindings in generic arguments `T: Trait<Item = U>`; an associated type **MUST** be normalizable under the bounds (unique impl or binding).
-- Const generic arguments are evaluated per 02 §7 and compared structurally; besides `const N: usize`, integer, boolean, character, and `&'static str` const parameters are allowed.
+- Const generic arguments are evaluated per `02-grammar` §7 and compared structurally; besides `const N: usize`, integer, boolean, character, and `&'static str` const parameters are allowed.
 - `impl Trait`: in parameter position it is an anonymous generic parameter (callers may pass any satisfying type); in return position it is an opaque type (one concrete type per function). Opaque types automatically leak auto traits such as `Send`/`Sync`/`Unpin`; their identity is visible within the defining package and unnameable across packages.
 - Higher-ranked bounds `for<'a> ...` are usable in `where` clauses and function-pointer/`Fn` bounds.
+
+> **Note (informative):** Determinism of constraint solving requires the same input to yield the same result under the same toolchain version; the solver's search order is not specified, but "ambiguous" and "no candidate" must be distinguished by the error codes above.
 
 ## 6. Coercions (Implicit)
 
@@ -76,6 +116,8 @@ The safe region allows **only** the following implicit conversions; all others m
 
 **Absent**: implicit integer/float conversion, `bool`/`char`/integer interconversion, implicit `From`, implicit `Deref` coercion (write `*x`, `x.as_str()`, etc. explicitly), implicit conversion between `Option<T>` and nullable pointers, and implicit boxing of trait objects.
 
+> **Note (informative):** Items 4 and 5 perform unsizing of pointers/references only, changing metadata without copying the pointee; unsizing of raw pointers remains restricted to pointer types that support unsized pointees (§8).
+
 ## 7. Variance
 
 | Type constructor | In type parameters | In lifetimes |
@@ -91,12 +133,16 @@ The safe region allows **only** the following implicit conversions; all others m
 
 Variance rules are the sole source of subtyping for the borrow checker; the compiler **MUST NOT** rely on variance not stated in this specification.
 
+> **Note (informative):** The `&'a mut T` row means invariant in `T` and covariant in the lifetime `'a`, consistent with the parenthetical statement.
+
 ## 8. Unsized Types and `Sized`
 
 - Unsized types (DSTs): `str`, `[T]`, `dyn Trait`, and structs whose last field is a DST.
 - By default every type parameter is `Sized`; local variables, function parameters, return values, and non-trailing struct fields **MUST** be `Sized`.
 - A struct's trailing field may be a DST; such a struct is itself unsized, usable only through pointers/references, and **MUST NOT** be an `@repr(C)`/`@repr(li-stable)` FFI type (`LI-FFI-0005`).
 - Pointer types supporting unsized pointees: `&T`, `&mut T`, `*const T`, `*mut T`, plus standard library `Box<T>`, `Rc<T>`, `Arc<T>` (wide pointers); wide pointers such as `*const [T]` or `&dyn Trait` can only be produced by coercions and cannot be converted to or from a bare address without losing metadata.
+
+> **Note (informative):** A wide pointer carries an address and metadata (length or vtable pointer); truncating it to a bare address loses metadata, hence the prohibition on conversions without an explicit metadata-preserving API.
 
 ## 9. Validity Invariants and Auto Traits
 
@@ -107,6 +153,8 @@ Variance rules are the sole source of subtyping for the borrow checker; the comp
   - Opaque `impl Trait` leaks the hidden type's auto traits.
   - Manual implementations of auto traits **MUST** be written `unsafe impl` (`Send`/`Sync`) and are responsible for preserving the invariants.
 - Auto traits are compiler built-in traits declared as marker traits in `core`; users cannot redefine them.
+
+> **Note (informative):** Validity invariants describe representation constraints values must always satisfy; safe code maintains them through the type system, while `unsafe` code must uphold them when constructing values. The concrete `Send`/`Sync` combination table is in `05-concurrency` §2.
 
 ## 10. Object Safety (`dyn` Compatibility)
 
@@ -127,6 +175,34 @@ Violating any rule and attempting to construct `dyn Trait` is `LI-TYPE-0040`.
 - Types must be well-formed: referenced lifetimes are in scope; generic arguments satisfy the bounds of the item used; the trait of a `dyn Trait` is object-safe; type arguments satisfy `Sized` unless the parameter is `?Sized`. Violations are `LI-TYPE-0060`.
 - Type errors **MUST** be reported with stable error codes during analysis; the compiler **MUST NOT** proceed to code generation while type errors exist.
 
+> **Note (informative):** Exhaustiveness is a combined syntactic and type-level property of pattern matching; guarded arms do not count toward exhaustiveness but still undergo reachability checking (`LI-LINT-0002`). "MUST NOT proceed to code generation" is a precondition on backend invocation.
+
 ## 12. Layout and ABI
 
-The default layout is implementation-optimized (fields may be reordered, niche optimization and different enum representations may be used) and is **not** a stable interface. Only `@repr(C)`, `@repr(li-stable)`, `@repr(transparent)`, and FFI boundary types guarantee layout; rules are in 08 and 09.
+The default layout is implementation-optimized (fields may be reordered, niche optimization and different enum representations may be used) and is **not** a stable interface. Only `@repr(C)`, `@repr(li-stable)`, `@repr(transparent)`, and FFI boundary types guarantee layout; rules are in `08-ffi` and `09-numerics-strings`.
+
+## Verification and Conformance
+
+The following are acceptance focus points (informative):
+
+1. The implicit conversion list in §6 must be covered by positive and negative tests: conversions outside the list (such as `bool`/integer interconversion, implicit `Deref`, nullable-pointer/`Option` interconversion, and implicit boxing of trait objects) must be rejected.
+2. Deterministic solving behavior in §5 must distinguish `LI-TYPE-0030` (ambiguity) from `LI-TYPE-0031` (no candidate); inference failure and illegal `_` positions must hit `LI-TYPE-0020` and `LI-TYPE-0021` respectively.
+3. The object-safety conditions of §10 and the exhaustiveness, well-formedness, and reachability diagnostics of §11 must each have negative test cases hitting `LI-TYPE-0040`, `LI-TYPE-0050`, `LI-TYPE-0060`, and `LI-LINT-0002`.
+4. The variance table must be the sole basis for borrow-checker subtyping; tests must not rely on variance not listed in the table.
+
+## Relations to Other Specifications
+
+| Specification | Relation |
+|---|---|
+| [01 Lexical Structure and Tokens](01-lexical.md) | Defines lexical forms of literals and identifiers used as type names |
+| [02 Syntax and Grammar](02-grammar.md) | Defines grammar of types, generics, bounds, and patterns |
+| [04 Ownership, Borrowing, and the Memory Model](04-memory.md) | Defines reference validity, aliasing, and lifetime rules |
+| [05 Concurrency and Atomics](05-concurrency.md) | Defines the `Send`/`Sync` combination table and thread-boundary rules |
+| [06 Error Handling, Panic, and Allocation Failure](06-errors.md) | Defines error types and return-type constraints such as `?` |
+| [07 Generics, Traits, and Macros](07-generics-traits-macros.md) | Defines trait coherence, monomorphization, and macro expansion |
+| [08 FFI and ABI](08-ffi.md) | Defines stable layout, ABI, and external symbol rules |
+| [09 Numerics and Text](09-numerics-strings.md) | Defines arithmetic, conversions, strings, and features such as `@reflect` |
+| [11 Target Configuration and Conditional Compilation](11-conditional-compilation.md) | Defines floating-point and target features |
+| [Diagnostic Code Registry](../diagnostics/codes.md) | Defines `LI-TYPE-*`, `LI-FFI-*`, and `LI-LINT-*` error codes |
+| [Glossary](../glossary/README.md) | Authoritative definitions of terms used here |
+| [Exit Gates](../gates/README.md) | Specifies milestone acceptance requirements for type checking |

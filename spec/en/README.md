@@ -10,9 +10,57 @@ language: en
 
 # li Specification Index
 
-This directory holds the normative specifications of li. They are living documents: M0 freezes version 0.1.0; after that, every change must be recorded in `笔记.md` and applied to both the Chinese and English files (same relative path under `zh-CN/` and `en/`).
+## Abstract
 
-## Specifications frozen at M0
+This directory holds the normative specifications (规范性规范) of li. They are living documents: M0 freezes version 0.1.0; after that, every change **MUST** be recorded in `笔记.md` and applied to both the Chinese and English files (same relative path under `zh-CN/` and `en/`).
+
+## 1. Scope, Non-Goals, and Audience
+
+### 1.1 Scope
+
+This index registers every specification document under `spec/`, defines the document metadata format, normative terminology, normative-force precedence, and recommended reading order, and lists planned documents to be added by later milestones.
+
+### 1.2 Non-Goals
+
+This index does not restate the technical clauses of individual specifications. Interpretation and application of clauses follow the corresponding specification text; precedence among documents is defined in §6.
+
+### 1.3 Audience and Reading Guide
+
+The audience includes compiler and runtime implementers, toolchain and package-management implementers, specification reviewers, auditors, and documentation maintainers. Read through the order in §5 first, then locate files in the Chinese or English tree by document ID using the tables in §3 and §4.
+
+## 2. Terminology and Document Conventions
+
+### 2.1 Terminology
+
+| Chinese | English | Meaning |
+|---|---|---|
+| 规范文档 | specification document | Markdown document beginning with YAML metadata that declares whether it has normative force. |
+| 规范性 | normative | Content that uses RFC 2119 terms and binds implementations or acceptance. |
+| 非规范说明 | non-normative | Explanatory, example, rationale, or verification-guidance content that adds no requirements. |
+| 里程碑 | milestone | Sequentially delivered stage M0–M10 whose exit conditions are defined by gates. |
+| 门禁 | gate | Acceptance condition that must be satisfied with retained evidence before a milestone completes. |
+| 文档元数据 | front matter | YAML header at the top of a document declaring title, document ID, status, milestone, version, and language. |
+| 规范效力 | normative force | Applicable precedence when specifications conflict. |
+
+### 2.2 Document Metadata
+
+Every specification document begins with a YAML header whose fields follow `AGENTS.md` R10:
+
+| Field | Value | Purpose |
+|---|---|---|
+| `title` | Title text | Human-readable title; the Chinese and English editions use their own language. |
+| `document_id` | `LI-SPEC-<AREA>-<NNN>` | Unique document identifier. |
+| `status` | `draft`, `frozen`, `stable`, `superseded` | Specification lifecycle status. |
+| `milestone` | `M0`–`M10` | Milestone that introduced the specification. |
+| `spec_version` | Semantic version | Specification version corresponding to the introducing milestone. |
+| `normative` | `true` or `false` | Whether the document has normative force. |
+| `language` | `zh-CN` or `en` | Document language. |
+
+### 2.3 Normative Language and Bilingual Correspondence
+
+Every normative clause uses RFC 2119 terms: **MUST**, **MUST NOT**, **SHOULD**, **MAY** (see §6 and `AGENTS.md` R9). Paragraphs marked "non-normative" (非规范说明) add no requirements. The Chinese and English files live at identical relative paths and correspond clause for clause; a missing language is a delivery defect (`AGENTS.md` R2).
+
+## 3. Specifications Frozen at M0
 
 | Document ID | Topic | Chinese | English | Status |
 |---|---|---|---|---|
@@ -43,23 +91,38 @@ This directory holds the normative specifications of li. They are living documen
 
 The M0 milestone record is in [`docs/en/README.md`](../../docs/en/README.md).
 
-## Specifications Added at M4
+## 4. Specifications Added at M4
 
 | Document ID | Topic | Chinese | English | Status |
 |---|---|---|---|---|
 | LI-SPEC-LINKER-001 | Object file format and linker specification | [linker/README.md](../zh-CN/linker/README.md) | [linker/README.md](linker/README.md) | frozen |
 
-## Reading Order
+## 5. Reading Order
 
 1. Glossary → 2. Gates → 3. Language specification (00–11) → 4. Bilingual specification → 5. Domains, targets, benchmarks → 6. Diagnostics, manifest/lockfile, permissions.
 
-## Normative Force
+Role-based starting points are listed below (non-normative):
+
+| Role | Suggested start | Follow-up reading |
+|---|---|---|
+| Compiler/runtime implementer | Language specification (00–11) | Bilingual, diagnostics, permissions, gates |
+| Package management and toolchain implementer | Manifest and lockfile, permissions | Diagnostics, targets, domains |
+| Specification reviewer and auditor | Glossary, gates | All specifications and the error-code registry |
+
+## 6. Normative Force and Precedence
 
 - Every specification uses RFC 2119 terms: **MUST**, **MUST NOT**, **SHOULD**, **MAY**.
 - Precedence on conflict: gates (`gates`) > language specification > other specifications > this index.
 - Measurement bases for benchmark numbers are defined in `spec/benchmarks/`; milestone contents are defined in `spec/gates/`.
+- Paragraphs marked "non-normative" (非规范说明) provide explanation, examples, and verification guidance; they add no requirements and do not weaken other clauses.
 
-## Specifications not yet written (added by later milestones)
+## 7. Versioning, Changes, and Language Synchronization
+
+- M0 freezes version 0.1.0; after that, every change **MUST** be recorded in `笔记.md` and applied to both the Chinese and English files (same relative path under `zh-CN/` and `en/`).
+- A new specification document **MUST** be registered in this index with its document ID, topic, Chinese/English link targets, and status.
+- The Chinese and English editions live at identical relative paths and are clause-for-clause equivalent; cross-language links point to the same relative path in the other language tree (`AGENTS.md` R2).
+
+## 8. Specifications Not Yet Written (Added by Later Milestones)
 
 | Planned document | Milestone | Note |
 |---|---|---|
@@ -67,3 +130,8 @@ The M0 milestone record is in [`docs/en/README.md`](../../docs/en/README.md).
 | Target description format (machine-readable `targets/database`) | M6 | Companion to the tier matrix |
 | Package index protocol and binding generation | M8–M9 | Cross-language wrapping, signing, auditing |
 | Tool protocol and format specifications (LSP/DAP, formatting, doc comments) | M8–M10 | Self-built, compatible with standard protocols |
+
+## 9. Conformance Checks and Related Documents (Non-Normative)
+
+- The specification self-checks are defined by the M0 gate: every stable error code cited in the documents is registered in [`diagnostics/codes.md`](diagnostics/codes.md), no forbidden wording appears in the body, no VM-isolation specification directory or VM-mandate wording remains, and internal Markdown links resolve (see [`gates/README.md`](gates/README.md)).
+- Directory completeness and milestone ordering are defined in [`gates/README.md`](gates/README.md); terminology is defined in [`glossary/README.md`](glossary/README.md); the documentation index is in [`docs/en/README.md`](../../docs/en/README.md).

@@ -38,6 +38,9 @@ jobs:
           sh install.sh --help
           pwsh -NoProfile -Command '$tokens = $null; $errors = $null; [System.Management.Automation.Language.Parser]::ParseFile((Resolve-Path "install.ps1"), [ref]$tokens, [ref]$errors) | Out-Null; if ($errors.Count -gt 0) { $errors | ForEach-Object { Write-Error $_ }; exit 1 }'
 
+      - name: Documentation quality gate
+        run: python3 scripts/check_docs.py
+
       - name: Build and test Linux x86_64 natively
         run: |
           set -eu

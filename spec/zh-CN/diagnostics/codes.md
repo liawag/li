@@ -10,9 +10,71 @@ language: zh-CN
 
 # 错误码注册表
 
-- 错误码格式固定为 `LI-<CAT>-<NNNN>`（`<CAT>` 为大写 ASCII 类别，`<NNNN>` 为 4 位十进制编号）；错误码一经冻结不得复用或改变含义。
+## 摘要
+
+本文件是 li 稳定错误码的权威注册表，登记每个 `LI-<CAT>-<NNNN>` 错误码及其含义，并规定错误码格式、冻结规则与变更控制。诊断行为与结构化字段契约见 [`README.md`](README.md)。
+
+## 1. 范围、非目标与读者
+
+### 1.1 范围
+
+- 定义错误码格式与冻结规则。
+- 登记规范正文引用的全部稳定错误码，以及 M1 试点实现产生的稳定诊断码。
+- 约束后续里程碑新增错误码的登记范围（中英文注册表、消息目录与测试）。
+
+### 1.2 非目标
+
+- 本注册表不规定诊断的呈现措辞、位置算法或排序规则；这些内容由 [`README.md`](README.md) 规定。
+- 本注册表不表示已列出的每个错误码都已在当前实现中产生或通过验收；登记里程碑与实现覆盖范围分别记录。
+
+### 1.3 读者
+
+面向编译器与工具链实现者、诊断消息目录与测试维护者、规范评审者与验收审计人员。本文件使用 RFC 2119 用语（**必须 / MUST**、**不得 / MUST NOT**、**应该 / SHOULD**、**可以 / MAY**）。
+
+## 2. 格式、冻结与变更控制
+
+- 错误码格式固定为 `LI-<CAT>-<NNNN>`（`<CAT>` 为大写 ASCII 类别，`<NNNN>` 为 4 位十进制编号）；错误码一经冻结**不得**复用或改变含义。
 - 本表是 M0 冻结的注册表。后续里程碑新增错误码**必须**同时在本表与英文表登记，并更新诊断目录与测试。
 - 表中同时记录 M1 试点实现产生的稳定诊断码；实现支持范围不代表规范对应里程碑的完整能力已验收。
+- 改变已冻结错误码的含义**必须**走规范变更并记录于 `笔记.md`（`AGENTS.md` R8 与 [`README.md`](README.md) §5.3）。
+- 类别前缀的规范范围由 [`README.md`](README.md) §2.2 定义；本表是错误码条目的唯一登记处。`LI-LEX-0099` 为词法错误码范围上界，保留且不对应单一错误。
+
+## 3. 类别前缀索引
+
+| 前缀 | 中文范围 | English scope |
+|---|---|---|
+| `LI-ARITH` | 类型层算术或转换 | Type-level arithmetic or conversion |
+| `LI-ATTR` | 属性 | Attributes |
+| `LI-BILINGUAL` | 双语别名与文档 | Bilingual aliases and documentation |
+| `LI-BORROW` | 借用与生命周期 | Borrows and lifetimes |
+| `LI-CFG` | 条件编译与特性 | Conditional compilation and features |
+| `LI-CONC` | 并发与原子 | Concurrency and atomics |
+| `LI-CTFE` | 编译期求值 | Compile-time evaluation |
+| `LI-ENC` | 文本编码 | Text encoding |
+| `LI-ERR` | 异常与抛错 | Exceptions and throwing |
+| `LI-FFI` | FFI 与 ABI | FFI and ABI |
+| `LI-LEX` | 词法分析 | Lexical analysis |
+| `LI-LINT` | lint 警告 | Lint warnings |
+| `LI-MACRO` | 声明式宏 | Declarative macros |
+| `LI-MEM` | 分配器与内存 | Allocator and memory |
+| `LI-MOD` | 模块与入口 | Modules and entry points |
+| `LI-NAME` | 名字解析 | Name resolution |
+| `LI-OWN` | 所有权 | Ownership |
+| `LI-PANIC` | 运行时 panic | Runtime panic |
+| `LI-PARSE` | 语法分析 | Syntax analysis |
+| `LI-PROC` | 过程宏 | Procedural macros |
+| `LI-REFL` | 反射与类型元数据 | Reflection and type metadata |
+| `LI-SERDE` | 序列化与反序列化 | Serialization and deserialization |
+| `LI-TARGET` | 目标配置 | Target configuration |
+| `LI-TRAIT` | trait 实现 | Trait implementations |
+| `LI-TYPE` | 类型检查 | Type checking |
+| `LI-VIS` | 可见性 | Visibility |
+| `LI-MANIFEST` | 清单 | Manifest |
+| `LI-PERM` | 权限 | Permissions |
+| `LI-LOCK` | 锁文件 | Lockfile |
+| `LI-UNSAFE` | `unsafe` 边界 | `unsafe` boundary |
+
+## 4. 注册表
 
 | 错误码 | 中文含义 |
 |---|---|
@@ -37,6 +99,7 @@ language: zh-CN
 | `LI-CTFE-0001` | 编译期求值超过步数、内存或递归上限 |
 | `LI-CTFE-0002` | 编译期求值执行禁止操作 |
 | `LI-CTFE-0003` | 编译期求值读取未初始化内存、越界或无效值 |
+| `LI-CTFE-0004` | 编译期求值构造非法 `bool`/`char` 编码等无效值 |
 | `LI-ENC-0001` | 文本编码错误（UTF-8 或内部 NUL） |
 | `LI-ERR-0001` | 在未启用异常支持时使用异常语法 |
 | `LI-FFI-0001` | 目标不支持的 ABI 名或调用约定 |
@@ -145,3 +208,25 @@ language: zh-CN
 | `LI-LOCK-0002` | 锁文件与清单不一致（M9 注册） |
 | `LI-LOCK-0003` | 校验和、签名或目标描述哈希不匹配（M9 注册） |
 | `LI-UNSAFE-0001` | 在 `unsafe` 块外解引用裸指针 |
+
+## 5. 错误行为与登记说明
+
+- 稳定诊断**必须**使用本表登记的已冻结错误码；未登记码**不得**出现在发布构建中（见 [`README.md`](README.md) §2.1）。
+- 修改诊断措辞**不得**改变错误码；改变错误码含义**必须**走规范变更并记录于 `笔记.md`。
+- 部分条目在对应能力实现前已预登记：`LI-PERM-*` 标注 M8 注册、`LI-LOCK-*` 标注 M9 注册；其行为要求分别见权限模型与锁文件规范。
+- 实现支持范围不代表规范对应里程碑的完整能力已验收；验收以 `spec/gates/` 的门禁与证据为准。
+
+## 6. 验证与符合性（非规范说明）
+
+- 自检**应该**提取规范正文引用的全部 `LI-<CAT>-<NNNN>`，并核对每个错误码均出现在本表与英文表中。
+- 中英文注册表**应该**具有相同的错误码集合与逐条对等的含义；链接检查**应该**确认中英文注册表互相可达。
+- 新增错误码的变更**应该**同时包含：中英文注册表条目、消息目录的 `zh-CN` 与 `en` 文本、断言错误码的测试。
+- 负向诊断测试**应该**断言稳定错误码与结构化字段，不断言本地化消息文本（见 [`README.md`](README.md) §2.1）。
+
+## 7. 相关规范
+
+- 诊断规范与错误行为：[`README.md`](README.md)
+- 双语规范：[`spec/bilingual/README.md`](../bilingual/README.md)
+- 清单与锁文件规范：[`spec/manifest/README.md`](../manifest/README.md)
+- 权限模型：[`spec/permissions/README.md`](../permissions/README.md)
+- 验收门禁：[`spec/gates/README.md`](../gates/README.md)

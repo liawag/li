@@ -1,10 +1,14 @@
 # li
 
-**简体中文版：[README.zh-CN.md](README.zh-CN.md)** · English edition (this file)
+**Simplified Chinese edition: [README.zh-CN.md](README.zh-CN.md)** · English edition (this file)
 
-**li** (Chinese name "李", rarely used in practice) is a general-purpose language for systems, remote, CLI, servers, Web, embedded, real-time, scientific computing, AI, scripting, DSLs, automation, and every other computing domain. Its compiler, backend, object format, linker, startup code, and minimal runtime are all built from scratch, emitting native binaries directly; the official libraries are written in li.
+> **Current status**: **M0** (specification freeze, 0.1.0), **M1** (basic compiler frontend, 0.2.0), **M2** (type system and ownership, 0.3.0), **M3** (self-built IR and all-domain semantic smoke tests, 0.4.0), and **M4** (first native backend x86_64, 0.5.0) are complete; **M5** (optimizer and performance targets, 0.6.0) is next. The repository is not yet a complete usable compiler.
+>
+> Milestone records, acceptance evidence, and known limitations are indexed in [`docs/en/README.md`](docs/en/README.md).
 
-> Current status: **M0 (specification freeze, 0.1.0)**, **M1 (basic compiler frontend, 0.2.0)**, **M2 (type system and ownership, 0.3.0)**, **M3 (self-built IR and all-domain semantic smoke tests, 0.4.0)**, and **M4 (first native backend x86_64, 0.5.0)** are complete; **M5 (optimizer and performance targets, 0.6.0)** is next. Not yet a complete usable compiler.
+## Overview
+
+**li** (Chinese name "李", rarely used in practice) is a general-purpose language targeting systems, remote, CLI, servers, Web, embedded, real-time, scientific computing, AI, scripting, DSLs, and automation. Its compiler, backend, object format, linker, startup code, and minimal runtime are self-built and emit native binaries directly; official libraries are written in li.
 
 ## Core Properties
 
@@ -35,14 +39,16 @@
 
 Exit gates for each milestone are in [`spec/en/gates/README.md`](spec/en/gates/README.md).
 
+The M3 IR interpreter/bytecode is a development-time internal semantic-smoke and testing tool only; it is not installed, is not linked into the delivered `li` binary, and is never an execution mode of any target. See the [M3 record](docs/en/m3.md).
+
 ## Documentation Map
 
 | Document | Purpose |
 |---|---|
-| [`AGENTS.md`](AGENTS.md) | Working rules (binding) |
-| [`笔记.md`](笔记.md) | Live notes, decision log, progress |
-| [`docs/en/README.md`](docs/en/README.md) | Documentation index and milestone records (M0, M1, …) |
-| [`spec/en/README.md`](spec/en/README.md) | Master index of specifications (all M0 specs) |
+| [`AGENTS.md`](AGENTS.md) | Binding working rules and document conventions |
+| [`笔记.md`](笔记.md) | Live notes, decision log, and progress |
+| [`docs/en/README.md`](docs/en/README.md) | Documentation index and milestone records (M0–M4; later records added as `mN.md`) |
+| [`spec/en/README.md`](spec/en/README.md) | Master index of normative specifications (all M0 specifications; M4 additions registered there) |
 
 Chinese editions live under `spec/zh-CN/` and `docs/zh-CN/` with the same relative paths as the English trees.
 
@@ -50,14 +56,14 @@ Chinese editions live under `spec/zh-CN/` and `docs/zh-CN/` with the same relati
 
 ```
 spec/        Normative specifications (language, bilingual, domains, targets, benchmarks, diagnostics, manifest, permissions, gates, glossary)
-docs/zh-CN/  Documentation and milestone records; docs/en/ mirrors it in English
+docs/zh-CN/  Non-normative documentation and milestone records; docs/en/ mirrors it in English
 src/ include/  Compiler body (C11/C17, from M1)
 libs/        Official libraries (written in li, from M8; layout libs/<category>/<subcategory>/<package>/li.toml + src/)
 tools/       li-lsp, li-dap, li-fmt, li-lint, li-doc (from M8)
 tests/       Tests; benchmarks/ benchmarks; scripts/ repository scripts
 ```
 
-## Building and Releases
+## Building and Verification
 
 The compiler body is C11/C17. The host build uses **Clang + CMake** (ClangCL on Windows):
 
@@ -65,9 +71,18 @@ The compiler body is C11/C17. The host build uses **Clang + CMake** (ClangCL on 
 ./scripts/build.sh
 ```
 
-This configures with Clang, builds `li` plus the test executables, and runs CTest. End-to-end, native smoke, all-domain L0 semantic smoke, and negative diagnostic tests can also be run directly with `./tests/run_tests.sh`, `./tests/run_native_smoke.sh`, `./tests/run_smoke.sh`, and `./tests/run_diagnostics.sh`. M3 delivers the development-time IR interpreter `li_interp` (internal smoke/testing tool only; not installed, not linked into the delivered `li` binary, and never an execution mode of any target); M4 makes `li build` emit static x86_64 Linux ELF executables directly through the self-built backend, `LIOBJ1` object format, linker, startup code, and minimal runtime, without invoking any system C toolchain; the repository is not yet a complete compiler.
+This configures with Clang, builds `li` and the test executables, and runs CTest. Additional test entry points:
 
-### One-click user-local install
+| Command | Coverage |
+|---|---|
+| `./tests/run_tests.sh` | End-to-end tests |
+| `./tests/run_native_smoke.sh` | Native smoke tests |
+| `./tests/run_smoke.sh` | All-domain L0 semantic smoke tests |
+| `./tests/run_diagnostics.sh` | Negative diagnostic tests |
+
+At M3, the development-time IR interpreter `li_interp` is an internal smoke/testing tool only: it is not installed, is not linked into the delivered `li` binary, and is never an execution mode of any target. At M4, `li build` emits static x86_64 Linux ELF executables directly through the self-built backend, the `LIOBJ1` object format, linker, startup code, and minimal runtime, without invoking a system C toolchain. The repository is not yet a complete compiler.
+
+## One-click User-Local Installation
 
 Installers download a GitHub Release archive, verify its SHA-256 checksum, and install only under the user's home directory (no sudo, no global installation). A specific version can be selected with `--version` (Linux) or `-Version` (Windows):
 
@@ -88,14 +103,24 @@ irm https://raw.githubusercontent.com/liawag/li/main/install.ps1 -OutFile instal
 
 - Linux/macOS install under `~/.li/versions/<tag>` with launcher `~/.li/bin/li`, and append only a PATH line to the user's shell profile in `$HOME`.
 - Windows installs under `%USERPROFILE%\.li\versions\<tag>` with launcher `%USERPROFILE%\.li\bin\li.exe`, and adds only the user-level PATH entry.
-- Supported binaries (20 host targets): Linux x86_64, aarch64, armv7, armel, i686, riscv64, ppc64le, ppc64, ppc, s390x, loongarch64, sparc64; Windows x86_64, i686; Android arm64-v8a, armeabi-v7a, x86_64, x86; macOS x86_64, arm64.
-- Release archives are fully dynamic and contain only the binary plus bundled shared libraries (`bin/li` + `lib/libc.so.6` on Linux, `bin/li.exe` on Windows); the binary's `RUNPATH` (`$ORIGIN/../lib`) resolves the bundled libraries automatically. Installer scripts live in the repository and are not attached as Release assets.
 
-### Build, CI, and release
+Supported binaries (20 host targets):
 
-CI (`.github/workflows/ci.yml`) runs fast native tests on an `ubuntu-26.04` runner: Clang + CMake build, CTest, and installer checks. Building and publishing are handled by `.github/workflows/release.yml`: on a semantic version tag (such as `v0.5.0`) or a manual `workflow_dispatch` with `release_tag`, it builds and tests Linux x86_64 natively, builds 11 more Linux targets, both Windows targets, and the 4 Android targets (NDK) in parallel groups with the Clang + CMake toolchain files, builds the 2 macOS targets on `macos-15-intel`/`macos-latest`, generates `SHA256SUMS`, and uploads all 20 archives as workflow artifacts and publishes them as a GitHub Release with auto-generated notes configured by `.github/release.yml`.
+| Platform | Targets |
+|---|---|
+| Linux | x86_64, aarch64, armv7, armel, i686, riscv64, ppc64le, ppc64, ppc, s390x, loongarch64, sparc64 |
+| Windows | x86_64, i686 |
+| Android | arm64-v8a, armeabi-v7a, x86_64, x86 |
+| macOS | x86_64, arm64 |
 
-Note: these release binaries are host builds of the `li` compiler itself. The M4 `li build` backend emits static x86_64 Linux ELF binaries; full cross-target code generation is a later milestone.
+Release archives are fully dynamic and contain only the binary plus bundled shared libraries (`bin/li` + `lib/libc.so.6` on Linux, `bin/li.exe` on Windows); the binary's `RUNPATH` (`$ORIGIN/../lib`) resolves the bundled libraries automatically. Installer scripts live in the repository and are not attached as Release assets.
+
+## CI and Release
+
+- `.github/workflows/ci.yml` runs fast native tests on an `ubuntu-26.04` runner: Clang + CMake build, CTest, and installer checks.
+- `.github/workflows/release.yml` handles building and publishing. On a `v*` semantic version tag (such as `v0.5.0`) or a manual `workflow_dispatch` with `release_tag`, it builds and tests Linux x86_64 natively, builds 11 more Linux targets, both Windows targets, and the 4 Android targets (NDK) in parallel groups with the Clang + CMake toolchain files, builds the 2 macOS targets on `macos-15-intel`/`macos-latest`, generates `SHA256SUMS`, uploads all 20 archives as workflow artifacts, and publishes them as a GitHub Release with auto-generated notes configured by `.github/release.yml`.
+
+Release binaries are host builds of the `li` compiler itself. The M4 `li build` backend emits static x86_64 Linux ELF binaries; full cross-target code generation is a later milestone.
 
 ## License
 

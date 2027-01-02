@@ -10,7 +10,28 @@ language: en
 
 # Glossary / 术语表
 
-This table is the authoritative definition of terms used across the li specification system. Where any specification or document uses these terms, this table governs. The Chinese edition mirrors every row in the same order.
+[简体中文](../../zh-CN/glossary/README.md) | English
+
+> Non-normative abstract: This document is the terminology baseline of the li specification system. It lists the Chinese and English names and definitions of core concepts for uniform reference by all specifications, implementations, tests, and documentation.
+
+## 1. Scope and Normative Force
+
+- This table is the authoritative definition of terms used across the li specification system. Where any specification or document uses these terms, this table governs. The Chinese edition mirrors every row in the same order; rows are ordered alphabetically by the English term.
+- The normative status, milestone, and version of this document are given by the front matter; interpretation of its normative requirements follows the RFC 2119 wording conventions of `AGENTS.md` R9.
+- This table defines terms only and does not by itself specify language grammar, runtime behavior, diagnostic codes, or milestone gates; those constraints are given by the specifications that cite these terms.
+
+## 2. Reading Guide and Entry Conventions
+
+- Rows are ordered alphabetically by English term; each row gives the English term, the Chinese term, and the definition. The Chinese and English editions correspond one-to-one in row order and entries.
+- Monospace text (such as `repr(C)` and `repr(li-stable)`) denotes literal syntax, attribute names, or API names and is not translated.
+- On first use in specifications and documents, a term from this table is given together with its name in the other language (`AGENTS.md` §4); later occurrences in the same document may use one language only.
+- Specification names, paths, and error codes appearing in definitions use the authoritative spelling of the cited specification.
+
+### 2.1 Normative Language
+
+This table and the specifications citing it use RFC 2119 wording: **MUST** (必须) denotes an absolute requirement, **MUST NOT** (不得) an absolute prohibition, **SHOULD** (应该) a recommendation that may be deviated from only with a recorded reason, and **MAY** (可以) an option. The term "prohibited item / MUST NOT" (禁止项) refers to absolute prohibitions under this convention.
+
+## 3. Normative Term Table
 
 | English | 中文 | Definition |
 |---|---|---|
@@ -118,3 +139,20 @@ This table is the authoritative definition of terms used across the li specifica
 | unwinding | 展开 | Mechanism by which panic/exception propagates up the call stack running destructors; off by default, explicit enabling enters build profile and lockfile. |
 | versioned stable name mangling | 版本化稳定符号修饰 | Specified internal symbol naming rule that is cross-platform stable and independent of host platform conventions. |
 | zero-cost | 零开销 | Abstraction introduces no runtime overhead, or is fully eliminated when unused. |
+
+## 4. Change Control and Verification
+
+- When a term definition in this table is modified, the Chinese and English editions **MUST** be modified together in the same commit, keeping entries and row order one-to-one (`AGENTS.md` R2).
+- A term definition that touches a hard constraint of the original decision **MUST NOT** be changed unilaterally; conflicts are recorded as pending confirmation under `AGENTS.md` R8.
+- Verification notes (non-normative): consistency checks for this document cover field-by-field equality of front matter except title and language, equal entry count and order between Chinese and English, error codes and paths in definitions pointing to registered documents, all Markdown links resolving, and absence of forbidden wording.
+
+## 5. Related Specifications
+
+| Specification | Relationship to this document |
+|---|---|
+| [Specification index](../README.md) | Reading order and precedence of specifications. |
+| [Language specification overview](../language/README.md) | Concrete grammar and semantic constraints for language terms. |
+| [Bilingual specification](../bilingual/README.md) | How terms are presented in bilingual documentation and diagnostics. |
+| [Diagnostics specification](../diagnostics/README.md) and [error code registry](../diagnostics/codes.md) | Authoritative registration of error-code terms and stable identifiers. |
+| [Permission model](../permissions/README.md) | Normative source for capability, capability-based permission, and sandbox terms. |
+| [Acceptance gates](../gates/README.md) | Normative source for formal gates, deliverables, and milestone evidence requirements. |

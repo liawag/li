@@ -12,15 +12,42 @@ language: en
 
 This directory holds non-normative documents and milestone records; normative specifications live under [`spec/en/`](../../spec/en/README.md). Chinese edition: [`docs/zh-CN/README.md`](../zh-CN/README.md).
 
+## 1. Purpose and Audience
+
+This index explains how documents are organized under `docs/en/` and `docs/zh-CN/`, lists the documents, and points to reading paths for maintainers, reviewers, and release staff. All documents in this directory are non-normative (`normative: false`); normative clauses and precedence are governed by the specifications under `spec/` and the gates.
+
+| Reader | Suggested sections | Focus |
+|---|---|---|
+| Maintainers and implementers | §2, §3 | Document locations, milestone records, related specification entry points |
+| Reviewers and auditors | §3, §4 | Milestone evidence, known limitations, metadata rules |
+| Release staff | §3 | Repository entries and historical milestone records |
+
+## 2. Directory Conventions and Non-Goals
+
+- Documents are stored in per-language trees, never in per-milestone directories; the Chinese and English files at the same relative path are clause-for-clause equivalent and are modified in the same commit (`AGENTS.md` R2).
+- Milestone records are files, not directories, named `m0.md`, `m1.md`, …; later milestones add `mN.md` by the same rule.
+- This index does not restate specification clauses and does not replace the gates; normative force and precedence are defined in [`spec/en/README.md`](../../spec/en/README.md) §6.
+
+## 3. Document Index
+
 | Document | Description |
 |---|---|
-| [`m0.md`](m0.md) | M0 specification-freeze milestone record and acceptance evidence |
-| [`m1.md`](m1.md) | M1 basic-compiler-frontend milestone record, acceptance evidence, and known limits |
-| [`m2.md`](m2.md) | M2 type-system-and-ownership milestone record, acceptance evidence, and known limits |
-| [`m3.md`](m3.md) | M3 self-built IR and all-domain semantic smoke milestone record, acceptance evidence, and known limits |
-| [`m4.md`](m4.md) | M4 first native backend x86_64 milestone record, acceptance evidence, and known limits |
+| [`m0.md`](m0.md) | M0 specification-freeze milestone record: deliverables, key decisions, acceptance evidence, and known limitations |
+| [`m1.md`](m1.md) | M1 basic compiler frontend milestone record: deliverables, gate evidence, build and release, known limitations |
+| [`m2.md`](m2.md) | M2 type system and ownership milestone record: deliverables, scope decision, gate evidence, and known limitations |
+| [`m3.md`](m3.md) | M3 self-built IR and all-domain semantic smoke milestone record: deliverables, decisions, gate evidence, and known limitations |
+| [`m4.md`](m4.md) | M4 first native backend x86_64 milestone record: deliverables, design contracts, acceptance evidence, and known limitations |
 | [`../../AGENTS.md`](../../AGENTS.md) | Working rules (Chinese and English side by side) |
 | [`../../笔记.md`](../../笔记.md) | Live notes, decision log, and progress |
 | [`../../README.md`](../../README.md) | Repository English entry |
 
-Later milestone records are added as `m1.md`, `m2.md`, `m3.md`, … by the same rule (no per-milestone directories). Every document corresponds one-to-one with the same relative path under `docs/zh-CN/`.
+## 4. Document Status and Metadata
+
+Every document in this directory starts with YAML metadata declaring `document_id`, `status`, `milestone`, `spec_version`, `normative`, and `language`; field rules are in [`AGENTS.md`](../../AGENTS.md) R10. The index status is `stable`, and completed milestone records have status `frozen`.
+
+## 5. Related Documents
+
+- [`spec/en/README.md`](../../spec/en/README.md): specification master index.
+- [`spec/en/gates/README.md`](../../spec/en/gates/README.md): M0–M10 acceptance gates.
+- [`docs/zh-CN/README.md`](../zh-CN/README.md): Chinese documentation index.
+- [`AGENTS.md`](../../AGENTS.md): working rules.
