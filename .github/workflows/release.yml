@@ -1,0 +1,317 @@
+# 中文：发布工作流：推送 v* 标签或手动指定已有标签时，并行构建并打包 20 个目标归档，生成校验和并发布 GitHub Release。
+# English: Release workflow: on a v* tag push or a manually specified existing tag, build and package 20 target archives in parallel, generate checksums, and publish a GitHub Release.
+name: Release
+
+on:
+  push:
+    tags:
+      - "v*"
+  workflow_dispatch:
+    inputs:
+      release_tag:
+        description: "Existing tag to build and publish a Release for / 要构建并发布 Release 的已有标签"
+        required: false
+        default: ""
+
+permissions:
+  contents: write
+
+concurrency:
+  group: release-${{ inputs.release_tag || github.ref_name }}
+  cancel-in-progress: false
+
+env:
+  PACKAGE_VERSION: ${{ inputs.release_tag || github.ref_name }}
+
+jobs:
+  native-linux:
+    name: build-package (Linux x86_64)
+    runs-on: ubuntu-26.04
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ inputs.release_tag || github.ref }}
+
+      - name: Ensure build tools
+        run: |
+          set -eu
+          if ! command -v clang >/dev/null 2>&1 || ! command -v cmake >/dev/null 2>&1 || ! command -v ninja >/dev/null 2>&1 || ! command -v file >/dev/null 2>&1; then
+            sudo timeout 180 apt-get -o Acquire::Retries=3 -o Acquire::http::Timeout=30 -o Acquire::https::Timeout=30 update
+            sudo env DEBIAN_FRONTEND=noninteractive timeout 180 apt-get -o Acquire::Retries=3 -o Acquire::http::Timeout=30 -o Acquire::https::Timeout=30 install -y --no-install-recommends clang cmake ninja-build file
+          fi
+
+      - name: Build, test, and package Linux x86_64 natively
+        run: |
+          set -eu
+          cmake -S . -B build/linux-x86_64 -G Ninja \
+            -DCMAKE_C_COMPILER=clang -DCMAKE_BUILD_TYPE=Release
+          cmake --build build/linux-x86_64 --parallel
+          ctest --test-dir build/linux-x86_64 --output-on-failure
+          mkdir -p dist-tmp
+          stage="stage/linux-x86_64"
+          rm -rf "$stage"; mkdir -p "$stage/bin" "$stage/lib"
+          cp build/linux-x86_64/li "$stage/bin/li"
+          for libc in /usr/x86_64-linux-gnu/lib/libc.so.6 /lib/x86_64-linux-gnu/libc.so.6; do
+            [ -f "$libc" ] && cp "$libc" "$stage/lib/" && break
+          done
+          [ -f "$stage/lib/libc.so.6" ] || { echo "error: libc.so.6 not found for bundling" >&2; exit 1; }
+          file "$stage/bin/li"
+          (cd "$stage" && tar cfz "../../dist-tmp/li-${PACKAGE_VERSION}-linux-x86_64.tar.gz" .)
+
+      - name: Collect archives
+        run: |
+          set -eu
+          mkdir -p dist
+          mv dist-tmp/*.tar.gz dist/
+          ls -l dist
+
+      - name: Upload built archives
+        uses: actions/upload-artifact@v4
+        with:
+          name: li-archives-native-linux-x86_64-${{ github.run_id }}
+          path: dist/*
+
+  cross:
+    name: build-package (${{ matrix.group }})
+    runs-on: ubuntu-26.04
+    timeout-minutes: 12
+    strategy:
+      fail-fast: false
+      matrix:
+        group: [linux-a, linux-b, windows, android]
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ inputs.release_tag || github.ref }}
+
+      - name: Install cross toolchains (Linux)
+        if: startsWith(matrix.group, 'linux-')
+        run: |
+          set -eu
+          pkgs="clang lld cmake ninja-build file"
+          case "${{ matrix.group }}" in
+            linux-a)
+              # 中文：第一组 Linux 交叉目标所需 GCC 与目标 libc 开发包。
+              # English: Cross-GCC and target libc dev packages for the first Linux target group.
+              pkgs="$pkgs libc6-dev-amd64-cross gcc-aarch64-linux-gnu libc6-dev-arm64-cross gcc-arm-linux-gnueabihf libc6-dev-armhf-cross gcc-arm-linux-gnueabi libc6-dev-armel-cross gcc-i686-linux-gnu libc6-dev-i386-cross gcc-riscv64-linux-gnu libc6-dev-riscv64-cross"
+              ;;
+            linux-b)
+              # 中文：第二组 Linux 交叉目标所需 GCC 与目标 libc 开发包；MIPS 不在 Ubuntu 26.04 交叉包矩阵内。
+              # English: Cross-GCC and target libc dev packages for the second Linux target group; MIPS is not in Ubuntu 26.04's cross-package matrix.
+              pkgs="$pkgs gcc-powerpc64le-linux-gnu libc6-dev-ppc64el-cross gcc-powerpc64-linux-gnu libc6-dev-powerpc-ppc64-cross gcc-powerpc-linux-gnu libc6-dev-powerpc-cross gcc-s390x-linux-gnu libc6-dev-s390x-cross gcc-loongarch64-linux-gnu libc6-dev-loong64-cross gcc-sparc64-linux-gnu libc6-dev-sparc64-cross"
+              ;;
+          esac
+          sudo timeout 180 apt-get -o Acquire::Retries=3 -o Acquire::http::Timeout=30 -o Acquire::https::Timeout=30 update
+          # shellcheck disable=SC2086
+          sudo env DEBIAN_FRONTEND=noninteractive timeout 180 apt-get -o Acquire::Retries=3 -o Acquire::http::Timeout=30 -o Acquire::https::Timeout=30 install -y --no-install-recommends $pkgs
+
+      - name: Install cross toolchains (Windows)
+        if: matrix.group == 'windows'
+        run: |
+          set -eu
+          sudo timeout 180 apt-get -o Acquire::Retries=3 -o Acquire::http::Timeout=30 -o Acquire::https::Timeout=30 update
+          sudo env DEBIAN_FRONTEND=noninteractive timeout 180 apt-get -o Acquire::Retries=3 -o Acquire::http::Timeout=30 -o Acquire::https::Timeout=30 install -y --no-install-recommends clang lld cmake ninja-build file gcc-mingw-w64-x86-64 gcc-mingw-w64-i686
+
+      - name: Ensure build tools (Android)
+        if: matrix.group == 'android'
+        run: |
+          set -eu
+          if ! command -v cmake >/dev/null 2>&1 || ! command -v ninja >/dev/null 2>&1 || ! command -v file >/dev/null 2>&1; then
+            sudo timeout 180 apt-get -o Acquire::Retries=3 -o Acquire::http::Timeout=30 -o Acquire::https::Timeout=30 update
+            sudo env DEBIAN_FRONTEND=noninteractive timeout 180 apt-get -o Acquire::Retries=3 -o Acquire::http::Timeout=30 -o Acquire::https::Timeout=30 install -y --no-install-recommends cmake ninja-build file
+          fi
+
+      - name: Cross-compile and package Linux targets
+        if: startsWith(matrix.group, 'linux-')
+        run: |
+          set -eu
+          mkdir -p dist-tmp
+          # 中文：格式为 平台名:三元组:链接器；sparc64 与大端 PowerPC 用 bfd（lld 不支持其重定位/ABI），其余用 lld。
+          # English: Format is platform:triple:linker; sparc64 and big-endian PowerPC use bfd (lld cannot handle their relocations/ABI), the rest use lld.
+          case "${{ matrix.group }}" in
+            linux-a)
+              targets="linux-aarch64:aarch64-linux-gnu:lld linux-armv7:arm-linux-gnueabihf:lld linux-armel:arm-linux-gnueabi:lld linux-i686:i686-linux-gnu:lld linux-riscv64:riscv64-linux-gnu:lld"
+              ;;
+            linux-b)
+              targets="linux-ppc64le:powerpc64le-linux-gnu:lld linux-ppc64:powerpc64-linux-gnu:bfd linux-ppc:powerpc-linux-gnu:bfd linux-s390x:s390x-linux-gnu:lld linux-loongarch64:loongarch64-linux-gnu:lld linux-sparc64:sparc64-linux-gnu:bfd"
+              ;;
+            *)
+              exit 0
+              ;;
+          esac
+          for spec in $targets; do
+            platform=${spec%%:*}
+            rest=${spec#*:}
+            triple=${rest%%:*}
+            linker=${rest#*:}
+            cmake -S . -B "build/$platform" -G Ninja \
+              -DCMAKE_TOOLCHAIN_FILE=cmake/toolchains/linux-clang.cmake \
+              -DLI_CROSS_TRIPLE="$triple" -DLI_LINKER="$linker" -DCMAKE_BUILD_TYPE=Release
+            cmake --build "build/$platform" --target li --parallel
+            stage="stage/$platform"
+            rm -rf "$stage"; mkdir -p "$stage/bin" "$stage/lib"
+            cp "build/$platform/li" "$stage/bin/li"
+            # 中文：不同发行版 sysroot 位置不同（/usr/<triple> 或 /usr/lib/<triple> 或多arch路径），逐个探测。
+            # English: Sysroot locations vary across distributions (/usr/<triple> or /usr/lib/<triple> or multiarch paths), probe each.
+            libc=""
+            for d in /usr/"$triple"/lib /usr/lib/"$triple"/lib /lib/"$triple"/lib /usr/lib/"$triple"-linux-gnu /usr/"$triple"-linux-gnu/lib /lib/"$triple"-linux-gnu; do
+              [ -f "$d/libc.so.6" ] && { libc="$d/libc.so.6"; break; }
+            done
+            if [ -z "$libc" ]; then
+              libc=$(find /usr/lib /usr/"$triple"* /lib/"$triple"* -name libc.so.6 -print 2>/dev/null | head -1)
+            fi
+            [ -n "$libc" ] || { echo "error: libc.so.6 not found for $triple" >&2; exit 1; }
+            cp "$libc" "$stage/lib/"
+            file "$stage/bin/li"
+            (cd "$stage" && tar cfz "../../dist-tmp/li-${PACKAGE_VERSION}-${platform}.tar.gz" .)
+          done
+
+      - name: Cross-compile and package Windows targets
+        if: matrix.group == 'windows'
+        run: |
+          set -eu
+          mkdir -p dist-tmp
+          for spec in "windows-x86_64 x86_64-w64-mingw32" "windows-i686 i686-w64-mingw32"; do
+            set -- $spec
+            platform=$1; triple=$2
+            cmake -S . -B "build/$platform" -G Ninja \
+              -DCMAKE_TOOLCHAIN_FILE=cmake/toolchains/windows-clang.cmake \
+              -DLI_CROSS_MINGW_TRIPLE="$triple" -DCMAKE_BUILD_TYPE=Release
+            cmake --build "build/$platform" --target li --parallel
+            stage="stage/$platform"
+            rm -rf "$stage"; mkdir -p "$stage/bin"
+            cp "build/$platform/li.exe" "$stage/bin/li.exe"
+            file "$stage/bin/li.exe"
+            (cd "$stage" && tar cfz "../../dist-tmp/li-${PACKAGE_VERSION}-${platform}.tar.gz" .)
+          done
+
+      - name: Cross-compile and package Android targets
+        if: matrix.group == 'android'
+        run: |
+          set -eu
+          mkdir -p dist-tmp
+          ndk="${ANDROID_NDK_HOME:-}"
+          if [ -z "$ndk" ]; then
+            ndk=$(ls -d /usr/local/lib/android/sdk/ndk/* 2>/dev/null | sort | tail -1)
+          fi
+          [ -n "$ndk" ] && [ -d "$ndk" ] || { echo "error: Android NDK not found" >&2; exit 1; }
+          sysroot="$ndk/toolchains/llvm/prebuilt/linux-x86_64/sysroot"
+          for abi in arm64-v8a armeabi-v7a x86_64 x86; do
+            platform="android-$abi"
+            # 中文：使用 NDK 自带的官方工具链文件处理 sysroot、libgcc 与 libc++；RUNPATH 指向包内 lib/（$ORIGIN）。
+            # English: Use the NDK's own official toolchain file for sysroot, libgcc, and libc++; RUNPATH points at the bundled lib/ ($ORIGIN).
+            cmake -S . -B "build/$platform" -G Ninja \
+              -DCMAKE_TOOLCHAIN_FILE="$ndk/build/cmake/android.toolchain.cmake" \
+              -DANDROID_ABI="$abi" -DANDROID_PLATFORM=android-21 -DANDROID_NDK="$ndk" \
+              -DCMAKE_BUILD_TYPE=Release \
+              -DCMAKE_EXE_LINKER_FLAGS='-Wl,-rpath,$ORIGIN -Wl,--enable-new-dtags'
+            cmake --build "build/$platform" --target li --parallel
+            stage="stage/$platform"
+            rm -rf "$stage"; mkdir -p "$stage/bin" "$stage/lib"
+            cp "build/$platform/li" "$stage/bin/li"
+            cpp_shim=$(find "$sysroot/usr/lib" -name 'libc++_shared.so' 2>/dev/null | head -1)
+            [ -n "$cpp_shim" ] && cp "$cpp_shim" "$stage/lib/"
+            file "$stage/bin/li"
+            (cd "$stage" && tar cfz "../../dist-tmp/li-${PACKAGE_VERSION}-${platform}.tar.gz" .)
+          done
+
+      - name: Collect archives
+        run: |
+          set -eu
+          mkdir -p dist
+          mv dist-tmp/*.tar.gz dist/
+          ls -l dist
+
+      - name: Upload built archives
+        uses: actions/upload-artifact@v4
+        with:
+          name: li-archives-${{ matrix.group }}-${{ github.run_id }}
+          path: dist/*
+
+  build-macos:
+    name: build-package (macOS ${{ matrix.arch }})
+    runs-on: ${{ matrix.runner }}
+    timeout-minutes: 12
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - arch: x86_64
+            runner: macos-15-intel
+          - arch: arm64
+            runner: macos-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ inputs.release_tag || github.ref }}
+
+      - name: Build, test, and package macOS
+        run: |
+          set -eu
+          cmake -S . -B build/macos-${{ matrix.arch }} -G Ninja \
+            -DCMAKE_C_COMPILER=clang -DCMAKE_BUILD_TYPE=Release
+          cmake --build build/macos-${{ matrix.arch }} --parallel
+          ctest --test-dir build/macos-${{ matrix.arch }} --output-on-failure
+          stage="stage/macos-${{ matrix.arch }}"
+          rm -rf "$stage"; mkdir -p "$stage/bin"
+          cp "build/macos-${{ matrix.arch }}/li" "$stage/bin/li"
+          file "$stage/bin/li"
+          mkdir -p dist-tmp
+          (cd "$stage" && tar cfz "../../dist-tmp/li-${PACKAGE_VERSION}-macos-${{ matrix.arch }}.tar.gz" .)
+
+      - name: Collect archives
+        run: |
+          set -eu
+          mkdir -p dist
+          mv dist-tmp/*.tar.gz dist/
+          ls -l dist
+
+      - name: Upload built archives
+        uses: actions/upload-artifact@v4
+        with:
+          name: li-archives-macos-${{ matrix.arch }}-${{ github.run_id }}
+          path: dist/*
+
+  release:
+    name: publish release
+    needs: [native-linux, cross, build-macos]
+    if: startsWith(github.ref, 'refs/tags/v') || inputs.release_tag != ''
+    runs-on: ubuntu-26.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ inputs.release_tag || github.ref }}
+
+      - name: Download archives
+        uses: actions/download-artifact@v4
+        with:
+          pattern: li-archives-*
+          merge-multiple: true
+          path: dist
+
+      - name: Generate checksums
+        run: |
+          set -eu
+          count=$(ls dist/*.tar.gz | wc -l)
+          echo "archives: $count (expected 20: 12 Linux + 2 Windows + 4 Android + 2 macOS)"
+          [ "$count" -eq 20 ] || { echo "error: expected 20 archives, got $count" >&2; exit 1; }
+          ls -l dist
+          (cd dist && sha256sum *.tar.gz > SHA256SUMS)
+          cat dist/SHA256SUMS
+
+      - name: Create or update GitHub Release with generated notes
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -eu
+          tag="${{ inputs.release_tag || github.ref_name }}"
+          if gh release view "$tag" >/dev/null 2>&1; then
+            gh release upload "$tag" dist/* --clobber
+          else
+            gh release create "$tag" dist/* \
+              --title "li ${tag}" \
+              --generate-notes \
+              --verify-tag
+          fi

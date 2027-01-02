@@ -93,7 +93,7 @@ irm https://raw.githubusercontent.com/liawag/li/main/install.ps1 -OutFile instal
 
 ### Build, CI, and release
 
-CI (`.github/workflows/ci.yml`) is a single workflow: one `ubuntu-26.04` runner builds and tests Linux x86_64 natively with Clang + CMake, cross-compiles 11 more Linux targets, both Windows targets, and the 4 Android targets (NDK) with the Clang + CMake toolchain files; the 2 macOS targets build on `macos-15-intel`/`macos-latest` runners. Cross-toolchain packages are cached between runs. Every run uploads all 20 archives as workflow artifacts; pushing a semantic version tag (such as `v0.2.0`) additionally generates `SHA256SUMS` and publishes those archives as a GitHub Release with auto-generated notes configured by `.github/release.yml`.
+CI (`.github/workflows/ci.yml`) runs fast native tests on an `ubuntu-26.04` runner: Clang + CMake build, CTest, and installer checks. Building and publishing are handled by `.github/workflows/release.yml`: on a semantic version tag (such as `v0.5.0`) or a manual `workflow_dispatch` with `release_tag`, it builds and tests Linux x86_64 natively, builds 11 more Linux targets, both Windows targets, and the 4 Android targets (NDK) in parallel groups with the Clang + CMake toolchain files, builds the 2 macOS targets on `macos-15-intel`/`macos-latest`, generates `SHA256SUMS`, and uploads all 20 archives as workflow artifacts and publishes them as a GitHub Release with auto-generated notes configured by `.github/release.yml`.
 
 Note: these release binaries are host builds of the `li` compiler itself. The M4 `li build` backend emits static x86_64 Linux ELF binaries; full cross-target code generation is a later milestone.
 

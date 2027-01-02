@@ -94,7 +94,7 @@ irm https://raw.githubusercontent.com/liawag/li/main/install.ps1 -OutFile instal
 
 ### 构建、CI 与发布
 
-CI（`.github/workflows/ci.yml`）是单一工作流：一个 `ubuntu-26.04` runner 原生构建并测试 Linux x86_64，使用 Clang + CMake 工具链文件交叉编译其余 11 个 Linux 目标、2 个 Windows 目标与 4 个 Android 目标（NDK）；2 个 macOS 目标在 `macos-15-intel`/`macos-latest` runner 上构建。交叉工具链包带缓存以加速后续构建。每次运行将全部 20 个归档上传为工作流产物；推送语义版本标签（如 `v0.2.0`）时，同一工作流还会生成 `SHA256SUMS` 并将这些归档发布为 GitHub Release，使用 `.github/release.yml` 的分类配置自动生成发行说明。
+CI（`.github/workflows/ci.yml`）在 `ubuntu-26.04` runner 上只运行快速原生测试：Clang + CMake 构建、CTest 与安装脚本检查。构建与发布由 `.github/workflows/release.yml` 负责：推送语义版本标签（如 `v0.5.0`）或通过 `workflow_dispatch` 手动指定 `release_tag` 时，原生构建并测试 Linux x86_64，使用 Clang + CMake 工具链文件分组并行构建其余 11 个 Linux 目标、2 个 Windows 目标与 4 个 Android 目标（NDK），在 `macos-15-intel`/`macos-latest` runner 上构建 2 个 macOS 目标，生成 `SHA256SUMS`，将全部 20 个归档上传为工作流产物并发布为 GitHub Release（使用 `.github/release.yml` 的分类配置自动生成发行说明）。
 
 注意：这些发行二进制是 `li` 编译器自身的宿主构建。M4 的 `li build` 后端生成静态 x86_64 Linux ELF 二进制；完整交叉目标代码生成属于后续里程碑。
 
