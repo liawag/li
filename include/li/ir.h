@@ -51,6 +51,7 @@ typedef struct {
     li_ir_function *fns;
     size_t fn_count;
     bool oom;
+    bool unsupported; /* 中文：程序含 M1 IR 无法降低的 M2 语法（浮点/字符/借用/解引用/元组/数组/下标/字段）。 / English: program contains M2 syntax the M1 IR cannot lower (float/char/borrow/deref/tuple/array/index/field). */
 } li_ir_module;
 
 /* 中文：把已通过语义检查的程序降低为 IR；arena 拥有 IR 内存。失败返回 false（OOM）。 */

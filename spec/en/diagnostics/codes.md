@@ -132,6 +132,7 @@ language: en
 | `LI-TYPE-0063` | Redefining a reserved standard-library type name in the root namespace |
 | `LI-TYPE-0070` | Borrow/ownership type-check failure |
 | `LI-TYPE-0071` | Trait bound or associated type not satisfied |
+| `LI-TYPE-0072` | Cross-memory-mode implicit conversion (Gc/Rc/Arc handle) |
 | `LI-VIS-0001` | Access to a private/invisible item |
 | `LI-VIS-0002` | Access to an invisible field |
 | `LI-VIS-0003` | Re-export attempts to expose a private item |
@@ -143,3 +144,4 @@ language: en
 | `LI-LOCK-0001` | Lockfile parse or version error (registered in M9) |
 | `LI-LOCK-0002` | Lockfile disagrees with manifest (registered in M9) |
 | `LI-LOCK-0003` | Checksum, signature, or target description hash mismatch (registered in M9) |
+| `LI-UNSAFE-0001` | Dereferencing a raw pointer outside an `unsafe` block |

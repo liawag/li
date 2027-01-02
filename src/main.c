@@ -11,7 +11,7 @@
 #include <stdlib.h>
 #include <string.h>
 #ifndef LI_VERSION
-#define LI_VERSION "0.2.0"
+#define LI_VERSION "0.3.0"
 #endif
 #ifdef _WIN32
 #include <io.h>
@@ -298,6 +298,14 @@ static int cmd_ir(int argc, char **argv)
     li_ir_module module;
     bool ok = li_ir_lower(&fe.parse.program, fe.sema.entry_fn, &fe.arena,
                           &module);
+    /* 中文：M2 语法超出 M1 IR 子集时显式失败，绝不静默输出错误 IR。 */
+    /* English: fail explicitly when M2 syntax exceeds the M1 IR subset; never silently dump wrong IR. */
+    if (ok && module.unsupported) {
+        fprintf(stderr,
+                "IR lowering unsupported: program uses syntax outside the "
+                "M1 IR subset (float/char/borrow/deref/tuple/array/index/field)\n");
+        ok = false;
+    }
     li_buf out;
     li_buf_init(&out);
     if (ok) {
@@ -364,7 +372,7 @@ int main(int argc, char **argv)
         return 2;
     }
     if (strcmp(argv[1], "--version") == 0) {
-        printf("li %s (M1)\n", LI_VERSION);
+        printf("li %s (M2)\n", LI_VERSION);
         return 0;
     }
     if (strcmp(argv[1], "--help") == 0 || strcmp(argv[1], "-h") == 0) {

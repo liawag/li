@@ -7,6 +7,9 @@
 #include <stdio.h>
 #include <string.h>
 
+/* 中文：前向声明，供 dump_type 输出数组长度。 / English: forward declaration used by dump_type to print array lengths. */
+static bool append_fmt(li_buf *out, const char *fmt, ...);
+
 /* 中文：类型文本导出（递归支持参数化类型；仅用于 AST/IR 文本导出）。 */
 /* English: Type text dump (recursive over parameterized types; used only for AST/IR textual dumps). */
 static bool dump_type(const li_type *t, li_buf *out)

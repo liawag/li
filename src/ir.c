@@ -26,6 +26,7 @@ typedef struct {
     int loop_depth;
     li_arena *arena;
     bool oom;
+    bool unsupported; /* 中文： lowered 程序含 M1 IR 无法表达的 M2 语法。 / English: lowered program contains M2 syntax the M1 IR cannot express. */
 } ir_builder;
 
 static li_ir_insn *push_insn(ir_builder *b)
@@ -170,6 +171,13 @@ static void emit_return(ir_builder *b, int value)
     }
 }
 
+/* 中文：标记该函数含 M1 IR 无法降低的语法；调用方必须显式失败，不得静默忽略。 */
+/* English: mark that this function contains syntax the M1 IR cannot lower; callers MUST fail explicitly, never silently ignore. */
+static void mark_unsupported(ir_builder *b)
+{
+    b->unsupported = true;
+}
+
 static int lower_expr(ir_builder *b, const li_expr *e);
 
 static int lower_call(ir_builder *b, const li_expr *e)
@@ -248,7 +256,20 @@ static int lower_expr(ir_builder *b, const li_expr *e)
         }
         return value;
     }
+    /* 中文：以下 M2 语法超出 M1 IR 能力，显式标记由调用方失败，不得静默生成常量。 */
+    /* English: the following M2 syntax exceeds M1 IR capability; mark explicitly so callers fail instead of silently emitting constants. */
+    case LI_EXPR_FLOAT:
+    case LI_EXPR_CHAR:
+    case LI_EXPR_BORROW:
+    case LI_EXPR_DEREF:
+    case LI_EXPR_TUPLE:
+    case LI_EXPR_ARRAY:
+    case LI_EXPR_INDEX:
+    case LI_EXPR_FIELD:
+        mark_unsupported(b);
+        return emit_const(b, 0);
     }
+    mark_unsupported(b);
     return emit_const(b, 0);
 }
 
@@ -329,6 +350,11 @@ static void lower_stmt(ir_builder *b, const li_stmt *s)
             emit_jump(b, b->loops[b->loop_depth - 1].continue_label);
         }
         break;
+    case LI_STMT_UNSAFE:
+        /* 中文：unsafe 块对 IR 透明，直接降低其内部语句。 */
+        /* English: unsafe blocks are transparent to IR; lower their inner statements directly. */
+        lower_block(b, s->u.unsafe_stmt.body);
+        break;
     }
 }
 
@@ -369,6 +395,9 @@ bool li_ir_lower(const li_program *program, int entry_fn, li_arena *arena,
         if (b.oom) {
             out->oom = true;
             return false;
+        }
+        if (b.unsupported) {
+            out->unsupported = true;
         }
         li_ir_function *dst = &out->fns[i];
         dst->name = src->name;

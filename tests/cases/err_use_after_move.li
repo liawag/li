@@ -1,0 +1,12 @@
+@entry(main)
+pub fn main() -> i32 {
+    let g: Gc<i32> = make();
+    let h: Gc<i32> = g;
+    return use_g(g);
+}
+priv fn make() -> Gc<i32> {
+    return 0;
+}
+priv fn use_g(g: Gc<i32>) -> i32 {
+    return 0;
+}

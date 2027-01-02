@@ -54,6 +54,7 @@ typedef struct {
     loop_frame loops[CODEGEN_LOOP_MAX];
     int loop_depth;
     bool oom;
+    bool unsupported; /* 中文：程序含 M1 代码生成子集之外的语法，必须显式失败。 / English: program contains syntax outside the M1 codegen subset; must fail explicitly. */
 } emitter;
 
 static void emit_insn(emitter *e, uint32_t insn)
@@ -381,6 +382,19 @@ static void emit_expr(emitter *e, const li_expr *expr, fixup_list *calls)
             emit_store_slot(e, expr->u.assign.target->u.ident.slot);
         }
         break;
+    /* 中文：以下 M2 语法超出 M1 代码生成子集，显式标记失败，不得静默生成错误机器码。 */
+    /* English: the following M2 syntax exceeds the M1 codegen subset; mark failure explicitly instead of silently emitting wrong machine code. */
+    case LI_EXPR_FLOAT:
+    case LI_EXPR_CHAR:
+    case LI_EXPR_BORROW:
+    case LI_EXPR_DEREF:
+    case LI_EXPR_TUPLE:
+    case LI_EXPR_ARRAY:
+    case LI_EXPR_INDEX:
+    case LI_EXPR_FIELD:
+        e->unsupported = true;
+        emit_insn(e, 0x52800000u); /* movz w0, #0（占位，随后整体失败）。 / placeholder; whole build fails afterwards. */
+        break;
     }
 }
 
@@ -476,6 +490,12 @@ static void emit_stmt(emitter *e, const li_stmt *stmt, fixup_list *calls,
         }
         break;
     }
+    case LI_STMT_UNSAFE:
+        /* 中文：unsafe 块对代码生成透明，直接生成其内部语句。 */
+        /* English: unsafe blocks are transparent to codegen; emit their inner statements directly. */
+        emit_block(e, stmt->u.unsafe_stmt.body, calls, rets, ret_count,
+                   ret_cap);
+        break;
     }
 }
 
@@ -571,6 +591,28 @@ bool li_codegen_aarch64_linux(const li_program *program, int entry_fn,
         return false;
     }
 
+    /* 中文：M1 代码生成子集守卫：返回类型只允许 unit/i32/bool，参数只允许
+     * i32/bool；超出即显式失败，绝不静默生成错误机器码。 */
+    /* English: M1 codegen subset guard: return types limited to unit/i32/bool,
+     * params to i32/bool; fail explicitly instead of silently emitting wrong
+     * machine code. */
+    for (size_t i = 0; i < program->fn_count; i++) {
+        const li_fn *fn = &program->fns[i];
+        li_type_kind ret_kind =
+            fn->return_type == NULL ? LI_TK_ERROR : fn->return_type->kind;
+        if (ret_kind != LI_TK_UNIT && ret_kind != LI_TK_I32 &&
+            ret_kind != LI_TK_BOOL) {
+            return false;
+        }
+        for (size_t j = 0; j < fn->param_count; j++) {
+            const li_type *pt = fn->params[j].type;
+            li_type_kind pkind = pt == NULL ? LI_TK_ERROR : pt->kind;
+            if (pkind != LI_TK_I32 && pkind != LI_TK_BOOL) {
+                return false;
+            }
+        }
+    }
+
     li_buf code;
     li_buf_init(&code);
     emitter e;
@@ -590,7 +632,7 @@ bool li_codegen_aarch64_linux(const li_program *program, int entry_fn,
     for (size_t i = 0; i < program->fn_count; i++) {
         emit_function(&e, program, i, &calls);
     }
-    if (e.oom || code.oom) {
+    if (e.oom || code.oom || e.unsupported) {
         free(calls.items);
         li_buf_free(&code);
         return false;

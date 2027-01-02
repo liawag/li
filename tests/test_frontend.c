@@ -226,6 +226,41 @@ static void test_diagnostics(void)
     CHECK(run_source(&f, unsafe_const) == 0);
     CHECK(f.sema_ran && f.sema.entry_fn == 0);
     fixture_free(&f);
+
+    tests_run++;
+    const char *m2_pos =
+        "@entry(main)\npub fn main() -> i32 {\n"
+        "    let x: f64 = 1.5;\n"
+        "    let c: char = 'a';\n"
+        "    let t: (i32, bool) = (1, true);\n"
+        "    let a: [i32; 3] = [1, 2, 3];\n"
+        "    let y: i32 = a[0];\n"
+        "    let z: i32 = t.0;\n"
+        "    return y + z;\n}\n";
+    CHECK(run_source(&f, m2_pos) == 0);
+    fixture_free(&f);
+
+    tests_run++;
+    const char *m2_gen =
+        "@entry(main)\npub fn main() -> i32 { return id(42); }\n"
+        "priv fn id<T>(v: T) -> T { return v; }\n";
+    CHECK(run_source(&f, m2_gen) == 0);
+    fixture_free(&f);
+
+    tests_run++;
+    const char *m2_range =
+        "@entry(main)\npub fn main() -> i32 {\n    let x: u8 = 300;\n    return 0;\n}\n";
+    CHECK(run_source(&f, m2_range) > 0);
+    CHECK(fixture_has_code(&f, "LI-TYPE-0010"));
+    fixture_free(&f);
+
+    tests_run++;
+    const char *m2_cross =
+        "@entry(main)\npub fn main() -> i32 {\n    let g: Gc<i32> = make();\n    let r: Rc<i32> = g;\n    return 0;\n}\n"
+        "priv fn make() -> Gc<i32> { return 0; }\n";
+    CHECK(run_source(&f, m2_cross) > 0);
+    CHECK(fixture_has_code(&f, "LI-TYPE-0072"));
+    fixture_free(&f);
 }
 
 int main(void)

@@ -88,6 +88,8 @@ run_err undeclared LI-NAME-0001 err_name.li
 run_err parse LI-PARSE-0003 err_parse.li
 run_err no_entry LI-MOD-0005 err_entry.li
 run_err immutable LI-OWN-0001 err_immut.li
+run_err use_after_move LI-OWN-0001 err_use_after_move.li
+run_err unsafe LI-UNSAFE-0001 err_unsafe.li
 
 # 中文：中英文拼写必须导出相同的 AST 与 IR。
 # English: Chinese and English spellings must export identical AST and IR.

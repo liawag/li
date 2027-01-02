@@ -15,6 +15,11 @@ typedef struct {
     li_arena *arena;
     li_parse_result *out;
     size_t fn_cap;
+    /* 中文：当前正在解析的函数的类型参数名列表（泛型基础）。 / English: type parameter names of the function currently being parsed (generics basics). */
+    const char **type_params;
+    size_t *type_param_lens;
+    size_t type_param_count;
+    size_t type_param_cap;
 } parser;
 
 /* 中文：在区域内把数组容量翻倍并复制旧元素。 */
@@ -162,6 +167,21 @@ static const li_type *new_type(parser *p, li_type_kind kind,
     return t;
 }
 
+/* 中文：分配一个类型参数引用类型（泛型基础）。 / English: Allocate a type-parameter reference type (generics basics). */
+static const li_type *new_type_param(parser *p, const li_token *t)
+{
+    li_type *ty = (li_type *)li_arena_calloc(p->arena, 1, sizeof(li_type),
+                                             _Alignof(li_type));
+    if (ty == NULL) {
+        p->out->oom = true;
+        return NULL;
+    }
+    ty->kind = LI_TK_TYPE_PARAM;
+    ty->param_name = tok_text(p, t);
+    ty->param_len = t->len;
+    return ty;
+}
+
 /* 中文：解析整数类型名；未识别返回 false。 / English: Parse an integer type name; returns false if unrecognized. */
 static bool parse_int_type(parser *p, const li_token *t, const li_type **out)
 {
@@ -201,6 +221,9 @@ static bool parse_int_type(parser *p, const li_token *t, const li_type **out)
     return false;
 }
 
+/* 中文：前向声明：parse_handle_type 需要调用 parse_type。 / English: Forward declaration: parse_handle_type calls parse_type. */
+static const li_type *parse_type(parser *p);
+
 /* 中文：解析内存模式句柄类型 Gc<T> / Rc<T> / Arc<T>。 / English: Parse memory-mode handle types Gc<T> / Rc<T> / Arc<T>. */
 static bool parse_handle_type(parser *p, const li_token *t,
                               const li_type **out)
@@ -217,6 +240,7 @@ static bool parse_handle_type(parser *p, const li_token *t,
     } else {
         return false;
     }
+    advance(p);
     const li_token *lt = cur(p);
     if (!is_tt(lt, LI_TT_LT)) {
         p_error(p, lt->line, lt->col, "LI-PARSE-0010",
@@ -379,6 +403,15 @@ static const li_type *parse_type(parser *p)
         return arr;
     }
     if (is_tt(t, LI_TT_IDENT)) {
+        /* 中文：当前函数声明的类型参数优先于内置类型名（泛型基础）。 */
+        /* English: type parameters declared for the current function shadow built-in type names (generics basics). */
+        for (size_t i = 0; i < p->type_param_count; i++) {
+            if (p->type_param_lens[i] == t->len &&
+                memcmp(p->type_params[i], tok_text(p, t), t->len) == 0) {
+                advance(p);
+                return new_type_param(p, t);
+            }
+        }
         if (t->len == 4 && memcmp(tok_text(p, t), "bool", 4) == 0) {
             advance(p);
             return li_ty_bool();
@@ -1171,30 +1204,67 @@ static li_block parse_block(parser *p)
     return block;
 }
 
-static void skip_generics_if_any(parser *p)
+/* 中文：解析函数级类型参数列表 <T, U>（泛型基础：仅类型参数名，不支持约束）。 */
+/* English: parse a function-level type parameter list <T, U> (generics basics: names only, no bounds). */
+static void parse_type_params(parser *p)
 {
     if (!is_tt(cur(p), LI_TT_LT)) {
         return;
     }
-    p_error(p, cur(p)->line, cur(p)->col, "LI-PARSE-0012",
-            "generics are not supported in M1 subset");
-    int depth = 0;
-    while (!is_tt(cur(p), LI_TT_EOF)) {
-        if (is_tt(cur(p), LI_TT_LT)) {
-            depth++;
-        } else if (is_tt(cur(p), LI_TT_GT)) {
-            depth--;
-            if (depth == 0) {
-                advance(p);
+    advance(p);
+    for (;;) {
+        const li_token *t = cur(p);
+        if (!is_tt(t, LI_TT_IDENT)) {
+            p_error(p, t->line, t->col, "LI-PARSE-0003",
+                    "expected type parameter name");
+            return;
+        }
+        if (p->type_param_count == p->type_param_cap) {
+            const char **grown = (const char **)p_grow(
+                p, p->type_params, &p->type_param_cap, sizeof(const char *));
+            if (grown == NULL) {
                 return;
             }
+            p->type_params = grown;
+            size_t *glens = (size_t *)p_grow(
+                p, p->type_param_lens, &p->type_param_cap, sizeof(size_t));
+            if (glens == NULL) {
+                return;
+            }
+            p->type_param_lens = glens;
+        }
+        if (!p->out->oom) {
+            p->type_params[p->type_param_count] = tok_text(p, t);
+            p->type_param_lens[p->type_param_count] = t->len;
+            p->type_param_count++;
         }
         advance(p);
+        if (is_tt(cur(p), LI_TT_COLON)) {
+            p_error(p, cur(p)->line, cur(p)->col, "LI-PARSE-0012",
+                    "type parameter bounds are not supported in M2 generics basics");
+            return;
+        }
+        if (accept_tt(p, LI_TT_COMMA)) {
+            if (is_tt(cur(p), LI_TT_GT)) {
+                break;
+            }
+            continue;
+        }
+        break;
+    }
+    if (!expect_tt(p, LI_TT_GT, "'>' after type parameters")) {
+        return;
     }
 }
 
 static void parse_item(parser *p)
 {
+    /* 中文：每个新条目开始时重置类型参数状态（泛型基础）。 */
+    /* English: reset type-parameter state at the start of each item (generics basics). */
+    p->type_params = NULL;
+    p->type_param_lens = NULL;
+    p->type_param_count = 0;
+    p->type_param_cap = 0;
     char entry_kind[16] = "";
     while (is_tt(cur(p), LI_TT_AT)) {
         const li_token *at = advance(p);
@@ -1288,7 +1358,7 @@ static void parse_item(parser *p)
         return;
     }
     advance(p);
-    skip_generics_if_any(p);
+    parse_type_params(p);
 
     li_fn fn;
     memset(&fn, 0, sizeof(fn));
@@ -1385,6 +1455,8 @@ static void parse_item(parser *p)
         p->out->program.fns = grown;
     }
     if (!p->out->oom) {
+        fn.type_params = p->type_params;
+        fn.type_param_count = p->type_param_count;
         p->out->program.fns[p->out->program.fn_count++] = fn;
     }
 }

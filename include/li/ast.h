@@ -38,8 +38,9 @@ typedef enum {
     LI_TK_GC,        /* 中文：gc 模式句柄 Gc<T>。 / English: gc-mode handle Gc<T>. */
     LI_TK_RC,        /* 中文：rc 模式句柄 Rc<T>。 / English: rc-mode handle Rc<T>. */
     LI_TK_ARC,       /* 中文：rc 模式原子句柄 Arc<T>。 / English: atomic rc-mode handle Arc<T>. */
+    LI_TK_TYPE_PARAM, /* 中文：函数级类型参数引用（泛型基础）。 / English: function-level type parameter reference (generics basics). */
     LI_TK_ERROR
-} li_type_kind;
+    } li_type_kind;
 
 typedef struct li_type {
     li_type_kind kind;
@@ -47,6 +48,8 @@ typedef struct li_type {
     const struct li_type **elems;  /* 中文：元组元素类型数组。 / English: tuple element type array. */
     size_t count;            /* 中文：元组元素个数。 / English: number of tuple elements. */
     uint64_t array_len;      /* 中文：数组长度。 / English: array length. */
+    const char *param_name;  /* 中文：类型参数名（仅 LI_TK_TYPE_PARAM）。 / English: type parameter name (only for LI_TK_TYPE_PARAM). */
+    size_t param_len;        /* 中文：类型参数名长度。 / English: type parameter name length. */
 } li_type;
 
 /* 中文：原始类型单例访问器。 / English: Primitive type singleton accessors. */
@@ -240,6 +243,9 @@ typedef struct {
     int fn_index;
     uint32_t line;
     uint32_t col;
+    /* 中文：函数级类型参数（泛型基础）。 / English: function-level type parameters (generics basics). */
+    const char **type_params;
+    size_t type_param_count;
 } li_fn;
 
 typedef struct {

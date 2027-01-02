@@ -3,27 +3,28 @@
 #include "li/ast.h"
 
 #include <stddef.h>
+#include <string.h>
 
 /* 中文：原始类型单例；参数为 NULL/0，进程生命周期内只读。 */
 /* English: Primitive type singletons; parameters are NULL/0, read-only for the process lifetime. */
-static li_type li_t_unit = { LI_TK_UNIT, NULL, NULL, 0, 0 };
-static li_type li_t_never = { LI_TK_NEVER, NULL, NULL, 0, 0 };
-static li_type li_t_bool = { LI_TK_BOOL, NULL, NULL, 0, 0 };
-static li_type li_t_i8 = { LI_TK_I8, NULL, NULL, 0, 0 };
-static li_type li_t_i16 = { LI_TK_I16, NULL, NULL, 0, 0 };
-static li_type li_t_i32 = { LI_TK_I32, NULL, NULL, 0, 0 };
-static li_type li_t_i64 = { LI_TK_I64, NULL, NULL, 0, 0 };
-static li_type li_t_isize = { LI_TK_ISIZE, NULL, NULL, 0, 0 };
-static li_type li_t_u8 = { LI_TK_U8, NULL, NULL, 0, 0 };
-static li_type li_t_u16 = { LI_TK_U16, NULL, NULL, 0, 0 };
-static li_type li_t_u32 = { LI_TK_U32, NULL, NULL, 0, 0 };
-static li_type li_t_u64 = { LI_TK_U64, NULL, NULL, 0, 0 };
-static li_type li_t_usize = { LI_TK_USIZE, NULL, NULL, 0, 0 };
-static li_type li_t_f32 = { LI_TK_F32, NULL, NULL, 0, 0 };
-static li_type li_t_f64 = { LI_TK_F64, NULL, NULL, 0, 0 };
-static li_type li_t_char = { LI_TK_CHAR, NULL, NULL, 0, 0 };
-static li_type li_t_str = { LI_TK_STR, NULL, NULL, 0, 0 };
-static li_type li_t_error = { LI_TK_ERROR, NULL, NULL, 0, 0 };
+static li_type li_t_unit = { LI_TK_UNIT, NULL, NULL, 0, 0, NULL, 0 };
+static li_type li_t_never = { LI_TK_NEVER, NULL, NULL, 0, 0, NULL, 0 };
+static li_type li_t_bool = { LI_TK_BOOL, NULL, NULL, 0, 0, NULL, 0 };
+static li_type li_t_i8 = { LI_TK_I8, NULL, NULL, 0, 0, NULL, 0 };
+static li_type li_t_i16 = { LI_TK_I16, NULL, NULL, 0, 0, NULL, 0 };
+static li_type li_t_i32 = { LI_TK_I32, NULL, NULL, 0, 0, NULL, 0 };
+static li_type li_t_i64 = { LI_TK_I64, NULL, NULL, 0, 0, NULL, 0 };
+static li_type li_t_isize = { LI_TK_ISIZE, NULL, NULL, 0, 0, NULL, 0 };
+static li_type li_t_u8 = { LI_TK_U8, NULL, NULL, 0, 0, NULL, 0 };
+static li_type li_t_u16 = { LI_TK_U16, NULL, NULL, 0, 0, NULL, 0 };
+static li_type li_t_u32 = { LI_TK_U32, NULL, NULL, 0, 0, NULL, 0 };
+static li_type li_t_u64 = { LI_TK_U64, NULL, NULL, 0, 0, NULL, 0 };
+static li_type li_t_usize = { LI_TK_USIZE, NULL, NULL, 0, 0, NULL, 0 };
+static li_type li_t_f32 = { LI_TK_F32, NULL, NULL, 0, 0, NULL, 0 };
+static li_type li_t_f64 = { LI_TK_F64, NULL, NULL, 0, 0, NULL, 0 };
+static li_type li_t_char = { LI_TK_CHAR, NULL, NULL, 0, 0, NULL, 0 };
+static li_type li_t_str = { LI_TK_STR, NULL, NULL, 0, 0, NULL, 0 };
+static li_type li_t_error = { LI_TK_ERROR, NULL, NULL, 0, 0, NULL, 0 };
 
 const li_type *li_ty_unit(void) { return &li_t_unit; }
 const li_type *li_ty_never(void) { return &li_t_never; }
@@ -78,6 +79,9 @@ bool li_type_equal(const li_type *a, const li_type *b)
     case LI_TK_RC:
     case LI_TK_ARC:
         return li_type_equal(a->elem, b->elem);
+    case LI_TK_TYPE_PARAM:
+        return a->param_len == b->param_len &&
+               (a->param_len == 0 || memcmp(a->param_name, b->param_name, a->param_len) == 0);
     default:
         return true;
     }
