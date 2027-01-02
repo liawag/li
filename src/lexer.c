@@ -242,12 +242,12 @@ static bool lex_push_token(lexer *lx, li_tok_kind kind, li_kw kw,
         out->token_cap = new_cap;
     }
     li_token *tok = &out->tokens[out->token_count++];
-    tok->kind = kind;
-    tok->kw = kw;
-    tok->offset = offset;
-    tok->len = len;
+    tok->kind = (uint8_t)kind;
+    tok->kw = (uint8_t)kw;
+    tok->offset = (uint32_t)offset;
+    tok->len = (uint32_t)len;
     tok->line = line;
-    tok->col = col;
+    tok->col = col > 0xFFFFu ? 0xFFFFu : (uint16_t)col;
     return true;
 }
 

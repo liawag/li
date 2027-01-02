@@ -365,7 +365,7 @@ static bool collect_slot_uses(const li_ir_function *irfn, int local_count,
             }
             break;
         case LI_IR_CALL:
-            if (in->arg_count < 0 || in->arg_count > 8 ||
+            if (in->arg_count > 8 ||
                 (in->arg_count > 0 && in->args == NULL) ||
                 !bump_slot_use(counts, total_slots, dslot)) {
                 return false;
@@ -684,7 +684,7 @@ static bool emit_function(x64_builder *b, size_t fn_index)
                 b, &alloc.slots[local_count + in->dst], X64_SCRATCH_EAX);
             break;
         case LI_IR_CALL: {
-            if (in->arg_count < 0 || in->arg_count > 8 ||
+            if (in->arg_count > 8 ||
                 (in->arg_count > 0 && in->args == NULL) ||
                 in->callee == NULL || !temp_ok(in->dst, temp_count)) {
                 goto fail;

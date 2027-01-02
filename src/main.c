@@ -99,6 +99,7 @@ typedef struct {
     size_t len;
     li_lex_result lex;
     li_arena arena;
+    li_arena sig_arena;
     li_parse_result parse;
     li_sema_result sema;
     bool lex_ok;
@@ -112,6 +113,7 @@ static void frontend_free(frontend *fe)
     li_sema_result_free(&fe->sema);
     li_parse_result_free(&fe->parse);
     li_arena_destroy(&fe->arena);
+    li_arena_destroy(&fe->sig_arena);
     li_lex_result_free(&fe->lex);
     free(fe->src);
     memset(fe, 0, sizeof(*fe));
@@ -146,8 +148,12 @@ static size_t run_frontend(frontend *fe, const char *path, bool zh)
     if (!li_arena_init(&fe->arena, 0)) {
         return (size_t)-1;
     }
-    fe->parse_ok = li_parse(fe->src, fe->lex.tokens, fe->lex.token_count,
-                            &fe->arena, &fe->parse);
+    if (!li_arena_init(&fe->sig_arena, 0)) {
+        li_arena_destroy(&fe->arena);
+        return (size_t)-1;
+    }
+    fe->parse_ok = li_parse_ex(fe->src, fe->lex.tokens, fe->lex.token_count,
+                               &fe->arena, &fe->sig_arena, &fe->parse);
     for (size_t i = 0; i < fe->parse.diag_count; i++) {
         const li_diag *d = &fe->parse.diags[i];
         print_diag(path, d->code, d->line, d->col, d->message, zh);
@@ -364,35 +370,67 @@ static int cmd_build(int argc, char **argv)
         frontend_free(&fe);
         return 2;
     }
+    /* 中文：IR 降低、内联与优化各自使用独立区域，前阶段可尽早整体释放；函数体 AST 与签名/类型分置，降低后即可丢弃函数体。 */
+    /* English: IR lowering, inlining, and optimization each use their own arena so earlier stages can be released as a whole; function-body AST is separated from signatures/types and dropped right after lowering. */
+    li_arena lower_arena;
+    li_arena inline_arena;
+    li_arena opt_arena;
+    memset(&lower_arena, 0, sizeof(lower_arena));
+    memset(&inline_arena, 0, sizeof(inline_arena));
+    memset(&opt_arena, 0, sizeof(opt_arena));
+    if (!li_arena_init(&lower_arena, 0) || !li_arena_init(&inline_arena, 0) ||
+        !li_arena_init(&opt_arena, 0)) {
+        li_arena_destroy(&lower_arena);
+        li_arena_destroy(&inline_arena);
+        li_arena_destroy(&opt_arena);
+        frontend_free(&fe);
+        return 2;
+    }
     li_ir_module module;
-    if (!li_ir_lower(&fe.parse.program, entry_fn, &fe.arena, &module) ||
+    if (!li_ir_lower(&fe.parse.program, entry_fn, &lower_arena, &module) ||
         module.unsupported) {
         fprintf(stderr,
                 "IR lowering unsupported: program uses syntax or types "
                 "outside the M1 IR subset "
                 "(float/char/borrow/deref/tuple/array/index/field/generics/"
                 "non-i32-bool signatures)\n");
+        li_arena_destroy(&lower_arena);
+        li_arena_destroy(&inline_arena);
+        li_arena_destroy(&opt_arena);
         frontend_free(&fe);
         return 2;
     }
+    /* 中文：函数体 AST 已完全降低进 IR，立即释放该区域（约 240MB/100 万行），仅保留函数签名与类型信息。 */
+    /* English: Function-body AST is fully lowered into IR; release that arena now (~240MB per 1M lines) and keep only signatures and types. */
+    li_arena_destroy(&fe.arena);
     /* 中文：M5 默认优化顺序：先保守内联小函数，再做常量传播/折叠、分支化简与安全死代码消除。 */
     /* English: M5 default optimization order: conservatively inline small functions, then run constant propagation/folding, branch simplification, and safe dead-code elimination. */
     li_inline_options inline_opts;
     li_inline_options_default(&inline_opts);
     li_ir_module inlined;
     memset(&inlined, 0, sizeof(inlined));
-    if (!li_inline_module(&fe.parse.program, &module, &fe.arena, &inline_opts,
-                          &inlined, NULL)) {
+    if (!li_inline_module(&fe.parse.program, &module, &inline_arena,
+                          &inline_opts, &inlined, NULL)) {
         fprintf(stderr, "%s\n", zh ? "内联优化失败" : "inlining failed");
+        li_arena_destroy(&lower_arena);
+        li_arena_destroy(&inline_arena);
+        li_arena_destroy(&opt_arena);
         frontend_free(&fe);
         return 2;
     }
     module = inlined;
-    if (!li_opt_module_inplace(&module, &fe.arena, NULL)) {
+    if (!li_opt_module_inplace(&module, &opt_arena, NULL)) {
         fprintf(stderr, "%s\n", zh ? "优化失败" : "optimization failed");
+        li_arena_destroy(&lower_arena);
+        li_arena_destroy(&inline_arena);
+        li_arena_destroy(&opt_arena);
         frontend_free(&fe);
         return 2;
     }
+    /* 中文：优化输出已完整复制到 opt_arena，降低与内联区域可以释放。 */
+    /* English: Optimized output is fully copied into opt_arena, so lowering and inlining arenas can be freed. */
+    li_arena_destroy(&lower_arena);
+    li_arena_destroy(&inline_arena);
     /* 中文：M4 生成路径：IR -> 自研 x86_64 对象 -> 自研启动/运行时对象 -> 自研链接器 -> 静态 ELF；不调用系统 C 工具链。 */
     /* English: M4 generation path: IR -> self-built x86_64 object -> self-built startup/runtime objects -> self-built linker -> static ELF; no system C toolchain is invoked. */
     li_object program_obj;
@@ -410,25 +448,27 @@ static int cmd_build(int argc, char **argv)
         built = li_x86_64_runtime_objects(entry->name, entry->len,
                                           &startup_obj, &runtime_obj);
     }
+    /* 中文：目标码已生成，IR 与前端数据都不再需要；链接前释放它们，让峰值内存只保留对象与最终镜像。 */
+    /* English: Machine code is generated, so neither IR nor frontend data is needed; release both before linking so peak memory holds only objects and the final image. */
+    li_arena_destroy(&opt_arena);
+    frontend_free(&fe);
     if (built) {
         const li_object *objects[3] = {&startup_obj, &program_obj,
                                        &runtime_obj};
         built = li_link_objects(objects, 3, "_start", &image);
     }
+    li_object_free(&program_obj);
+    li_object_free(&startup_obj);
+    li_object_free(&runtime_obj);
     bool wrote = false;
     if (built) {
         wrote = write_file(output, image.data, image.size, true);
     }
     li_image_free(&image);
-    li_object_free(&program_obj);
-    li_object_free(&startup_obj);
-    li_object_free(&runtime_obj);
     if (!built) {
         fprintf(stderr, "%s\n", zh ? "代码生成失败" : "code generation failed");
-        frontend_free(&fe);
         return 2;
     }
-    frontend_free(&fe);
     if (!wrote) {
         fprintf(stderr, "%s: %s\n", output,
                 zh ? "无法写入输出文件" : "cannot write output file");

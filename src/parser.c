@@ -12,7 +12,8 @@ typedef struct {
     const li_token *tokens;
     size_t count;
     size_t pos;
-    li_arena *arena;
+    li_arena *arena;      /* 中文：函数体 AST（表达式/语句）区域，降低后即可释放。 / English: function-body AST arena (expressions/statements), releasable after lowering. */
+    li_arena *sig_arena;  /* 中文：函数签名、参数、类型区域，整个后端阶段保留。 / English: function signatures, params, and types arena, kept through the backend. */
     li_parse_result *out;
     size_t fn_cap;
     /* 中文：当前正在解析的函数的类型参数名列表（泛型基础）。 / English: type parameter names of the function currently being parsed (generics basics). */
@@ -24,10 +25,11 @@ typedef struct {
 
 /* 中文：在区域内把数组容量翻倍并复制旧元素。 */
 /* English: Double an array capacity in the arena and copy old elements. */
-static void *p_grow(parser *p, void *old, size_t *cap, size_t elem_size)
+static void *p_grow(parser *p, li_arena *arena, void *old, size_t *cap,
+                    size_t elem_size)
 {
     size_t new_cap = *cap == 0 ? 4 : *cap * 2;
-    void *fresh = li_arena_calloc(p->arena, new_cap, elem_size,
+    void *fresh = li_arena_calloc(arena, new_cap, elem_size,
                                   _Alignof(void *));
     if (fresh == NULL) {
         p->out->oom = true;
@@ -156,7 +158,7 @@ static void sync_item(parser *p)
 static const li_type *new_type(parser *p, li_type_kind kind,
                                const li_type *elem)
 {
-    li_type *t = (li_type *)li_arena_calloc(p->arena, 1, sizeof(li_type),
+    li_type *t = (li_type *)li_arena_calloc(p->sig_arena, 1, sizeof(li_type),
                                             _Alignof(li_type));
     if (t == NULL) {
         p->out->oom = true;
@@ -170,7 +172,7 @@ static const li_type *new_type(parser *p, li_type_kind kind,
 /* 中文：分配一个类型参数引用类型（泛型基础）。 / English: Allocate a type-parameter reference type (generics basics). */
 static const li_type *new_type_param(parser *p, const li_token *t)
 {
-    li_type *ty = (li_type *)li_arena_calloc(p->arena, 1, sizeof(li_type),
+    li_type *ty = (li_type *)li_arena_calloc(p->sig_arena, 1, sizeof(li_type),
                                              _Alignof(li_type));
     if (ty == NULL) {
         p->out->oom = true;
@@ -276,7 +278,7 @@ static const li_type *parse_type(parser *p)
                 if (count == cap) {
                     size_t new_cap = cap == 0 ? 4 : cap * 2;
                     const li_type **grown = (const li_type **)li_arena_calloc(
-                        p->arena, new_cap, sizeof(li_type *),
+                        p->sig_arena, new_cap, sizeof(li_type *),
                         _Alignof(li_type *));
                     if (grown == NULL) {
                         p->out->oom = true;
@@ -301,7 +303,7 @@ static const li_type *parse_type(parser *p)
                 return NULL;
             }
             li_type *tup = (li_type *)li_arena_calloc(
-                p->arena, 1, sizeof(li_type), _Alignof(li_type));
+                p->sig_arena, 1, sizeof(li_type), _Alignof(li_type));
             if (tup == NULL) {
                 p->out->oom = true;
                 return NULL;
@@ -392,7 +394,7 @@ static const li_type *parse_type(parser *p)
             return NULL;
         }
         li_type *arr = (li_type *)li_arena_calloc(
-            p->arena, 1, sizeof(li_type), _Alignof(li_type));
+            p->sig_arena, 1, sizeof(li_type), _Alignof(li_type));
         if (arr == NULL) {
             p->out->oom = true;
             return NULL;
@@ -659,7 +661,8 @@ static li_expr *parse_primary(parser *p)
                     }
                     if (call->u.call.arg_count == cap) {
                         li_expr **grown = (li_expr **)p_grow(
-                            p, call->u.call.args, &cap, sizeof(li_expr *));
+                            p, p->arena, call->u.call.args, &cap,
+                            sizeof(li_expr *));
                         if (grown == NULL) {
                             call->u.call.args = NULL;
                             return call;
@@ -713,7 +716,7 @@ static li_expr *parse_primary(parser *p)
             for (;;) {
                 if (e->u.tuple.count == cap) {
                     li_expr **grown = (li_expr **)p_grow(
-                        p, e->u.tuple.items, &cap, sizeof(li_expr *));
+                        p, p->arena, e->u.tuple.items, &cap, sizeof(li_expr *));
                     if (grown == NULL) {
                         e->u.tuple.items = NULL;
                         return e;
@@ -750,7 +753,7 @@ static li_expr *parse_primary(parser *p)
             for (;;) {
                 if (e->u.array.count == cap) {
                     li_expr **grown = (li_expr **)p_grow(
-                        p, e->u.array.items, &cap, sizeof(li_expr *));
+                        p, p->arena, e->u.array.items, &cap, sizeof(li_expr *));
                     if (grown == NULL) {
                         e->u.array.items = NULL;
                         return e;
@@ -1182,7 +1185,7 @@ static li_block parse_block(parser *p)
         li_stmt *s = parse_stmt(p);
         if (s != NULL) {
             if (block.stmt_count == cap) {
-                li_stmt **grown = (li_stmt **)p_grow(p, block.stmts, &cap,
+                li_stmt **grown = (li_stmt **)p_grow(p, p->arena, block.stmts, &cap,
                                                      sizeof(li_stmt *));
                 if (grown == NULL) {
                     return block;
@@ -1221,13 +1224,15 @@ static void parse_type_params(parser *p)
         }
         if (p->type_param_count == p->type_param_cap) {
             const char **grown = (const char **)p_grow(
-                p, p->type_params, &p->type_param_cap, sizeof(const char *));
+                p, p->sig_arena, p->type_params, &p->type_param_cap,
+                sizeof(const char *));
             if (grown == NULL) {
                 return;
             }
             p->type_params = grown;
             size_t *glens = (size_t *)p_grow(
-                p, p->type_param_lens, &p->type_param_cap, sizeof(size_t));
+                p, p->sig_arena, p->type_param_lens, &p->type_param_cap,
+                sizeof(size_t));
             if (glens == NULL) {
                 return;
             }
@@ -1394,8 +1399,8 @@ static void parse_item(parser *p)
             }
             const li_type *ptype = parse_type(p);
             if (fn.param_count == pcap) {
-                li_param *grown = (li_param *)p_grow(p, fn.params, &pcap,
-                                                     sizeof(li_param));
+                li_param *grown = (li_param *)p_grow(
+                    p, p->sig_arena, fn.params, &pcap, sizeof(li_param));
                 if (grown == NULL) {
                     return;
                 }
@@ -1447,7 +1452,8 @@ static void parse_item(parser *p)
     }
 
     if (p->out->program.fn_count == p->fn_cap) {
-        li_fn *grown = (li_fn *)p_grow(p, p->out->program.fns, &p->fn_cap,
+        li_fn *grown = (li_fn *)p_grow(p, p->sig_arena,
+                                       p->out->program.fns, &p->fn_cap,
                                        sizeof(li_fn));
         if (grown == NULL) {
             return;
@@ -1473,6 +1479,12 @@ void li_parse_result_free(li_parse_result *result)
 bool li_parse(const char *src, const li_token *tokens, size_t token_count,
               li_arena *arena, li_parse_result *out)
 {
+    return li_parse_ex(src, tokens, token_count, arena, arena, out);
+}
+
+bool li_parse_ex(const char *src, const li_token *tokens, size_t token_count,
+                 li_arena *arena, li_arena *sig_arena, li_parse_result *out)
+{
     if (src == NULL || tokens == NULL || token_count == 0 || arena == NULL ||
         out == NULL) {
         return false;
@@ -1484,6 +1496,7 @@ bool li_parse(const char *src, const li_token *tokens, size_t token_count,
     p.count = token_count;
     p.pos = 0;
     p.arena = arena;
+    p.sig_arena = sig_arena == NULL ? arena : sig_arena;
     p.out = out;
     p.fn_cap = 0;
 

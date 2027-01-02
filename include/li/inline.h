@@ -68,7 +68,7 @@ void li_inline_options_default(li_inline_options *out);
  * 被调函数按名称解析；递归函数（直接或互递归）以及超过阈值的函数保留调用。
  * 每个调用点分配新的局部槽位、临时编号与标签编号；参数通过 STORE 绑定到新槽位；
  * 被调函数的所有 RETURN 通过结果临时与汇合标签统一返回调用点后继。
- * 成功时返回 true：*out 为新模块，内存归 arena 所有；*stats（若非 NULL）记录统计；
+ * 成功时返回 true：*out 为新模块，发生内联的函数内存归 arena 所有，未改动的函数与输入模块共享指令数组（输入模块生命周期须覆盖输出）；*stats（若非 NULL）记录统计；
  * 对目标函数增加了局部槽位时，同步更新 program->fns[i].local_count 供现有解释器与后端使用。
  * 失败时返回 false：输入 module 与 program 保持不变；若 out 与 module 不同则清零 *out；
  * 若 out 与 module 相同则不改动 module。输出不执行 IO、读取环境、读取时钟或使用随机数。
@@ -79,7 +79,7 @@ void li_inline_options_default(li_inline_options *out);
  * keep their calls. Each call site receives fresh local slots, temporary ids, and label ids;
  * arguments are bound to fresh slots via STORE; every RETURN in the callee returns through a result
  * temporary and join label to the instruction after the call site.
- * Returns true on success: *out is the new module with arena-owned memory; *stats (when non-NULL)
+ * Returns true on success: *out is the new module; changed functions own arena memory while unchanged functions share the input module's instruction arrays (the input module must outlive the output); *stats (when non-NULL)
  * records stats; when target functions gain local slots, program->fns[i].local_count is updated for
  * the existing interpreter and backend. On failure returns false: input module and program are left
  * unchanged; *out is zeroed when out differs from module, and module is left untouched when out

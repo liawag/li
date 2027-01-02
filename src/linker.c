@@ -205,12 +205,17 @@ bool li_link_objects(const li_object *const *objects, size_t count,
         free(places);
         return false;
     }
-    uint8_t *linked = (uint8_t *)calloc(merged_size == 0 ? 1 : merged_size, 1);
-    if (linked == NULL) {
+    /* 中文：直接把 ELF 镜像的代码区当作合并缓冲区，避免“linked + image”双份拷贝带来的峰值内存。 */
+    /* English: Use the ELF image's code area directly as the merge buffer to avoid holding both "linked" and "image" copies at peak. */
+    size_t total = LINK_CODE_OFFSET + merged_size;
+    uint8_t *image = (uint8_t *)calloc(total == 0 ? 1 : total, 1);
+    if (image == NULL) {
         out->oom = true;
         free(places);
+        free(sym_tab);
         return false;
     }
+    uint8_t *linked = image + LINK_CODE_OFFSET;
     for (size_t i = 0; i < count; i++) {
         if (objects[i]->text.len != 0) {
             memcpy(linked + places[i].pos, objects[i]->text.data,
@@ -245,10 +250,7 @@ bool li_link_objects(const li_object *const *objects, size_t count,
             }
             if (!link_sym_insert(sym_tab, sym_tab_cap, sym->name,
                                  sym->name_len, i, (uint32_t)j)) {
-                free(linked);
-                free(places);
-                free(sym_tab);
-                return false;
+                goto fail;
             }
         }
     }
@@ -256,10 +258,7 @@ bool li_link_objects(const li_object *const *objects, size_t count,
     const link_global_sym *entry = link_sym_find(
         sym_tab, sym_tab_cap, entry_symbol, strlen(entry_symbol));
     if (entry == NULL) {
-        free(linked);
-        free(places);
-        free(sym_tab);
-        return false;
+        goto fail;
     }
     uint64_t entry_vaddr =
         (uint64_t)LINK_BASE + LINK_CODE_OFFSET + places[entry->obj].pos +
@@ -290,10 +289,7 @@ bool li_link_objects(const li_object *const *objects, size_t count,
                 const link_global_sym *def = link_sym_find(
                     sym_tab, sym_tab_cap, sym->name, sym->name_len);
                 if (def == NULL) {
-                    free(linked);
-                    free(places);
-                    free(sym_tab);
-                    return false;
+                    goto fail;
                 }
                 target_offset = (uint32_t)places[def->obj].pos +
                                 objects[def->obj]->symbols[def->sym].offset;
@@ -327,15 +323,8 @@ bool li_link_objects(const li_object *const *objects, size_t count,
         }
     }
 
-    size_t total = LINK_CODE_OFFSET + merged_size;
-    uint8_t *image = (uint8_t *)calloc(total == 0 ? 1 : total, 1);
-    if (image == NULL) {
-        out->oom = true;
-        goto fail;
-    }
-    memcpy(image + LINK_CODE_OFFSET, linked, merged_size);
-    free(linked);
     free(places);
+    places = NULL;
 
     uint8_t *eh = image;
     eh[0] = 0x7Fu;
@@ -375,7 +364,7 @@ bool li_link_objects(const li_object *const *objects, size_t count,
 
 fail:
     free(sym_tab);
-    free(linked);
+    free(image);
     free(places);
     return false;
 }

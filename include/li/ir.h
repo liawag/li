@@ -25,15 +25,18 @@ typedef enum {
 } li_ir_op;
 
 typedef struct {
-    li_ir_op op;
+    /* 中文：紧凑 40 字节布局，按指针在前排布以消除填充。 */
+    /* English: compact 40-byte layout, pointers first to eliminate padding. */
+    const char *callee;     /* 中文：被调函数名（指向源代码文本）。 / English: callee name (points into source text). */
+    int *args;              /* 中文：调用参数临时编号数组。 / English: array of argument temp ids. */
     int dst;                /* 中文：目标临时或标签编号；-1 表示无。 / English: destination temp or label id; -1 if none. */
     int src1;
     int src2;
-    int arg_count;
-    int *args;              /* 中文：调用参数临时编号数组。 / English: array of argument temp ids. */
     uint32_t imm;           /* 中文：常量值或二元/一元运算的操作码。 / English: constant value or unary/binary opcode. */
-    const char *callee;     /* 中文：被调函数名（指向源代码文本）。 / English: callee name (points into source text). */
-    size_t callee_len;
+    uint32_t callee_len;
+    uint16_t arg_count;
+    uint8_t op;             /* 中文：li_ir_op。 / English: li_ir_op. */
+    uint8_t reserved;
 } li_ir_insn;
 
 typedef struct {

@@ -195,7 +195,6 @@ static bool validate_module(const li_program *program,
                 break;
             case LI_IR_CALL: {
                 if (!temp_ok(in->dst, irf->temp_count) ||
-                    in->arg_count < 0 ||
                     (size_t)in->arg_count > LI_INLINE_MAX_CALL_ARGS ||
                     (in->arg_count > 0 && in->args == NULL) ||
                     in->callee == NULL || in->callee_len == 0) {
@@ -658,6 +657,19 @@ static bool build_functions(li_program *program, const li_ir_module *module,
         b->local_count = caller_src->local_count;
         b->temp_count = caller_ir->temp_count;
         b->label_count = caller_ir->label_count;
+        /* 中文：无调用点的函数不会被内联改变，直接共享输入指令数组，避免逐指令复制。 */
+        /* English: A function without call sites cannot be changed by inlining; share the input instruction array instead of copying it. */
+        bool has_call = false;
+        for (size_t j = 0; j < caller_ir->insn_count; j++) {
+            if (caller_ir->insns[j].op == LI_IR_CALL) {
+                has_call = true;
+                break;
+            }
+        }
+        if (!has_call) {
+            built->fns[i] = *caller_ir;
+            continue;
+        }
         bool changed = false;
         for (size_t j = 0; j < caller_ir->insn_count; j++) {
             const li_ir_insn *in = &caller_ir->insns[j];
@@ -741,6 +753,14 @@ static bool build_functions(li_program *program, const li_ir_module *module,
         }
         if (changed) {
             st->functions_changed++;
+        } else {
+            /* 中文：未发生内联的函数共享输入 IR，输出区域不复制，输入模块生命周期需覆盖输出。 */
+            /* English: Functions with no inlining share the input IR; the output arena stores no copy and the input module must outlive the output. */
+            built->fns[i] = *caller_ir;
+            int local_count = b->local_count;
+            builder_free(b);
+            b->local_count = local_count;
+            continue;
         }
         if (!emit_built_function(arena, module, i, b, &built->fns[i])) {
             return false;

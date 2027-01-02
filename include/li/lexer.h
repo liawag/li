@@ -141,12 +141,14 @@ typedef enum {
 } li_tok_kind;
 
 typedef struct {
-    li_tok_kind kind;
-    li_kw kw;              /* 中文：仅当 kind == LI_TT_KEYWORD 时有效。 / English: valid only when kind == LI_TT_KEYWORD. */
-    size_t offset;         /* 中文：源码字节偏移。 / English: byte offset in the source. */
-    size_t len;            /* 中文：源码字节长度。 / English: byte length in the source. */
+    /* 中文：紧凑 16 字节布局：大文件质量词法结果占用的内存减半。ida 字段保持 32 位以支持超大源码。 */
+    /* English: compact 16-byte layout: halves memory for lex results on large files; offsets stay 32/16-bit to support large sources. */
+    uint32_t offset;       /* 中文：源码字节偏移。 / English: byte offset in the source. */
+    uint32_t len;          /* 中文：源码字节长度。 / English: byte length in the source. */
     uint32_t line;         /* 中文：从 1 开始的行号。 / English: 1-based line number. */
-    uint32_t col;          /* 中文：从 1 开始的 Unicode 标量列号。 / English: 1-based Unicode scalar column. */
+    uint16_t col;          /* 中文：从 1 开始的 Unicode 标量列号（超过 65535 饱和存储）。 / English: 1-based Unicode scalar column (saturates above 65535). */
+    uint8_t kind;          /* 中文：li_tok_kind。 / English: li_tok_kind. */
+    uint8_t kw;            /* 中文：仅当 kind == LI_TT_KEYWORD 时有效（li_kw）。 / English: valid only when kind == LI_TT_KEYWORD (li_kw). */
 } li_token;
 
 typedef struct {

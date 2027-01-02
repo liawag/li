@@ -117,10 +117,13 @@ typedef struct li_stmt li_stmt;
 typedef struct li_block li_block;
 
 struct li_expr {
-    li_expr_kind kind;
-    uint32_t line;
-    uint32_t col;
+    /* 中文：48 字节紧凑布局：指针在前、行号 32 位、列号 16 位、种类 8 位，降低百万行源码 AST 占用。 */
+    /* English: compact 48-byte layout: pointer first, 32-bit line, 16-bit column, 8-bit kind, cutting AST size for million-line sources. */
     const li_type *type;
+    uint32_t line;
+    uint16_t col;
+    uint8_t kind;           /* 中文：li_expr_kind。 / English: li_expr_kind. */
+    uint8_t reserved;
     union {
         uint64_t int_value;
         double float_value;
@@ -128,68 +131,71 @@ struct li_expr {
         bool bool_value;
         struct {
             const char *name;
-            size_t len;
-            int slot;           /* 中文：语义分析后的局部变量槽位。 / English: local slot assigned by semantic analysis. */
+            uint32_t len;
+            int32_t slot;   /* 中文：语义分析后的局部变量槽位。 / English: local slot assigned by semantic analysis. */
         } ident;
         struct {
-            int op;             /* 中文：li_tok_kind 运算符。 / English: li_tok_kind operator. */
             li_expr *operand;
+            int op;         /* 中文：li_tok_kind 运算符。 / English: li_tok_kind operator. */
         } unary;
         struct {
-            int op;
             li_expr *lhs;
             li_expr *rhs;
+            int op;
         } binary;
         struct {
             const char *name;
-            size_t len;
-            int fn_index;
             li_expr **args;
-            size_t arg_count;
+            uint32_t len;
+            int32_t fn_index;
+            uint32_t arg_count;
         } call;
         struct {
             li_expr *target;
             li_expr *value;
         } assign;
         struct {
-            bool is_mut;        /* 中文：true 为 &mut，false 为 &。 / English: true for &mut, false for &. */
             li_expr *target;
+            bool is_mut;    /* 中文：true 为 &mut，false 为 &。 / English: true for &mut, false for &. */
         } borrow;
         struct {
             li_expr *operand;
         } deref;
         struct {
             li_expr **items;
-            size_t count;
+            uint32_t count;
         } tuple;
         struct {
             li_expr **items;
-            size_t count;
+            uint32_t count;
         } array;
         struct {
             li_expr *base;
             li_expr *index;
         } index;
         struct {
-            li_expr *base;
             uint64_t field_index;
+            li_expr *base;
         } field;
     } u;
 };
 
 struct li_stmt {
-    li_stmt_kind kind;
+    /* 中文：48 字节紧凑布局（语句无类型指针，头部 8 字节后接联合体）。 */
+    /* English: compact 48-byte layout (statements have no type pointer; 8-byte header followed by the union). */
     uint32_t line;
-    uint32_t col;
+    uint16_t col;
+    uint8_t kind;           /* 中文：li_stmt_kind。 / English: li_stmt_kind. */
+    uint8_t reserved;
     union {
         struct {
             const char *name;
-            size_t len;
+            li_expr *init;
+            const li_type *declared_type;
+            uint32_t len;
+            int32_t slot;
             bool is_mut;
             bool has_type;
-            const li_type *declared_type;
-            li_expr *init;
-            int slot;
         } let;
         struct {
             li_expr *value;     /* 中文：可为 NULL（返回单元）。 / English: may be NULL (return unit). */

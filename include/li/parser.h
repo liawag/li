@@ -30,6 +30,11 @@ typedef struct {
 bool li_parse(const char *src, const li_token *tokens, size_t token_count,
               li_arena *arena, li_parse_result *out);
 
+/* 中文：把函数体 AST 与函数签名/类型分到两个 arena；函数体区域在 IR 降低后即可销毁以降低编译内存。 */
+/* English: Split function-body AST and signatures/types across two arenas; the body arena can be destroyed after IR lowering to cut compile memory. */
+bool li_parse_ex(const char *src, const li_token *tokens, size_t token_count,
+                 li_arena *arena, li_arena *sig_arena, li_parse_result *out);
+
 void li_parse_result_free(li_parse_result *result);
 
 #endif /* LI_PARSER_H */

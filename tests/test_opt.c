@@ -596,7 +596,7 @@ static void test_invalid_input_and_atomicity(void)
     /* 中文：非法指令操作码与操作数编号。 / English: invalid instruction opcode and operand ids. */
     li_ir_insn bad_insns[4];
     memcpy(bad_insns, insns, sizeof(insns));
-    bad_insns[0].op = (li_ir_op)999;
+    bad_insns[0].op = 0xFF; /* 中文：越界操作码，仍应被校验拒绝。 / English: out-of-range opcode, still rejected by validation. */
     li_ir_function bad_fn2 = fn;
     bad_fn2.insns = bad_insns;
     bad = mod;

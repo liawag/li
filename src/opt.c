@@ -166,7 +166,7 @@ static bool opt_validate_function(const li_ir_module *module,
             break;
         case LI_IR_CALL:
             ok = opt_temp_ok(in->dst, fn->temp_count) &&
-                 in->arg_count >= 0 && in->arg_count <= 8 &&
+                 in->arg_count <= 8 &&
                  (in->arg_count == 0 || in->args != NULL) &&
                  in->callee != NULL &&
                  opt_find_function(module, in->callee, in->callee_len) >= 0;
