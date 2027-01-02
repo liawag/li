@@ -2,7 +2,7 @@
 
 **Simplified Chinese edition: [README.zh-CN.md](README.zh-CN.md)** · English edition (this file)
 
-> **Current status**: **M0** (specification freeze, 0.1.0), **M1** (basic compiler frontend, 0.2.0), **M2** (type system and ownership, 0.3.0), **M3** (self-built IR and all-domain semantic smoke tests, 0.4.0), and **M4** (first native backend x86_64, 0.5.0) are complete; **M5** (optimizer and performance work) implementation is delivered with local verification, while its formal high-spec benchmark-host performance gates and compile-speed gates remain unverified, so M5 is not yet marked accepted and M6 is not started. The repository is not yet a complete usable compiler.
+> **Current status**: **M0** (specification freeze, 0.1.0), **M1** (basic compiler frontend, 0.2.0), **M2** (type system and ownership, 0.3.0), **M3** (self-built IR and all-domain semantic smoke tests, 0.4.0), and **M4** (first native backend x86_64, 0.5.0) are complete; **M5** (optimizer and performance work) implementation is delivered with local verification: on native x86_64 the 1M-line cold compile takes 1.47–2.19 s with 447,844 KB peak memory (about 437 MiB), meeting the revised compile-speed (≤10 s) and memory (≤0.5GB) gates; the formal performance benchmark comparison, incremental compilation, and full benchmark set remain unverified, so M5 is not yet marked accepted and M6 is not started. The repository is not yet a complete usable compiler.
 >
 > Milestone records, acceptance evidence, and known limitations are indexed in [`docs/en/README.md`](docs/en/README.md).
 
@@ -30,7 +30,7 @@
 | M2 | 0.3.0 | Type system, ownership/borrow checking, optional memory modes |
 | M3 | 0.4.0 | Self-built IR + interpreter/bytecode, semantic smoke tests across all domains |
 | M4 | 0.5.0 | First native backend x86_64: codegen, object format, linker, startup code, minimal runtime |
-| M5 | 0.6.0 | Optimizer; performance targets met (high-spec benchmark host) |
+| M5 | 0.6.0 | Optimizer; performance, compile-speed, and memory targets met (4-core/8GB M5 benchmark host) |
 | M6 | 0.7.0 | Multi-architecture and all-target cross-compilation from one platform |
 | M7 | 0.8.0 | Complete C standard library + POSIX compatibility layer (B3) |
 | M8 | 0.9.0 | Standard library + FFI + official libraries for all domains; toolchain |

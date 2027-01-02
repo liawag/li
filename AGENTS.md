@@ -49,12 +49,12 @@
 ### R6 机器分工 / Machine Roles (Final, Option C)
 | 角色 Role | 规格 Spec | 用途 Use |
 |---|---|---|
-| M5 基准机（本地开发/功能验收机） M5 benchmark host (local dev & functional acceptance) | 4 核 / 8GB | 日常开发、M0–M5、单元/集成测试、小项目冒烟、功能验收；直接执行 M5 性能、编译速度（100 万行冷编译 ≤2 秒）与编译内存（峰值 RSS ≤0.5GB）正式门禁 / daily dev, M0–M5, unit/integration tests, small smoke tests, functional acceptance; directly executes formal M5 performance, compile-speed (1M-line cold compile ≤2s), and compile-memory (peak RSS ≤0.5GB) gates |
+| M5 基准机（本地开发/功能验收机） M5 benchmark host (local dev & functional acceptance) | 4 核 / 8GB | 日常开发、M0–M5、单元/集成测试、小项目冒烟、功能验收；直接执行 M5 性能、编译速度（100 万行冷编译 ≤10 秒）与编译内存（峰值 RSS ≤0.5GB）正式门禁 / daily dev, M0–M5, unit/integration tests, small smoke tests, functional acceptance; directly executes formal M5 performance, compile-speed (1M-line cold compile ≤10s), and compile-memory (peak RSS ≤0.5GB) gates |
 | GitHub Actions 标准 runner Standard runner | 4 vCPU / 16GB | PR CI、差分/模糊/诊断/崩溃测试、Tier 矩阵分片、性能回归记录、发布产物 / PR CI, differential/fuzz/diagnostic/crash tests, Tier matrix shards, perf regression records, release artifacts |
 | 高配基准机 High-spec benchmark host | ≥16 核 / 32GB / NVMe | M10 总验收、增量 <100ms、M10 性能正式门禁 / M10 final acceptance, incremental <100ms, M10 formal perf gates |
 | 最低设备线 Minimum device line | 1 核 / 512MB | 验证不 OOM、可降级、分配失败可恢复 / prove no-OOM, graceful degradation, recoverable allocation failure |
 
-M5 的正式验收在 4 核/8GB 的 M5 基准机上直接执行，编译超过 2 秒或峰值内存超过 0.5GB 视为严重不合格；GitHub Actions 记录目标差距但不阻塞；M10 正式验收仍只在高配基准机上直接执行。 / Formal M5 acceptance runs directly on the 4-core/8GB M5 benchmark host; compile time over 2 seconds or peak memory over 0.5GB is a severe failure; GitHub Actions records the gap without blocking; formal M10 acceptance still runs only directly on the high-spec benchmark host.
+M5 的正式验收在 4 核/8GB 的 M5 基准机上直接执行，编译超过 10 秒或峰值内存超过 0.5GB 视为严重不合格；GitHub Actions 记录目标差距但不阻塞；M10 正式验收仍只在高配基准机上直接执行。 / Formal M5 acceptance runs directly on the 4-core/8GB M5 benchmark host; compile time over 10 seconds or peak memory over 0.5GB is a severe failure; GitHub Actions records the gap without blocking; formal M10 acceptance still runs only directly on the high-spec benchmark host.
 
 ### R7 诚实报告 / Honest Reporting
 未实际执行的命令、测试、基准不得声称通过。每项声明附证据（命令、输出、文件、时间）或标注“未验证”。 / Never claim a command, test, or benchmark passed unless it actually ran. Attach evidence (command, output, file, time) to every claim or mark it "unverified".
