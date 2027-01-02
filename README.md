@@ -4,7 +4,7 @@
 
 **li** (Chinese name "李", rarely used in practice) is a general-purpose language for systems, remote, CLI, servers, Web, embedded, real-time, scientific computing, AI, scripting, DSLs, automation, and every other computing domain. Its compiler, backend, object format, linker, startup code, and minimal runtime are all built from scratch, emitting native binaries directly; the official libraries are written in li.
 
-> Current status: **M0 (specification freeze, 0.1.0)**, **M1 (basic compiler frontend, 0.2.0)**, **M2 (type system and ownership, 0.3.0)**, and **M3 (self-built IR and all-domain semantic smoke tests, 0.4.0)** are complete; **M4 (first native backend x86_64, 0.5.0)** is next. Not yet a complete usable compiler.
+> Current status: **M0 (specification freeze, 0.1.0)**, **M1 (basic compiler frontend, 0.2.0)**, **M2 (type system and ownership, 0.3.0)**, **M3 (self-built IR and all-domain semantic smoke tests, 0.4.0)**, and **M4 (first native backend x86_64, 0.5.0)** are complete; **M5 (optimizer and performance targets, 0.6.0)** is next. Not yet a complete usable compiler.
 
 ## Core Properties
 
@@ -65,7 +65,7 @@ The compiler body is C11/C17. The host build uses **Clang + CMake** (ClangCL on 
 ./scripts/build.sh
 ```
 
-This configures with Clang, builds `li` plus the test executables, and runs CTest. End-to-end, all-domain L0 semantic smoke, and negative diagnostic tests can also be run directly with `./tests/run_tests.sh`, `./tests/run_smoke.sh`, and `./tests/run_diagnostics.sh`. M3 delivers the development-time IR interpreter `li_interp` (internal smoke/testing tool only; not installed, not linked into the delivered `li` binary, and never an execution mode of any target); `li build` still emits static AArch64 Linux ELF executables; the repository is not yet a complete compiler.
+This configures with Clang, builds `li` plus the test executables, and runs CTest. End-to-end, native smoke, all-domain L0 semantic smoke, and negative diagnostic tests can also be run directly with `./tests/run_tests.sh`, `./tests/run_native_smoke.sh`, `./tests/run_smoke.sh`, and `./tests/run_diagnostics.sh`. M3 delivers the development-time IR interpreter `li_interp` (internal smoke/testing tool only; not installed, not linked into the delivered `li` binary, and never an execution mode of any target); M4 makes `li build` emit static x86_64 Linux ELF executables directly through the self-built backend, `LIOBJ1` object format, linker, startup code, and minimal runtime, without invoking any system C toolchain; the repository is not yet a complete compiler.
 
 ### One-click user-local install
 
@@ -95,7 +95,7 @@ irm https://raw.githubusercontent.com/liawag/li/main/install.ps1 -OutFile instal
 
 CI (`.github/workflows/ci.yml`) is a single workflow: one `ubuntu-26.04` runner builds and tests Linux x86_64 natively with Clang + CMake, cross-compiles 11 more Linux targets, both Windows targets, and the 4 Android targets (NDK) with the Clang + CMake toolchain files; the 2 macOS targets build on `macos-15-intel`/`macos-latest` runners. Cross-toolchain packages are cached between runs. Every run uploads all 20 archives as workflow artifacts; pushing a semantic version tag (such as `v0.2.0`) additionally generates `SHA256SUMS` and publishes those archives as a GitHub Release with auto-generated notes configured by `.github/release.yml`.
 
-Note: these release binaries are host builds of the `li` compiler itself. The M1 `li build` backend still emits only static AArch64 Linux ELF binaries; full cross-target code generation is a later milestone.
+Note: these release binaries are host builds of the `li` compiler itself. The M4 `li build` backend emits static x86_64 Linux ELF binaries; full cross-target code generation is a later milestone.
 
 ## License
 

@@ -1,0 +1,25 @@
+// 中文：M4 x86_64 端到端算术/比较/8 参数栈传参与 unit 函数用例，期望入口返回 42。
+// English: M4 x86_64 end-to-end arithmetic/comparison/8-arg stack passing/unit-function case; expected entry return 42.
+@entry(main)
+pub fn main() -> i32 {
+    let a: i32 = -7 / 2;
+    let b: i32 = -7 % 2;
+    let c: bool = (a == -3) && (b == -1) && (false || true) && !(a > b);
+    if c {
+        noop();
+        return sum8(1, 2, 3, 4, 5, 6, 7, 8) + a + b + diff(20, 10);
+    }
+    return 1;
+}
+
+priv fn sum8(a: i32, b: i32, c: i32, d: i32, e: i32, f: i32, g: i32, h: i32) -> i32 {
+    return a + b + c + d + e + f + g + h;
+}
+
+priv fn diff(x: i32, y: i32) -> i32 {
+    return x - y;
+}
+
+priv fn noop() -> () {
+    return;
+}

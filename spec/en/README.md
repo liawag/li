@@ -43,6 +43,12 @@ This directory holds the normative specifications of li. They are living documen
 
 The M0 milestone record is in [`docs/en/README.md`](../../docs/en/README.md).
 
+## Specifications Added at M4
+
+| Document ID | Topic | Chinese | English | Status |
+|---|---|---|---|---|
+| LI-SPEC-LINKER-001 | Object file format and linker specification | [linker/README.md](../zh-CN/linker/README.md) | [linker/README.md](linker/README.md) | frozen |
+
 ## Reading Order
 
 1. Glossary → 2. Gates → 3. Language specification (00–11) → 4. Bilingual specification → 5. Domains, targets, benchmarks → 6. Diagnostics, manifest/lockfile, permissions.

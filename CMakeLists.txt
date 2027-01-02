@@ -1,7 +1,7 @@
 # 中文：li 编译器 CMake 构建（Clang 为主机编译器，目标语言 C11）。
 # English: li compiler CMake build (Clang as host compiler, target language C11).
 cmake_minimum_required(VERSION 3.20)
-project(li VERSION 0.4.0 LANGUAGES C)
+project(li VERSION 0.5.0 LANGUAGES C)
 
 set(CMAKE_C_STANDARD 11)
 set(CMAKE_C_STANDARD_REQUIRED ON)
@@ -22,6 +22,10 @@ add_library(li_core STATIC
     src/ir.c
     src/ast_dump.c
     src/codegen_aarch64.c
+    src/object.c
+    src/linker.c
+    src/codegen_x86_64.c
+    src/runtime_x86_64.c
 )
 target_include_directories(li_core PUBLIC ${CMAKE_CURRENT_SOURCE_DIR}/include)
 
@@ -59,11 +63,20 @@ add_executable(test_interp tests/test_interp.c)
 target_link_libraries(test_interp PRIVATE li_interp_lib)
 add_test(NAME test_interp COMMAND test_interp)
 
+add_executable(test_x86_64 tests/test_x86_64.c)
+target_link_libraries(test_x86_64 PRIVATE li_core)
+add_test(NAME test_x86_64 COMMAND test_x86_64)
+
 if(UNIX)
     add_test(NAME e2e
         COMMAND sh ${CMAKE_CURRENT_SOURCE_DIR}/tests/run_tests.sh
     )
     set_tests_properties(e2e PROPERTIES ENVIRONMENT
+        "LI_BIN=$<TARGET_FILE:li>;BUILD_DIR=${CMAKE_CURRENT_BINARY_DIR}")
+    add_test(NAME native_smoke
+        COMMAND sh ${CMAKE_CURRENT_SOURCE_DIR}/tests/run_native_smoke.sh
+    )
+    set_tests_properties(native_smoke PROPERTIES ENVIRONMENT
         "LI_BIN=$<TARGET_FILE:li>;BUILD_DIR=${CMAKE_CURRENT_BINARY_DIR}")
     add_test(NAME smoke
         COMMAND sh ${CMAKE_CURRENT_SOURCE_DIR}/tests/run_smoke.sh

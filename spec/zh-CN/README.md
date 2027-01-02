@@ -43,6 +43,12 @@ language: zh-CN
 
 M0 里程碑记录见 [`docs/zh-CN/README.md`](../../docs/zh-CN/README.md)。
 
+## M4 新增的规范
+
+| 文档 ID | 主题 | 中文版 | English | 状态 |
+|---|---|---|---|---|
+| LI-SPEC-LINKER-001 | 目标文件格式与链接器规范 | [linker/README.md](linker/README.md) | [linker/README.md](../en/linker/README.md) | frozen |
+
 ## 阅读顺序
 
 1. 术语表 → 2. 门禁 → 3. 语言规格（00–11）→ 4. 双语规范 → 5. 领域、目标、基准 → 6. 诊断、清单/锁文件、权限。

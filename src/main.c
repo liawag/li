@@ -1,17 +1,20 @@
-/* 中文：li 命令行入口：词法检查、前端检查与原生 ELF 构建（M1 试点）。 */
-/* English: li command-line entry: lexing, frontend checks, and native ELF build (M1 pilot). */
+/* 中文：li 命令行入口：词法检查、前端检查与原生 ELF 构建（M4 x86_64 后端）。 */
+/* English: li command-line entry: lexing, frontend checks, and native ELF build (M4 x86_64 backend). */
 #include "li/base.h"
 #include "li/codegen.h"
 #include "li/ir.h"
 #include "li/lexer.h"
+#include "li/linker.h"
+#include "li/object.h"
 #include "li/parser.h"
 #include "li/sema.h"
+#include "li/x86_64.h"
 
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
 #ifndef LI_VERSION
-#define LI_VERSION "0.4.0"
+#define LI_VERSION "0.5.0"
 #endif
 #ifdef _WIN32
 #include <io.h>
@@ -349,15 +352,58 @@ static int cmd_build(int argc, char **argv)
         frontend_free(&fe);
         return diags == (size_t)-1 ? 2 : 1;
     }
+    int entry_fn = fe.sema.entry_fn;
+    if (entry_fn < 0 || (size_t)entry_fn >= fe.parse.program.fn_count) {
+        fprintf(stderr, "%s\n", zh ? "缺少入口函数" : "missing entry function");
+        frontend_free(&fe);
+        return 2;
+    }
+    li_ir_module module;
+    if (!li_ir_lower(&fe.parse.program, entry_fn, &fe.arena, &module) ||
+        module.unsupported) {
+        fprintf(stderr,
+                "IR lowering unsupported: program uses syntax or types "
+                "outside the M1 IR subset "
+                "(float/char/borrow/deref/tuple/array/index/field/generics/"
+                "non-i32-bool signatures)\n");
+        frontend_free(&fe);
+        return 2;
+    }
+    /* 中文：M4 生成路径：IR -> 自研 x86_64 对象 -> 自研启动/运行时对象 -> 自研链接器 -> 静态 ELF；不调用系统 C 工具链。 */
+    /* English: M4 generation path: IR -> self-built x86_64 object -> self-built startup/runtime objects -> self-built linker -> static ELF; no system C toolchain is invoked. */
+    li_object program_obj;
+    li_object startup_obj;
+    li_object runtime_obj;
+    li_object_init(&program_obj, LI_OBJ_ARCH_X86_64);
+    li_object_init(&startup_obj, LI_OBJ_ARCH_X86_64);
+    li_object_init(&runtime_obj, LI_OBJ_ARCH_X86_64);
     li_image image;
-    if (!li_codegen_aarch64_linux(&fe.parse.program, fe.sema.entry_fn,
-                                  &image)) {
+    memset(&image, 0, sizeof(image));
+    const li_fn *entry = &fe.parse.program.fns[entry_fn];
+    bool built = li_x86_64_codegen_object(&fe.parse.program, &module,
+                                          &program_obj);
+    if (built) {
+        built = li_x86_64_runtime_objects(entry->name, entry->len,
+                                          &startup_obj, &runtime_obj);
+    }
+    if (built) {
+        const li_object *objects[3] = {&startup_obj, &program_obj,
+                                       &runtime_obj};
+        built = li_link_objects(objects, 3, "_start", &image);
+    }
+    bool wrote = false;
+    if (built) {
+        wrote = write_file(output, image.data, image.size, true);
+    }
+    li_image_free(&image);
+    li_object_free(&program_obj);
+    li_object_free(&startup_obj);
+    li_object_free(&runtime_obj);
+    if (!built) {
         fprintf(stderr, "%s\n", zh ? "代码生成失败" : "code generation failed");
         frontend_free(&fe);
         return 2;
     }
-    bool wrote = write_file(output, image.data, image.size, true);
-    li_image_free(&image);
     frontend_free(&fe);
     if (!wrote) {
         fprintf(stderr, "%s: %s\n", output,
@@ -374,7 +420,7 @@ int main(int argc, char **argv)
         return 2;
     }
     if (strcmp(argv[1], "--version") == 0) {
-        printf("li %s (M3)\n", LI_VERSION);
+        printf("li %s (M4)\n", LI_VERSION);
         return 0;
     }
     if (strcmp(argv[1], "--help") == 0 || strcmp(argv[1], "-h") == 0) {

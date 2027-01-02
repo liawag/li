@@ -18,6 +18,7 @@ This directory holds non-normative documents and milestone records; normative sp
 | [`m1.md`](m1.md) | M1 basic-compiler-frontend milestone record, acceptance evidence, and known limits |
 | [`m2.md`](m2.md) | M2 type-system-and-ownership milestone record, acceptance evidence, and known limits |
 | [`m3.md`](m3.md) | M3 self-built IR and all-domain semantic smoke milestone record, acceptance evidence, and known limits |
+| [`m4.md`](m4.md) | M4 first native backend x86_64 milestone record, acceptance evidence, and known limits |
 | [`../../AGENTS.md`](../../AGENTS.md) | Working rules (Chinese and English side by side) |
 | [`../../笔记.md`](../../笔记.md) | Live notes, decision log, and progress |
 | [`../../README.md`](../../README.md) | Repository English entry |
