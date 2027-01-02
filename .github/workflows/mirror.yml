@@ -1,0 +1,68 @@
+# 中文：镜像工作流：将 GitHub 仓库镜像推送到 Gitea 与 Codeberg。
+# English: Mirror workflow: push a mirror of the GitHub repository to Gitea and Codeberg.
+name: Mirror GitHub to Gitea and Codeberg
+
+on:
+  push:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: mirror
+  cancel-in-progress: false
+
+jobs:
+  mirror:
+    name: mirror repository
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - name: Setup SSH with shared mirror key
+        env:
+          MIRROR_SSH_KEY: ${{ secrets.MIRROR_SSH_KEY }}
+        run: |
+          set -euo pipefail
+          if [ -z "${MIRROR_SSH_KEY:-}" ]; then
+            echo "MIRROR_SSH_KEY secret is not configured" >&2
+            exit 1
+          fi
+          mkdir -p ~/.ssh
+          chmod 700 ~/.ssh
+          printf '%s\n' "$MIRROR_SSH_KEY" > ~/.ssh/mirror_key
+          chmod 600 ~/.ssh/mirror_key
+          ssh-keyscan -T 10 gitea.com codeberg.org >> ~/.ssh/known_hosts 2>/dev/null
+          chmod 644 ~/.ssh/known_hosts
+
+      - name: Mirror clone from GitHub
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          set -euo pipefail
+          git clone --mirror \
+            "https://x-access-token:${GH_TOKEN}@github.com/liawag/li.git" \
+            repo.git
+
+      - name: Push mirror to Gitea and Codeberg
+        run: |
+          set -euo pipefail
+          cd repo.git
+          export GIT_SSH_COMMAND="ssh -i ~/.ssh/mirror_key -o IdentitiesOnly=yes -o StrictHostKeyChecking=yes"
+          failed=0
+          for target in \
+            "gitea git@gitea.com:liawag/li.git" \
+            "codeberg ssh://git@codeberg.org/liawag/li.git"; do
+            set -- $target
+            name=$1
+            url=$2
+            echo "Pushing mirror to ${name}"
+            if ! git push --mirror "$url"; then
+              echo "Mirror push to ${name} failed" >&2
+              failed=1
+            fi
+          done
+          if [ "$failed" -ne 0 ]; then
+            exit 1
+          fi
+          echo "Mirror push completed for all targets"

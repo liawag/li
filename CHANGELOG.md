@@ -4,6 +4,12 @@ All notable changes to li are documented in this file. Versions follow semantic 
 
 ## [Unreleased]
 
+## [1.0.8] - 2027-01-02
+
+### Added
+
+- Mirror workflow (`.github/workflows/mirror.yml`) that clones the GitHub repository as a mirror and pushes all branches and tags to Gitea (`gitea.com/liawag/li`) and Codeberg (`codeberg.org/liawag/li`) using the `MIRROR_SSH_KEY` secret.
+
 ## [1.0.7] - 2027-01-02
 
 ### Removed

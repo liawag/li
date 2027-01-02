@@ -4,6 +4,12 @@ li 的重要变更记录在本文件中。版本号遵循语义化版本（`MAJO
 
 ## [未发布]
 
+## [1.0.8] - 2027-01-02
+
+### 新增
+
+- 新增镜像工作流（`.github/workflows/mirror.yml`）：将 GitHub 仓库以镜像方式克隆，并使用 `MIRROR_SSH_KEY` 密钥把全部分支与标签推送到 Gitea（`gitea.com/liawag/li`）与 Codeberg（`codeberg.org/liawag/li`）。
+
 ## [1.0.7] - 2027-01-02
 
 ### 移除
