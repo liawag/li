@@ -239,14 +239,14 @@ write_metadata() {
         printf 'warmups=%s\n' "$WARMUPS"
         printf 'manifest=%s\n' "$MANIFEST"
         printf 'manifest_entries=%s\n' "$entry_count"
-        printf 'suite_scope=%s\n' 'M5 microkernel scaffold: semantic-equivalence kernels over the current i32/bool/unit subset; spec/benchmarks §4.2 v1 suite is not yet implemented or verified'
+        printf 'suite_scope=%s\n' 'M5 microkernel scaffold: semantic-equivalence kernels over the current i32/bool/unit subset; docs/benchmarks §4.2 v1 suite is not yet implemented or verified'
         printf 'build_dir=%s\n' "$BUILD_DIR"
         printf 'results_dir=%s\n' "$RESULTS_DIR"
         printf 'raw_data_dir=%s\n' "$RAW_DIR"
         printf 'timing_method=%s\n' 'python3 time.perf_counter wall-clock around each process invocation'
         printf 'timing_scope=%s\n' 'serial single-process samples; stdout/stderr discarded; warmups discarded'
         printf 'outlier_rule=%s\n' 'Tukey IQR fences [Q1-1.5*IQR, Q3+1.5*IQR] in bench_timer.py; fewer than 4 samples or zero IQR keeps all; raw samples retained with kept flags'
-        printf 'formal_gate_status=%s\n' 'not-evaluated (measurement scaffold; formal M5/M10 gate requires 4-core/8GB benchmark host per spec/benchmarks)'
+        printf 'formal_gate_status=%s\n' 'not-evaluated (measurement scaffold; formal M5/M10 gate requires 4-core/8GB benchmark host per docs/benchmarks)'
     } > "$METADATA_TXT"
 }
 

@@ -1,5 +1,5 @@
-/* 中文：li 词法分析器接口（对应 spec/language/01-lexical.md 的可实现子集）。 */
-/* English: li lexer interface (an implementable subset of spec/language/01-lexical.md). */
+/* 中文：li 词法分析器接口（对应 docs/language/01-lexical.zh-CN.md / docs/language/01-lexical.en.md 的可实现子集）。 */
+/* English: li lexer interface (an implementable subset of docs/language/01-lexical.zh-CN.md / docs/language/01-lexical.en.md). */
 #ifndef LI_LEXER_H
 #define LI_LEXER_H
 

@@ -159,13 +159,13 @@ static void check_diagnostics(bc_ctx *c)
     char zh_path[1024];
     char en_path[1024];
     snprintf(zh_path, sizeof(zh_path),
-             "%s/spec/zh-CN/diagnostics/codes.md", c->root);
+             "%s/docs/diagnostics/codes.zh-CN.md", c->root);
     snprintf(en_path, sizeof(en_path),
-             "%s/spec/en/diagnostics/codes.md", c->root);
+             "%s/docs/diagnostics/codes.en.md", c->root);
     char *zh = read_text(zh_path);
     char *en = read_text(en_path);
     if (zh == NULL || en == NULL) {
-        bc_fail(c, "spec/diagnostics/codes.md", 0, "LI-BILINGUAL-0004",
+        bc_fail(c, "docs/diagnostics/codes.md", 0, "LI-BILINGUAL-0004",
                 "missing diagnostic catalog%s%s", "", "");
         free(zh);
         free(en);
@@ -270,61 +270,68 @@ static bool has_exact(char **list, int n, const char *name)
     return false;
 }
 
-static void check_tree(bc_ctx *c, const char *zh_sub, const char *en_sub)
+/* 中文：检查 docs 单树内的成对文件（README.md/README.zh-CN.md、X.en.md/X.zh-CN.md）。 */
+/* English: Check paired files inside the single docs tree (README.md/README.zh-CN.md, X.en.md/X.zh-CN.md). */
+static void check_tree(bc_ctx *c)
 {
-    char **zh_list = NULL;
-    char **en_list = NULL;
-    int zn = 0;
-    int enn = 0;
-    char zh_base[2048];
-    char en_base[2048];
-    snprintf(zh_base, sizeof(zh_base), "%s/%s", c->root, zh_sub);
-    snprintf(en_base, sizeof(en_base), "%s/%s", c->root, en_sub);
-    if (!list_rel(zh_base, "", &zh_list, &zn) ||
-        !list_rel(en_base, "", &en_list, &enn)) {
-        bc_fail(c, zh_sub, 0, "LI-BILINGUAL-0004",
-                "language tree missing or unreadable: %s%s", zh_sub, "");
-    } else {
-        if (zn > 1) qsort(zh_list, (size_t)zn, sizeof(char *), cmp_str);
-        if (enn > 1) qsort(en_list, (size_t)enn, sizeof(char *), cmp_str);
-        for (int i = 0; i < zn; i++) {
-            /* 中文：只比较 Markdown 规范/文档文件相对路径一一对应。 */
-            size_t l = strlen(zh_list[i]);
-            if (l < 4 || strcmp(zh_list[i] + l - 3, ".md") != 0) {
+    char **list = NULL;
+    int n = 0;
+    char base[2048];
+    snprintf(base, sizeof(base), "%s/docs", c->root);
+    if (!list_rel(base, "", &list, &n)) {
+        bc_fail(c, "docs", 0, "LI-BILINGUAL-0004",
+                "documentation tree missing or unreadable: %s%s", "docs", "");
+        return;
+    }
+    if (n > 1) qsort(list, (size_t)n, sizeof(char *), cmp_str);
+    for (int i = 0; i < n; i++) {
+        size_t l = strlen(list[i]);
+        if (l < 4 || strcmp(list[i] + l - 3, ".md") != 0) {
+            continue;
+        }
+        char other[2048];
+        const char *name = list[i];
+        const char *slash = strrchr(name, '/');
+        const char *fname = slash ? slash + 1 : name;
+        size_t plen = slash ? (size_t)(slash - name) + 1 : 0;
+        size_t nl = strlen(fname);
+        if (strcmp(fname, "README.md") == 0) {
+            snprintf(other, sizeof(other), "%.*sREADME.zh-CN.md", (int)plen, name);
+        } else if (strcmp(fname, "README.zh-CN.md") == 0) {
+            snprintf(other, sizeof(other), "%.*sREADME.md", (int)plen, name);
+        } else if (nl > 9 && strcmp(fname + nl - 9, ".zh-CN.md") == 0) {
+            snprintf(other, sizeof(other), "%.*s%.*s.en.md", (int)plen, name,
+                     (int)(nl - 9), fname);
+        } else if (nl > 6 && strcmp(fname + nl - 6, ".en.md") == 0) {
+            if (strcmp(fname, "README.en.md") == 0) {
+                char full[1200];
+                snprintf(full, sizeof(full), "%s/%s", base, name);
+                bc_fail(c, full, 0, "LI-BILINGUAL-0004",
+                        "README.en.md is forbidden%s%s", "", "");
                 continue;
             }
-            if (!has_exact(en_list, enn, zh_list[i])) {
-                char full[1200];
-                snprintf(full, sizeof(full), "%s/%s/%s", c->root, zh_sub, zh_list[i]);
-                bc_fail(c, full, 0, "LI-BILINGUAL-0004",
-                        "missing English counterpart for %s%s",
-                        zh_list[i], "");
-            }
+            snprintf(other, sizeof(other), "%.*s%.*s.zh-CN.md", (int)plen, name,
+                     (int)(nl - 6), fname);
+        } else {
+            char full[1200];
+            snprintf(full, sizeof(full), "%s/%s", base, name);
+            bc_fail(c, full, 0, "LI-BILINGUAL-0004",
+                    "document name lacks language suffix%s%s", "", "");
+            continue;
         }
-        for (int i = 0; i < enn; i++) {
-            size_t l = strlen(en_list[i]);
-            if (l < 4 || strcmp(en_list[i] + l - 3, ".md") != 0) {
-                continue;
-            }
-            if (!has_exact(zh_list, zn, en_list[i])) {
-                char full[1200];
-                snprintf(full, sizeof(full), "%s/%s/%s", c->root, en_sub, en_list[i]);
-                bc_fail(c, full, 0, "LI-BILINGUAL-0004",
-                        "missing zh-CN counterpart for %s%s",
-                        en_list[i], "");
-            }
+        if (!has_exact(list, n, other)) {
+            char full[1200];
+            snprintf(full, sizeof(full), "%s/%s", base, name);
+            bc_fail(c, full, 0, "LI-BILINGUAL-0004",
+                    "missing counterpart %s for %s%s", other, name);
         }
     }
-    for (int i = 0; i < zn; i++) {
-        free(zh_list[i]);
+    for (int i = 0; i < n; i++) {
+        free(list[i]);
     }
-    for (int i = 0; i < enn; i++) {
-        free(en_list[i]);
-    }
-    free(zh_list);
-    free(en_list);
+    free(list);
     if (c->failures == 0) {
-        bc_ok(c, "language-tree-pairs");
+        bc_ok(c, "docs-tree-pairs");
     }
 }
 
@@ -539,8 +546,7 @@ int li_cmd_bilingual_check(int argc, char **argv)
     c.root = root;
     check_keywords(&c);
     check_diagnostics(&c);
-    check_tree(&c, "spec/zh-CN", "spec/en");
-    check_tree(&c, "docs/zh-CN", "docs/en");
+    check_tree(&c);
     check_help(&c);
     check_libs(&c);
     printf("bilingual-check: %d passed, %d failed\n", c.passed, c.failures);

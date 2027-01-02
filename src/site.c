@@ -1,6 +1,6 @@
 #define _POSIX_C_SOURCE 200809L
-/* 中文：文档站点双语生成（li site --out <dir>）与链接/配对检查（--check）。 */
-/* English: Bilingual documentation site generator (li site --out <dir>) and link/pair checker (--check). */
+/* 中文：文档站点双语生成（li site --out <dir>）与链接/配对检查（--check），面向单树 docs/ 布局。 */
+/* English: Bilingual documentation site generator (li site --out <dir>) and link/pair checker (--check) for the single-tree docs/ layout. */
 #include "li/tools.h"
 
 #include <dirent.h>
@@ -65,6 +65,41 @@ static bool has_suffix(const char *s, const char *suf)
     size_t l = strlen(s);
     size_t sl = strlen(suf);
     return l >= sl && strcmp(s + l - sl, suf) == 0;
+}
+
+/* 中文：分类文档文件名；返回 false 表示不是 .md 文档或命名不合规。
+ * English: Classify a document file name; returns false when it is not a .md document or the name is invalid. */
+static bool classify_doc(const char *name, const char **lang, char *logical,
+                         size_t cap)
+{
+    if (!has_suffix(name, ".md")) return false;
+    if (strcmp(name, "README.md") == 0) {
+        *lang = "en";
+        copy_str(logical, cap, "README");
+        return true;
+    }
+    if (strcmp(name, "README.zh-CN.md") == 0) {
+        *lang = "zh-CN";
+        copy_str(logical, cap, "README");
+        return true;
+    }
+    if (has_suffix(name, ".zh-CN.md")) {
+        size_t n = strlen(name) - strlen(".zh-CN.md");
+        if (n >= cap) n = cap - 1;
+        memcpy(logical, name, n);
+        logical[n] = '\0';
+        *lang = "zh-CN";
+        return true;
+    }
+    if (has_suffix(name, ".en.md")) {
+        size_t n = strlen(name) - strlen(".en.md");
+        if (n >= cap) n = cap - 1;
+        memcpy(logical, name, n);
+        logical[n] = '\0';
+        *lang = "en";
+        return true;
+    }
+    return false;
 }
 
 static void check_links(site_ctx *c, const char *path, const char *text)
@@ -140,20 +175,53 @@ static void walk_check_dir(site_ctx *c, const char *dir)
 }
 
 typedef struct {
-    char **paths;
-    int count;
-} path_list;
+    char *rel;      /* 相对 docs 的路径 / path relative to docs */
+    char *lang;     /* en 或 zh-CN / en or zh-CN */
+    char *logical;  /* 去掉语言后缀的逻辑名 / logical name without language suffix */
+} doc_entry;
 
-static void pl_add(path_list *pl, const char *rel)
+typedef struct {
+    doc_entry *items;
+    int count;
+} doc_list;
+
+static void dl_add(doc_list *dl, const char *rel, const char *lang,
+                   const char *logical)
 {
-    char **grown = (char **)realloc(pl->paths,
-                                    (size_t)(pl->count + 1) * sizeof(char *));
+    doc_entry *grown = (doc_entry *)realloc(
+        dl->items, (size_t)(dl->count + 1) * sizeof(doc_entry));
     if (grown == NULL) return;
-    pl->paths = grown;
-    pl->paths[pl->count++] = strdup(rel);
+    dl->items = grown;
+    doc_entry *e = &dl->items[dl->count++];
+    e->rel = strdup(rel);
+    e->lang = strdup(lang);
+    e->logical = strdup(logical);
 }
 
-static void pl_walk(const char *base, const char *rel, path_list *pl)
+static void dl_free(doc_list *dl)
+{
+    for (int i = 0; i < dl->count; i++) {
+        free(dl->items[i].rel);
+        free(dl->items[i].lang);
+        free(dl->items[i].logical);
+    }
+    free(dl->items);
+    dl->items = NULL;
+    dl->count = 0;
+}
+
+static int cmp_entries(const void *a, const void *b)
+{
+    const doc_entry *x = (const doc_entry *)a;
+    const doc_entry *y = (const doc_entry *)b;
+    int c = strcmp(x->lang, y->lang);
+    if (c != 0) return c;
+    return strcmp(x->logical, y->logical);
+}
+
+/* 中文：递归收集 docs 树下的文档并按语言/逻辑名分类。
+ * English: Recursively collect documents under the docs tree and classify them by language and logical name. */
+static void collect_docs(const char *base, const char *rel, doc_list *dl)
 {
     char dir[2048];
     if (rel[0] == '\0') snprintf(dir, sizeof(dir), "%s", base);
@@ -172,53 +240,61 @@ static void pl_walk(const char *base, const char *rel, path_list *pl)
         snprintf(full, sizeof(full), "%s/%s", base, child);
         struct stat st;
         if (stat(full, &st) != 0) continue;
-        if (S_ISDIR(st.st_mode)) pl_walk(base, child, pl);
-        else if (S_ISREG(st.st_mode)) pl_add(pl, child);
+        if (S_ISDIR(st.st_mode)) {
+            collect_docs(base, child, dl);
+            continue;
+        }
+        if (!S_ISREG(st.st_mode)) continue;
+        const char *lang = NULL;
+        char logical[1024];
+        if (!classify_doc(ent->d_name, &lang, logical, sizeof(logical))) continue;
+        char full_logical[1300];
+        const char *slash = strrchr(child, '/');
+        if (slash == NULL) {
+            copy_str(full_logical, sizeof(full_logical), logical);
+        } else {
+            size_t plen = (size_t)(slash - child) + 1;
+            if (plen >= sizeof(full_logical) - 1) plen = sizeof(full_logical) - 2;
+            memcpy(full_logical, child, plen);
+            full_logical[plen] = '\0';
+            strncat(full_logical, logical,
+                    sizeof(full_logical) - strlen(full_logical) - 1);
+        }
+        dl_add(dl, child, lang, full_logical);
     }
     closedir(d);
 }
 
-static int cmp_paths(const void *a, const void *b)
+static bool dl_has(doc_list *dl, const char *lang, const char *logical)
 {
-    return strcmp(*(const char *const *)a, *(const char *const *)b);
-}
-
-static bool pl_has(path_list *pl, const char *rel)
-{
-    for (int i = 0; i < pl->count; i++) {
-        if (strcmp(pl->paths[i], rel) == 0) return true;
+    for (int i = 0; i < dl->count; i++) {
+        if (strcmp(dl->items[i].lang, lang) == 0 &&
+            strcmp(dl->items[i].logical, logical) == 0) {
+            return true;
+        }
     }
     return false;
 }
 
-static void check_pair_tree(site_ctx *c, const char *zh_dir, const char *en_dir)
+static void check_doc_pairs(site_ctx *c, const char *docs_dir)
 {
-    path_list zh = {NULL, 0};
-    path_list en = {NULL, 0};
-    pl_walk(zh_dir, "", &zh);
-    pl_walk(en_dir, "", &en);
-    if (zh.count > 1) qsort(zh.paths, (size_t)zh.count, sizeof(char *), cmp_paths);
-    if (en.count > 1) qsort(en.paths, (size_t)en.count, sizeof(char *), cmp_paths);
-    for (int i = 0; i < zh.count; i++) {
-        if (!has_suffix(zh.paths[i], ".md")) continue;
-        if (!pl_has(&en, zh.paths[i])) {
+    doc_list dl = {NULL, 0};
+    collect_docs(docs_dir, "", &dl);
+    if (dl.count > 1) qsort(dl.items, (size_t)dl.count, sizeof(doc_entry), cmp_entries);
+    for (int i = 0; i < dl.count; i++) {
+        doc_entry *e = &dl.items[i];
+        const char *other = strcmp(e->lang, "zh-CN") == 0 ? "en" : "zh-CN";
+        if (!dl_has(&dl, other, e->logical)) {
             char full[2048];
-            snprintf(full, sizeof(full), "%s/%s", zh_dir, zh.paths[i]);
-            site_fail(c, full, "missing English counterpart:", zh.paths[i]);
+            snprintf(full, sizeof(full), "%s/%s", docs_dir, e->rel);
+            site_fail(c, full,
+                      strcmp(e->lang, "zh-CN") == 0
+                          ? "missing English counterpart:"
+                          : "missing zh-CN counterpart:",
+                      e->rel);
         }
     }
-    for (int i = 0; i < en.count; i++) {
-        if (!has_suffix(en.paths[i], ".md")) continue;
-        if (!pl_has(&zh, en.paths[i])) {
-            char full[2048];
-            snprintf(full, sizeof(full), "%s/%s", en_dir, en.paths[i]);
-            site_fail(c, full, "missing zh-CN counterpart:", en.paths[i]);
-        }
-    }
-    for (int i = 0; i < zh.count; i++) free(zh.paths[i]);
-    for (int i = 0; i < en.count; i++) free(en.paths[i]);
-    free(zh.paths);
-    free(en.paths);
+    dl_free(&dl);
 }
 
 static void html_escape(const char *s, size_t len, FILE *out)
@@ -234,7 +310,8 @@ static void html_escape(const char *s, size_t len, FILE *out)
     }
 }
 
-/* 中文：极简 Markdown 渲染：标题、代码块、段落、链接、列表。 */
+/* 中文：极简 Markdown 渲染：标题、代码块、段落、列表、语言切换链接。 */
+/* English: Minimal Markdown rendering: headings, code blocks, paragraphs, lists, and the language switch link. */
 static void render_md(const char *text, FILE *out, const char *lang_switch)
 {
     const char *p = text;
@@ -290,52 +367,36 @@ static void render_md(const char *text, FILE *out, const char *lang_switch)
 }
 
 static bool generate_page(const char *src, const char *outdir,
-                          const char *rel, const char *lang,
-                          const char *switch_href)
+                          const char *lang, const char *logical)
 {
-    (void)switch_href;
     char *text = li_tool_read_file_c(src);
     if (text == NULL) return false;
-    size_t l = strlen(rel);
-    char base[1024];
-    snprintf(base, sizeof(base), "%s", rel);
-    if (l >= 3) base[l - 3] = '\0';
     int depth = 0;
-    for (const char *q = base; *q; q++) {
+    for (const char *q = logical; *q; q++) {
         if (*q == '/') depth++;
     }
-    char computed_switch[1400];
+    char sw[1400];
     size_t used = 0;
-    for (int i = 0; i <= depth && used + 4 < sizeof(computed_switch); i++) {
-        memcpy(computed_switch + used, "../", 3);
+    for (int i = 0; i <= depth && used + 4 < sizeof(sw); i++) {
+        memcpy(sw + used, "../", 3);
         used += 3;
     }
-    snprintf(computed_switch + used, sizeof(computed_switch) - used,
-             "%s/%s.html", strcmp(lang, "zh-CN") == 0 ? "en" : "zh-CN", base);
+    snprintf(sw + used, sizeof(sw) - used, "%s/%s.html",
+             strcmp(lang, "zh-CN") == 0 ? "en" : "zh-CN", logical);
     char mdpath[2048];
     char htmlpath[2048];
-    snprintf(mdpath, sizeof(mdpath), "%s/%s/.md/%s.md", outdir, lang, base);
-    snprintf(htmlpath, sizeof(htmlpath), "%s/%s/%s.html", outdir, lang, base);
+    snprintf(mdpath, sizeof(mdpath), "%s/%s/.md/%s.md", outdir, lang, logical);
+    snprintf(htmlpath, sizeof(htmlpath), "%s/%s/%s.html", outdir, lang, logical);
     if (!write_file_mkdir(mdpath, text, strlen(text))) {
         free(text);
         return false;
     }
-    char html_dir[2048];
-    snprintf(html_dir, sizeof(html_dir), "%s", htmlpath);
-    char *last_slash = strrchr(html_dir, '/');
-    if (last_slash != NULL) {
-        *last_slash = '\0';
-        for (char *q = html_dir + 1; *q; q++) {
-            if (*q == '/') {
-                *q = '\0';
-                li_mkdir(html_dir);
-                *q = '/';
-            }
-        }
-        li_mkdir(html_dir);
+    if (!write_file_mkdir(htmlpath, "", 0)) {
+        free(text);
+        return false;
     }
-    char tmp[1024];
-    snprintf(tmp, sizeof(tmp), "%s/%s.html.tmp", outdir, lang);
+    char tmp[2100];
+    snprintf(tmp, sizeof(tmp), "%s.tmp", htmlpath);
     FILE *f = fopen(tmp, "wb");
     if (f == NULL) {
         free(text);
@@ -347,8 +408,8 @@ static bool generate_page(const char *src, const char *outdir,
             "max-width:900px;margin:2rem auto;padding:0 1rem;line-height:1.6}"
             "pre{background:#f4f4f4;padding:1rem;overflow:auto}</style></head>"
             "<body><nav><a href=\"%sindex.html\">li docs</a></nav><main>\n",
-            lang, rel, lang[0] == 'e' ? "../en/index.html" : "../zh-CN/index.html");
-    render_md(text, f, computed_switch);
+            lang, logical, lang[0] == 'e' ? "../en/" : "../zh-CN/");
+    render_md(text, f, sw);
     fputs("\n</main></body></html>\n", f);
     fclose(f);
     free(text);
@@ -357,7 +418,7 @@ static bool generate_page(const char *src, const char *outdir,
 }
 
 static void emit_index(site_ctx *c, const char *outdir, const char *lang,
-                       path_list *pages)
+                       doc_list *dl)
 {
     char path[1024];
     snprintf(path, sizeof(path), "%s/%s/index.html", outdir, lang);
@@ -372,60 +433,14 @@ static void emit_index(site_ctx *c, const char *outdir, const char *lang,
             "documentation / 文档站点</h1><p><a href=\"%sindex.html\">"
             "Switch language / 切换语言</a></p><ul>\n",
             lang, lang, strcmp(lang, "zh-CN") == 0 ? "../en/" : "../zh-CN/");
-    for (int i = 0; i < pages->count; i++) {
-        const char *rel = pages->paths[i];
-        if (!has_suffix(rel, ".md")) continue;
-        char base[1024];
-        copy_str(base, sizeof(base), rel);
-        size_t l = strlen(base);
-        base[l - 3] = '\0';
-        char href[1024];
-        fmt_buf(href, sizeof(href), "%s.html", base);
-        fprintf(f, "<li><a href=\"%s\">%s</a></li>\n", href, rel);
+    for (int i = 0; i < dl->count; i++) {
+        doc_entry *e = &dl->items[i];
+        if (strcmp(e->lang, lang) != 0) continue;
+        fprintf(f, "<li><a href=\"%s.html\">%s.md</a></li>\n", e->logical,
+                e->logical);
     }
     fputs("</ul></body></html>\n", f);
     fclose(f);
-}
-
-static bool generate_tree(const char *root, const char *srcdir,
-                          const char *outdir, const char *lang)
-{
-    path_list pl = {NULL, 0};
-    char fullsrc[2048];
-    snprintf(fullsrc, sizeof(fullsrc), "%s/%s", root, srcdir);
-    pl_walk(fullsrc, "", &pl);
-    if (pl.count > 1) qsort(pl.paths, (size_t)pl.count, sizeof(char *), cmp_paths);
-    for (int i = 0; i < pl.count; i++) {
-        if (!has_suffix(pl.paths[i], ".md")) continue;
-        char src[2400];
-        snprintf(src, sizeof(src), "%s/%s", fullsrc, pl.paths[i]);
-        char outbase[1300];
-        snprintf(outbase, sizeof(outbase), "docs/%s", pl.paths[i]);
-        if (!generate_page(src, outdir, outbase, lang, NULL)) {
-            return false;
-        }
-    }
-    for (int i = 0; i < pl.count; i++) free(pl.paths[i]);
-    free(pl.paths);
-    return true;
-}
-
-static void collect_page_list(const char *root, const char *srcdir,
-                              const char *subdir, path_list *out)
-{
-    char full[2048];
-    snprintf(full, sizeof(full), "%s/%s/%s", root, srcdir, subdir);
-    path_list pl = {NULL, 0};
-    pl_walk(full, "", &pl);
-    if (pl.count > 1) qsort(pl.paths, (size_t)pl.count, sizeof(char *), cmp_paths);
-    for (int i = 0; i < pl.count; i++) {
-        if (!has_suffix(pl.paths[i], ".md")) continue;
-        char rel[1300];
-        snprintf(rel, sizeof(rel), "%s/%s", srcdir, pl.paths[i]);
-        pl_add(out, rel);
-    }
-    for (int i = 0; i < pl.count; i++) free(pl.paths[i]);
-    free(pl.paths);
 }
 
 int li_cmd_site(int argc, char **argv)
@@ -447,17 +462,10 @@ int li_cmd_site(int argc, char **argv)
     }
     site_ctx c;
     memset(&c, 0, sizeof(c));
-    char zh_docs[2048], en_docs[2048], zh_spec[2048], en_spec[2048];
-    snprintf(zh_docs, sizeof(zh_docs), "%s/docs/zh-CN", root);
-    snprintf(en_docs, sizeof(en_docs), "%s/docs/en", root);
-    snprintf(zh_spec, sizeof(zh_spec), "%s/spec/zh-CN", root);
-    snprintf(en_spec, sizeof(en_spec), "%s/spec/en", root);
-    check_pair_tree(&c, zh_docs, en_docs);
-    check_pair_tree(&c, zh_spec, en_spec);
-    walk_check_dir(&c, zh_docs);
-    walk_check_dir(&c, en_docs);
-    walk_check_dir(&c, zh_spec);
-    walk_check_dir(&c, en_spec);
+    char docs[2048];
+    snprintf(docs, sizeof(docs), "%s/docs", root);
+    check_doc_pairs(&c, docs);
+    walk_check_dir(&c, docs);
     char libs[2048];
     snprintf(libs, sizeof(libs), "%s/libs", root);
     walk_check_dir(&c, libs);
@@ -470,64 +478,22 @@ int li_cmd_site(int argc, char **argv)
         fprintf(stderr, "usage: li site --out <dir> | --check\n");
         return 2;
     }
-    path_list zh_pages = {NULL, 0};
-    path_list en_pages = {NULL, 0};
-    collect_page_list(root, "docs", "zh-CN", &zh_pages);
-    collect_page_list(root, "docs", "en", &en_pages);
-    collect_page_list(root, "spec", "zh-CN", &zh_pages);
-    collect_page_list(root, "spec", "en", &en_pages);
-    /* 中文：按页面前缀生成 docs 与 spec 两棵树。 */
-    if (!generate_tree(root, "docs/zh-CN", outdir, "zh-CN")) {
-        site_fail(&c, outdir, "failed to generate docs zh-CN", NULL);
+    doc_list dl = {NULL, 0};
+    collect_docs(docs, "", &dl);
+    if (dl.count > 1) qsort(dl.items, (size_t)dl.count, sizeof(doc_entry), cmp_entries);
+    int zh_pages = 0;
+    for (int i = 0; i < dl.count; i++) {
+        doc_entry *e = &dl.items[i];
+        char src[2400];
+        snprintf(src, sizeof(src), "%s/%s", docs, e->rel);
+        if (!generate_page(src, outdir, e->lang, e->logical)) {
+            site_fail(&c, src, "failed to generate page", e->rel);
+        }
+        if (strcmp(e->lang, "zh-CN") == 0) zh_pages++;
     }
-    if (!generate_tree(root, "docs/en", outdir, "en")) {
-        site_fail(&c, outdir, "failed to generate docs en", NULL);
-    }
-    char zhs[2048], ens[2048];
-    snprintf(zhs, sizeof(zhs), "%s/spec/zh-CN", root);
-    snprintf(ens, sizeof(ens), "%s/spec/en", root);
-    path_list zs = {NULL, 0};
-    path_list es = {NULL, 0};
-    pl_walk(zhs, "", &zs);
-    pl_walk(ens, "", &es);
-    if (zs.count > 1) qsort(zs.paths, (size_t)zs.count, sizeof(char *), cmp_paths);
-    if (es.count > 1) qsort(es.paths, (size_t)es.count, sizeof(char *), cmp_paths);
-    for (int i = 0; i < zs.count; i++) {
-        if (!has_suffix(zs.paths[i], ".md")) continue;
-        char src[2400], rel[1300], sh[1200];
-        snprintf(src, sizeof(src), "%s/spec/zh-CN/%s", root, zs.paths[i]);
-        snprintf(rel, sizeof(rel), "spec/%s", zs.paths[i]);
-        (void)sh;
-        generate_page(src, outdir, rel, "zh-CN", NULL);
-    }
-    for (int i = 0; i < es.count; i++) {
-        if (!has_suffix(es.paths[i], ".md")) continue;
-        char src[2400], rel[1300], sh[1200];
-        snprintf(src, sizeof(src), "%s/spec/en/%s", root, es.paths[i]);
-        snprintf(rel, sizeof(rel), "spec/%s", es.paths[i]);
-        (void)sh;
-        generate_page(src, outdir, rel, "en", NULL);
-    }
-    char zidx[1024], eidx[1024];
-    snprintf(zidx, sizeof(zidx), "%s/zh-CN/index.html", outdir);
-    snprintf(eidx, sizeof(eidx), "%s/en/index.html", outdir);
-    zh_pages.count = 0;
-    en_pages.count = 0;
-    collect_page_list(root, "docs", "zh-CN", &zh_pages);
-    collect_page_list(root, "spec", "zh-CN", &zh_pages);
-    collect_page_list(root, "docs", "en", &en_pages);
-    collect_page_list(root, "spec", "en", &en_pages);
-    emit_index(&c, outdir, "zh-CN", &zh_pages);
-    emit_index(&c, outdir, "en", &en_pages);
-    fprintf(stdout, "site: generated %d pages under %s\n", zh_pages.count,
-            outdir);
-    for (int i = 0; i < zh_pages.count; i++) free(zh_pages.paths[i]);
-    for (int i = 0; i < en_pages.count; i++) free(en_pages.paths[i]);
-    free(zh_pages.paths);
-    free(en_pages.paths);
-    for (int i = 0; i < zs.count; i++) free(zs.paths[i]);
-    for (int i = 0; i < es.count; i++) free(es.paths[i]);
-    free(zs.paths);
-    free(es.paths);
+    emit_index(&c, outdir, "zh-CN", &dl);
+    emit_index(&c, outdir, "en", &dl);
+    fprintf(stdout, "site: generated %d pages under %s\n", zh_pages, outdir);
+    dl_free(&dl);
     return c.failures == 0 ? 0 : 1;
 }

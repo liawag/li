@@ -8,7 +8,7 @@
 ## 1. 开工前必读 / Read Before Starting
 
 1. **先读 `笔记.md`**。它包含当前里程碑、当前状态、已定案决策、待办与风险；其顶部“当前状态”是进度的唯一权威。 / **Read `笔记.md` first.** It holds the current milestone, status, settled decisions, to-do list, and risks; its top "Current Status" section is the single source of truth for progress.
-2. 再读 `spec/zh-CN/gates/README.md`（或英文版）确认当前里程碑的出口门禁。 / Then read `spec/zh-CN/gates/README.md` (or the English edition) to confirm the exit gates of the current milestone.
+2. 再读 `docs/gates/README.zh-CN.md`（或英文版 `docs/gates/README.md`）确认当前里程碑的出口门禁。 / Then read `docs/gates/README.zh-CN.md` (or the English edition `docs/gates/README.md`) to confirm the exit gates of the current milestone.
 3. 工作结束时**必须更新 `笔记.md`**：追加本次变更、决策、验证证据、下一步。只追加，不删除历史；若必须更正旧条目，追加一条“更正”并注明原条目。 / **You MUST update `笔记.md`** when finishing work: append what changed, decisions, verification evidence, and next steps. Append only, never delete history; if an old entry must be corrected, append a "correction" entry referencing it.
 
 ---
@@ -18,11 +18,11 @@
 ### R1 里程碑顺序 / Milestone Order
 按 M0 → M1 → … → M10 顺序推进，一次只做一个 M；完成并通过该 M 的出口门禁后才进入下一个。不得跳 M，不得用“后续补”规避门禁。 / Advance strictly in order M0 → M1 → … → M10, one milestone at a time; enter the next only after the current milestone's exit gates pass. Never skip a milestone and never waive a gate with a promise to "fix it later".
 
-### R2 按语言分目录的双语文档 / Bilingual Documents in Language Directories
-- 文档**不按里程碑分文件夹**（没有 `m0/` 之类的目录）。全部文档按语言分别存放在 `zh-CN/` 与 `en/` 目录中，两种语言的相对路径与文件名完全一致：`spec/zh-CN/<path>.md` ↔ `spec/en/<path>.md`，`docs/zh-CN/<path>.md` ↔ `docs/en/<path>.md`。 / Documents are **never split into milestone folders** (no `m0/` directory). All documents live in `zh-CN/` and `en/` trees with identical relative paths and file names: `spec/zh-CN/<path>.md` ↔ `spec/en/<path>.md`, `docs/zh-CN/<path>.md` ↔ `docs/en/<path>.md`.
-- 同一相对路径下的两份文件语义逐条对等；同一提交内同时新增或同时修改；缺任一语言视为交付缺陷。 / The two files at the same relative path are clause-for-clause equivalent; both are added or modified in the same commit; a missing language is a delivery defect.
-- 链接、锚点、表格列、错误码、示例必须一一对应（跨语言链接指向另一语言树的同一相对路径）。 / Links, anchors, table columns, error codes, and examples must correspond one-to-one (cross-language links point to the same relative path in the other language tree).
-- 里程碑记录是文件而非目录：`docs/zh-CN/m0.md` ↔ `docs/en/m0.md`。 / Milestone records are files, not directories: `docs/zh-CN/m0.md` ↔ `docs/en/m0.md`.
+### R2 单一文档树内的成对双语文档 / Paired Bilingual Documents in a Single Tree
+- 全部文档集中存放在单一 `docs/` 树内，**不按里程碑或语言分目录**（没有 `m0/`、`en/`、`zh-CN/` 子目录）。每个模块一个子目录，模块文档成对存放：`README.md`（英文）与 `README.zh-CN.md`（中文）；其他文档成对为 `<name>.en.md` 与 `<name>.zh-CN.md`（例如 `docs/language/01-lexical.en.md` ↔ `docs/language/01-lexical.zh-CN.md`）。`README.en.md` 这一名称**不得**出现。 / All documents live in a single `docs/` tree, **never split into milestone or language folders** (no `m0/`, `en/`, or `zh-CN/` subdirectories). Each module is a subdirectory whose documents are paired: `README.md` (English) with `README.zh-CN.md` (Chinese), and other documents as `<name>.en.md` with `<name>.zh-CN.md` (e.g. `docs/language/01-lexical.en.md` ↔ `docs/language/01-lexical.zh-CN.md`). The name `README.en.md` **MUST NOT** appear.
+- 同一目录下的成对文件语义逐条对等；同一提交内同时新增或同时修改；缺任一语言视为交付缺陷。 / The paired files in the same directory are clause-for-clause equivalent; both are added or modified in the same commit; a missing language is a delivery defect.
+- 链接、锚点、表格列、错误码、示例必须一一对应；跨语言链接指向同目录的配对文件。 / Links, anchors, table columns, error codes, and examples must correspond one-to-one; cross-language links point to the paired file in the same directory.
+- 里程碑记录位于 `docs/quality/`，为成对文件：`docs/quality/m0.en.md` ↔ `docs/quality/m0.zh-CN.md`（`normative: false`）。 / Milestone records live in `docs/quality/` as paired files: `docs/quality/m0.en.md` ↔ `docs/quality/m0.zh-CN.md` (`normative: false`).
 - `笔记.md` 与 `AGENTS.md` 在单文件内按“中文段 + English section”并列书写。 / `笔记.md` and `AGENTS.md` are written as paired Chinese and English blocks inside one file.
 - 例外：仓库根目录入口为 `README.md`（英文，GitHub 默认展示）与 `README.zh-CN.md`（简体中文），两者互为语言切换入口。 / Exception: the repository root entry is `README.md` (English, GitHub's default view) and `README.zh-CN.md` (Simplified Chinese), each linking to the other.
 
@@ -85,7 +85,7 @@ language: zh-CN | en
 - 不提交构建产物、密钥、个人路径；不重写已推送的历史。 / Never commit build artifacts, keys, or personal paths; never rewrite pushed history.
 
 ### R12 安全与权限 / Safety and Capability
-编译器与工具链不得执行未经权限声明的 IO 或进程；任何新增能力必须同时更新 `spec/permissions/`。 / The compiler and toolchain must not perform undeclared IO or spawn processes; every new capability must be reflected in `spec/permissions/`.
+编译器与工具链不得执行未经权限声明的 IO 或进程；任何新增能力必须同时更新 `docs/permissions/`。 / The compiler and toolchain must not perform undeclared IO or spawn processes; every new capability must be reflected in `docs/permissions/`.
 
 ---
 
@@ -94,8 +94,8 @@ language: zh-CN | en
 | 路径 Path | 内容 Contents |
 |---|---|
 | `AGENTS.md`, `笔记.md` | 工作规程与实时笔记 / working rules and live notes |
-| `spec/zh-CN/`, `spec/en/` | 规范性规范（按语言分树，相对路径一致）：语言、双语、领域、目标、基准、诊断、清单、权限、门禁 / normative specs (language trees with identical relative paths): language, bilingual, domains, targets, benchmarks, diagnostics, manifest, permissions, gates |
-| `docs/zh-CN/`, `docs/en/` | 非规范文档与里程碑记录（`m0.md` 等文件，无里程碑目录） / non-normative docs and milestone records (`m0.md` etc., no milestone directories) |
+| `docs/<模块>/` | 文档单树中的规范模块（成对 `.en.md`/`.zh-CN.md`，模块入口为 `README.md`/`README.zh-CN.md`）：语言、双语、领域、目标、基准、诊断、清单、权限、门禁、术语 / specification modules in the single docs tree (paired `.en.md`/`.zh-CN.md`; module entry `README.md`/`README.zh-CN.md`): language, bilingual, domains, targets, benchmarks, diagnostics, manifest, permissions, gates, glossary |
+| `docs/quality/` | 非规范里程碑记录（`m0.en.md`/`m0.zh-CN.md` 等成对文件） / non-normative milestone records (paired files such as `m0.en.md`/`m0.zh-CN.md`) |
 | `src/`, `include/` | M1 起的 C11/C17 编译器本体 / C11/C17 compiler body from M1 |
 | `libs/` | M8 起的 li 官方库（`libs/<总分类>/<子分类>/<包名>/li.toml + src/`） / official li libraries from M8 |
 | `tools/` | M8 起工具链：`li-lsp`、`li-dap`、`li-fmt`、`li-lint`、`li-doc` / toolchain tools from M8 |
@@ -109,7 +109,7 @@ language: zh-CN | en
 
 - 精确、可验收：每条规范可被测试、审计或评审。 / Precise and verifiable: every rule can be tested, audited, or reviewed.
 - 不写空泛承诺；数字必须标注口径（机器、线程、缓存、样本）。 / No vague promises; every number states its basis (machine, threads, cache, sample).
-- 中英术语首次出现时给出另一语言；术语以 `spec/glossary/` 为准。 / On first use give the other language for each term; `spec/glossary/` is authoritative.
+- 中英术语首次出现时给出另一语言；术语以 `docs/glossary/` 为准。 / On first use give the other language for each term; `docs/glossary/` is authoritative.
 - 修改规范时同步更新受影响的矩阵、门禁、错误码与 `笔记.md`。 / When a spec changes, update affected matrices, gates, error codes, and `笔记.md` together.
 
 ---
