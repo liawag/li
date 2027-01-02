@@ -17,6 +17,16 @@ interface HomePageProps {
   locale: Locale;
 }
 
+const RUNTIME_BENCHMARKS = [
+  { kernel: "int_loop_sum", li: "0.460", c: "0.538", rust: "0.616", cRatio: "1.169×", rustRatio: "1.338×" },
+  { kernel: "fib_rec", li: "0.293", c: "0.343", rust: "0.483", cRatio: "1.172×", rustRatio: "1.649×" },
+  { kernel: "arith_mix", li: "1.004", c: "1.116", rust: "1.275", cRatio: "1.111×", rustRatio: "1.270×" },
+  { kernel: "branch_heavy", li: "0.554", c: "0.602", rust: "0.803", cRatio: "1.088×", rustRatio: "1.450×" },
+];
+
+const RECORD_BASE =
+  "https://github.com/liawag/li/blob/main/benchmarks/results/2027-01-02-x86_64/";
+
 const COPY = {
   en: {
     eyebrow: `Version ${SITE.version} · Native compiler toolchain`,
@@ -98,6 +108,113 @@ const COPY = {
     boundaryBody:
       "The compiler implements a subset of the language specification: i32, bool, unit, functions, let/if/while/return, modules, and FFI declarations. Structs, floating-point execution, full arrays and strings, and generics are specified but not yet implemented.",
     boundaryLink: "Read the implementation boundary",
+    advantagesKicker: "Why li",
+    advantagesTitle: "What li does differently from mainstream languages.",
+    advantagesLead:
+      "li is not yet a general-purpose replacement, but its design combines trade-offs that mainstream toolchains rarely offer together.",
+    advantages: [
+      {
+        index: "01",
+        title: "No external toolchain in the build path",
+        body: "Front end, optimizer, five native backends, LIOBJ1 object format, linker, and runtime live in one C11 repository. Producing an executable does not call a system C compiler, assembler, linker, or VM.",
+      },
+      {
+        index: "02",
+        title: "Bilingual keywords, one AST",
+        body: "English and Chinese keywords map to the same token IDs and produce equivalent ASTs, so mixed-language source compiles identically without a translation layer.",
+      },
+      {
+        index: "03",
+        title: "Fast compile feedback",
+        body: "Measured on the benchmark host: 1M lines cold build P95 1.901 s at 472,180 KB peak RSS; 60k-line incremental rebuild P95 88.90 ms with 7,499/7,501 functions reused.",
+      },
+      {
+        index: "04",
+        title: "Safety checks in the default path",
+        body: "Borrow checking plus bounds, overflow, and divide-by-zero checks are included in measured builds. unsafe is an explicit boundary, and a seccomp-BPF capability sandbox confines untrusted code on x86_64 Linux.",
+      },
+      {
+        index: "05",
+        title: "Runtime performance that is recorded",
+        body: "On four supplementary microbenchmarks li reaches a 1.134× geometric-mean ratio vs C -O3 and 1.420× vs Rust --release. The ten-kernel benchmark suite v1 gate is not evaluated yet.",
+      },
+      {
+        index: "06",
+        title: "Supply chain built into the tool",
+        body: "Manifest and lockfile validation, Ed25519 signing, content-addressed package installation, audit statistics, and 134 official bilingual library packages ship with the toolchain.",
+      },
+    ],
+    comparisonTitle: "li compared with C, Rust, and Go",
+    comparisonLead:
+      "Capability comparison based on this repository's documented implementation. Performance cells cite only results measured on the benchmark host.",
+    comparisonHead: ["Dimension", "li", "C / Rust / Go"],
+    comparisonRows: [
+      [
+        "Toolchain",
+        "Own front end, optimizer, five native backends, LIOBJ1 object format, linker, and runtime in one C11 tree; no system C compiler, assembler, or linker in the build path.",
+        "C relies on cc/as/ld; Rust relies on LLVM; Go ships its own backend but carries a runtime and GC.",
+      ],
+      [
+        "Source language",
+        "English and Chinese keywords map to the same token IDs and AST; mixed-language source compiles identically.",
+        "C, Rust, and Go use English-only keywords.",
+      ],
+      [
+        "Default safety",
+        "Borrow checking plus bounds, overflow, and divide-by-zero checks in the measured build; unsafe is explicit.",
+        "C has no default checks; Rust and Go add checks but use different ownership and runtime models.",
+      ],
+      [
+        "Sandbox and supply chain",
+        "Capability sandbox (seccomp-BPF on x86_64 Linux), manifest/lockfile validation, Ed25519 signing, content-addressed packages, and audit output are built in.",
+        "Usually assembled from external tools and platform services.",
+      ],
+      [
+        "Compile speed",
+        "Measured: 1M-line cold build P95 1.901 s (472 MB peak RSS); 60k-line incremental rebuild P95 88.90 ms.",
+        "Not compared on the same benchmark host in this repository.",
+      ],
+      [
+        "Runtime performance",
+        "Measured on four supplementary microbenchmarks: 1.134× geometric mean vs C -O3 and 1.420× vs Rust --release.",
+        "Benchmark suite v1 (10 kernels) is not implemented, so the formal comparison remains unevaluated.",
+      ],
+      [
+        "Language and ecosystem scope",
+        "Language subset: structs, floating-point execution, full arrays/strings, and generics are specified but not implemented; 134 official library packages.",
+        "Mature, complete languages with large ecosystems.",
+      ],
+    ],
+    benchmarksKicker: "Measured data",
+    benchmarksTitle: "Real numbers from the 2027-01-02 benchmark record.",
+    benchmarksLead:
+      "All figures come from archived raw data under benchmarks/results/2027-01-02-x86_64/ on a 4-CPU-affinity, ~8.2 GiB x86_64 host (AMD EPYC 9K65). Ratios are reference P50 divided by li P50; above 1.00 means li is faster.",
+    runtimeTableTitle: "Runtime microbenchmarks (P50, 30 samples)",
+    runtimeHead: ["Kernel", "li (ms)", "C -O3 (ms)", "Rust (ms)", "C / li", "Rust / li"],
+    runtimeSummary:
+      "Geometric mean over 4 kernels: 1.134× vs C -O3, 1.420× vs Rust --release (minimum single-case ratios 1.088× and 1.270×).",
+    compileTableTitle: "Compile speed and memory",
+    compileCards: [
+      {
+        label: "1M-line cold build",
+        value: "1.901 s",
+        detail: "P95, P50 1.834 s; peak RSS 472,180 KB; 5 samples",
+      },
+      {
+        label: "1M-line check",
+        value: "1.036 s",
+        detail: "P95, P50 0.875 s; peak RSS 417,860 KB; 5 samples",
+      },
+      {
+        label: "60k-line incremental",
+        value: "88.90 ms",
+        detail: "P95, P50 86.91 ms; 7,499/7,501 functions reused; 20 samples",
+      },
+    ],
+    benchmarkCaveat:
+      "Scope note: these four kernels are supplementary microbenchmarks (0.3–1.3 ms per run, so process startup is a visible share) and are not part of benchmark suite v1. None of the ten suite v1 kernels is implemented, and the formal runtime gate remains unevaluated.",
+    benchmarkLink: "Read the benchmark specification",
+    benchmarkRecordLink: "Open the archived measurement record",
     docsKicker: "Documentation",
     docsTitle: "Everything, in English and Chinese.",
     docsLead:
@@ -201,6 +318,113 @@ const COPY = {
     boundaryBody:
       "编译器实现了语言规范的一个子集：i32、bool、unit、函数、let/if/while/return、模块与 FFI 声明。结构体、浮点执行、完整数组与字符串以及泛型已在规范中定义，但尚未实现。",
     boundaryLink: "阅读实现边界",
+    advantagesKicker: "为什么是 li",
+    advantagesTitle: "li 与主流语言的不同之处。",
+    advantagesLead:
+      "li 还不是通用语言的替代品，但它的设计把主流工具链很少同时具备的取舍组合在一起。",
+    advantages: [
+      {
+        index: "01",
+        title: "构建路径不依赖外部工具链",
+        body: "前端、优化器、五个原生后端、LIOBJ1 目标格式、链接器与运行时都在同一套 C11 仓库中实现。生成可执行文件不调用系统 C 编译器、汇编器、链接器或虚拟机。",
+      },
+      {
+        index: "02",
+        title: "双语关键字，同一份 AST",
+        body: "中英文关键字映射到同一 token ID 并产生等价 AST，中英混写源码编译结果一致，不需要翻译层。",
+      },
+      {
+        index: "03",
+        title: "快速编译反馈",
+        body: "基准机实测：100 万行冷编译 P95 1.901 秒、峰值 RSS 472,180 KB；6 万行增量重建 P95 88.90 毫秒，复用 7,499/7,501 个函数。",
+      },
+      {
+        index: "04",
+        title: "默认路径内置安全检查",
+        body: "借用检查与边界、溢出、除零检查包含在实测构建中；unsafe 是显式边界，x86_64 Linux 上还有 seccomp-BPF 能力沙箱约束不受信任代码。",
+      },
+      {
+        index: "05",
+        title: "有据可查的运行时性能",
+        body: "在 4 项补充微型基准上，li 相对 C -O3 的几何平均为 1.134×，相对 Rust --release 为 1.420×；10 项基准集第一版的正式运行门禁尚未判定。",
+      },
+      {
+        index: "06",
+        title: "工具链内置供应链能力",
+        body: "清单与锁文件校验、Ed25519 签名、内容寻址包安装、审计统计以及 134 个带双语文档的官方库包随工具链提供。",
+      },
+    ],
+    comparisonTitle: "li 与 C、Rust、Go 的对比",
+    comparisonLead:
+      "下表基于本仓库已记录的实现能力；性能一栏只引用基准机上的实测结果。",
+    comparisonHead: ["维度", "li", "C / Rust / Go"],
+    comparisonRows: [
+      [
+        "工具链",
+        "前端、优化器、五个原生后端、LIOBJ1 目标格式、链接器与运行时都在同一套 C11 代码中；构建路径不依赖系统 C 编译器、汇编器或链接器。",
+        "C 依赖 cc/as/ld；Rust 依赖 LLVM；Go 自带后端但带有运行时与 GC。",
+      ],
+      [
+        "源语言",
+        "中英文关键字映射到同一 token ID 与 AST，中英混写源码编译结果一致。",
+        "C、Rust、Go 仅使用英文关键字。",
+      ],
+      [
+        "默认安全",
+        "实测构建包含借用检查以及边界、溢出、除零检查；unsafe 为显式边界。",
+        "C 无默认检查；Rust 与 Go 提供检查，但所有权与运行时模型不同。",
+      ],
+      [
+        "沙箱与供应链",
+        "内置能力沙箱（x86_64 Linux 上使用 seccomp-BPF）、清单/锁文件校验、Ed25519 签名、内容寻址包与审计输出。",
+        "通常需要组合外部工具与平台服务。",
+      ],
+      [
+        "编译速度",
+        "实测：100 万行冷编译 P95 1.901 秒（峰值 RSS 472 MB）；6 万行增量重建 P95 88.90 毫秒。",
+        "本仓库未在同一基准机上与其他语言做对比测量。",
+      ],
+      [
+        "运行时性能",
+        "4 项补充微型基准实测：相对 C -O3 几何平均 1.134×，相对 Rust --release 为 1.420×。",
+        "基准集第一版（10 项）尚未实现，正式对比门禁保持未判定。",
+      ],
+      [
+        "语言与生态范围",
+        "语言子集：结构体、浮点执行、完整数组/字符串与泛型已在规范中定义但尚未实现；官方库包 134 个。",
+        "成熟完整的语言与庞大生态。",
+      ],
+    ],
+    benchmarksKicker: "实测数据",
+    benchmarksTitle: "来自 2027-01-02 基准记录的真实数据。",
+    benchmarksLead:
+      "全部数据来自 benchmarks/results/2027-01-02-x86_64/ 的归档原始记录，测试机为 4 CPU 亲和、约 8.2 GiB 内存的 x86_64 主机（AMD EPYC 9K65）。比值 = 参考实现 P50 / li P50，大于 1.00 表示 li 更快。",
+    runtimeTableTitle: "运行时微型基准（P50，30 次采样）",
+    runtimeHead: ["基准", "li（毫秒）", "C -O3（毫秒）", "Rust（毫秒）", "C / li", "Rust / li"],
+    runtimeSummary:
+      "4 项基准几何平均：相对 C -O3 为 1.134×，相对 Rust --release 为 1.420×（单项最低比值分别为 1.088× 与 1.270×）。",
+    compileTableTitle: "编译速度与内存",
+    compileCards: [
+      {
+        label: "100 万行冷编译",
+        value: "1.901 秒",
+        detail: "P95，P50 1.834 秒；峰值 RSS 472,180 KB；5 次采样",
+      },
+      {
+        label: "100 万行检查",
+        value: "1.036 秒",
+        detail: "P95，P50 0.875 秒；峰值 RSS 417,860 KB；5 次采样",
+      },
+      {
+        label: "6 万行增量编译",
+        value: "88.90 毫秒",
+        detail: "P95，P50 86.91 毫秒；复用 7,499/7,501 个函数；20 次采样",
+      },
+    ],
+    benchmarkCaveat:
+      "范围说明：这 4 项属于补充微型基准（单次运行 0.3–1.3 毫秒，进程启动占可见比例），不属于基准集第一版；第一版的 10 项基准均未实现，正式运行时门禁保持未判定。",
+    benchmarkLink: "阅读基准规范",
+    benchmarkRecordLink: "查看归档测量记录",
     docsKicker: "文档",
     docsTitle: "所有文档，中英文成对。",
     docsLead:
@@ -310,6 +534,114 @@ echo $?`;
                   <p>{feature.body}</p>
                 </article>
               ))}
+            </div>
+          </div>
+        </section>
+
+        <section className="section section-soft" id="advantages">
+          <div className="container">
+            <div className="section-head">
+              <span className="section-kicker">{copy.advantagesKicker}</span>
+              <h2>{copy.advantagesTitle}</h2>
+              <p>{copy.advantagesLead}</p>
+            </div>
+            <div className="feature-grid">
+              {copy.advantages.map((feature) => (
+                <article className="feature-card" key={feature.index}>
+                  <span className="feature-index">{feature.index}</span>
+                  <h3>{feature.title}</h3>
+                  <p>{feature.body}</p>
+                </article>
+              ))}
+            </div>
+            <div className="comparison-block">
+              <h3>{copy.comparisonTitle}</h3>
+              <p>{copy.comparisonLead}</p>
+              <div className="table-scroll">
+                <table className="data-table comparison-table">
+                  <thead>
+                    <tr>
+                      {copy.comparisonHead.map((head) => (
+                        <th key={head}>{head}</th>
+                      ))}
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {copy.comparisonRows.map((row) => (
+                      <tr key={row[0]}>
+                        {row.map((cell, index) => (
+                          <td key={index}>{cell}</td>
+                        ))}
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
+            </div>
+          </div>
+        </section>
+
+        <section className="section" id="benchmarks">
+          <div className="container">
+            <div className="section-head">
+              <span className="section-kicker">{copy.benchmarksKicker}</span>
+              <h2>{copy.benchmarksTitle}</h2>
+              <p>{copy.benchmarksLead}</p>
+            </div>
+            <div className="benchmark-block">
+              <h3>{copy.runtimeTableTitle}</h3>
+              <div className="table-scroll">
+                <table className="data-table">
+                  <thead>
+                    <tr>
+                      {copy.runtimeHead.map((head) => (
+                        <th key={head}>{head}</th>
+                      ))}
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {RUNTIME_BENCHMARKS.map((row) => (
+                      <tr key={row.kernel}>
+                        <td>{row.kernel}</td>
+                        <td>{row.li}</td>
+                        <td>{row.c}</td>
+                        <td>{row.rust}</td>
+                        <td>{row.cRatio}</td>
+                        <td>{row.rustRatio}</td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
+              <p className="table-note">{copy.runtimeSummary}</p>
+            </div>
+            <div className="benchmark-block">
+              <h3>{copy.compileTableTitle}</h3>
+              <div className="compile-grid">
+                {copy.compileCards.map((card) => (
+                  <div className="compile-card" key={card.label}>
+                    <span>{card.label}</span>
+                    <strong>{card.value}</strong>
+                    <p>{card.detail}</p>
+                  </div>
+                ))}
+              </div>
+            </div>
+            <p className="caveat">{copy.benchmarkCaveat}</p>
+            <div className="benchmark-links">
+              <Link className="text-link" href={routeFor(locale, "benchmarks")}>
+                {copy.benchmarkLink}
+                <ArrowRightIcon />
+              </Link>
+              <a
+                className="text-link"
+                href={`${RECORD_BASE}${locale === "zh" ? "README.zh-CN.md" : "README.md"}`}
+                target="_blank"
+                rel="noreferrer"
+              >
+                {copy.benchmarkRecordLink}
+                <ArrowRightIcon />
+              </a>
             </div>
           </div>
         </section>

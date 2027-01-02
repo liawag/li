@@ -4,6 +4,12 @@ All notable changes to li are documented in this file. Versions follow semantic 
 
 ## [Unreleased]
 
+## [1.0.5] - 2027-01-02
+
+### Added
+
+- Homepage sections presenting li's design advantages, a capability comparison with C/Rust/Go, and the archived 2027-01-02 benchmark data: four runtime microbenchmarks with C `-O3` and Rust `--release` ratios, cold-compile and incremental-compile timings, and the benchmark suite v1 scope caveat.
+
 ## [1.0.4] - 2027-01-02
 
 ### Added
