@@ -47,26 +47,25 @@
 | Rust（可选） | 运行基准相关脚本时使用；缺少 Rust 时部分基准冒烟项会跳过 |
 | GitHub CLI `gh`（推荐） | 查看 CI、Release 与手动触发工作流 |
 
-### 2.2 克隆与钩子
+### 2.2 克隆仓库
 
 ```sh
 git clone https://github.com/liawag/li.git
 cd li
-git config core.hookspath .githooks
 ```
 
-注意：`core.hookspath=.githooks` 是本地配置，不会随克隆带到新设备，**必须手动设置**，否则 `pre-push` 签名校验钩子不会生效。
+注意：原先的 `.githooks/pre-push` 签名校验钩子已移除，仓库不再在本地推送前自动校验签名；签名要求仍需按 §3 手动执行并在推送前自行验证。
 
 ## 3. Git 身份、GitHub 认证与 SSH 签名（不含任何密钥内容）
 
-### 3.1 推送钩子的要求
+### 3.1 推送签名要求
 
-仓库使用 `.githooks/pre-push` 钩子，规则如下：
+仓库原先的 `.githooks/pre-push` 钩子已移除，本地推送不再自动拦截未签名对象，但发布与协作规则不变：
 
-- 每个待推送的提交必须是有效的 SSH 签名提交。
-- 每个 `refs/tags/*` 必须是带签名的附注标签，且标签指向的提交也必须签名有效。
-- 签名公钥必须匹配 `/root/.ssh/id_ed25519.pub` 的指纹（钩子里硬编码了该路径）。
-- 校验失败会拒绝推送；**不要使用 `--no-verify` 绕过**，应先修好签名配置。
+- 每个提交必须使用 SSH 签名（`git commit -S`）。
+- 每个发布标签必须是带签名的附注标签（`git tag -s`），且标签指向的提交也必须签名有效。
+- 签名公钥应与 `/root/.ssh/id_ed25519.pub` 一致，并登记在 `allowed_signers` 中。
+- 推送前应手动运行 `git verify-commit` 与 `git verify-tag` 确认签名有效。
 
 ### 3.2 新设备上的密钥设置
 
@@ -84,7 +83,7 @@ chmod 600 /root/.ssh/id_ed25519
 # 或使用已登录的 gh：gh ssh-key add /root/.ssh/id_ed25519.pub --type signing
 ```
 
-如果新设备不是 Linux `root` 用户，`/root/.ssh/...` 路径不存在。此时要么把密钥放到等价路径，要么修改 `.githooks/pre-push` 与 `gpg.ssh.allowedsignersfile` 中的路径并提交（修改钩子本身也需要签名提交）。请根据新设备实际用户目录调整。
+如果新设备不是 Linux `root` 用户，`/root/.ssh/...` 路径不存在。此时要么把密钥放到等价路径，要么调整 `gpg.ssh.allowedsignersfile` 中的路径（如需要）。请根据新设备实际用户目录调整。
 
 ### 3.3 Git 本地配置
 
@@ -286,7 +285,7 @@ gh release view v1.0.2
 
 ## 10. 换设备恢复检查清单
 
-- [ ] 已克隆仓库并执行 `git config core.hookspath .githooks`。
+- [ ] 已克隆仓库并配置本地 Git 身份与 SSH 签名。
 - [ ] 已配置 GitHub 认证、SSH 签名密钥、`allowed_signers` 以及本地 Git 身份。
 - [ ] `git verify-commit HEAD` 与 `git verify-tag v1.0.2` 均通过。
 - [ ] 已构建并确认 `./build/li --version` 输出 `li 1.0.2`。
@@ -305,7 +304,7 @@ gh release view v1.0.2
 - 技术栈：C11 编译器与工具链（CMake + Clang + Ninja，25 项 CTest）；134 个官方库包（libs/）；website/ 为 Next.js 16 静态导出官网（默认英文、/zh/ 中文、浅色/深色主题）；Python/shell 测试与文档门禁。
 
 必须遵守的规则：
-1. 每次提交必须使用 SSH 签名：git commit -S；发布标签必须用 git tag -s 创建附注标签；不要用 --no-verify 绕过 .githooks/pre-push 校验；推送前确认 git verify-commit 与 git verify-tag 通过。
+1. 每次提交必须使用 SSH 签名：git commit -S；发布标签必须用 git tag -s 创建附注标签；推送前确认 git verify-commit 与 git verify-tag 通过。
 2. 版本号遵循 SemVer，每次发布都要递增，并按 HANDOVER.md 第 8.2 节同步所有位置，更新 CHANGELOG.md 与 CHANGELOG.zh-CN.md；发布后确认 CI 与 Release 全绿。
 3. 所有正式文档必须中英文成对并保持标题层级、条款编号、错误码、命令与数字一致；修改文档后运行：python3 scripts/check_docs.py、./build/li bilingual-check --root .、./build/li site --check；修改官网后再运行 cd website && pnpm build && pnpm verify && pnpm typecheck。
 4. 许可证统一为 Apache-2.0，编译器、工具链与 libs/ 官方库均不得重新引入 MIT 或 Apache-2.0 OR MIT。
