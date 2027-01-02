@@ -1,5 +1,5 @@
-// 中文：M5 基准内核：分支密集循环（n=250000），按 i 的模条件选择分支并累加，入口返回 acc % 251。
-// English: M5 benchmark kernel: branch-heavy loop (n=250000) selecting branches from modulo conditions of i and accumulating; entry returns acc % 251.
+// 中文：基准内核：分支密集循环（n=250000），按 i 的模条件选择分支并累加，入口返回 acc % 251。
+// English: benchmark kernel: branch-heavy loop (n=250000) selecting branches from modulo conditions of i and accumulating; entry returns acc % 251.
 @entry(main)
 pub fn main() -> i32 {
     return branch_work(250000) % 251;

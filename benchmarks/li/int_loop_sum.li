@@ -1,5 +1,5 @@
-// 中文：M5 基准内核：整数循环求和，累加 i % 97（n=500000），入口返回校验和 acc % 251。
-// English: M5 benchmark kernel: integer loop sum accumulating i % 97 (n=500000); entry returns checksum acc % 251.
+// 中文：基准内核：整数循环求和，累加 i % 97（n=500000），入口返回校验和 acc % 251。
+// English: benchmark kernel: integer loop sum accumulating i % 97 (n=500000); entry returns checksum acc % 251.
 @entry(main)
 pub fn main() -> i32 {
     return loop_sum(500000) % 251;

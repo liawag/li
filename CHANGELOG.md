@@ -4,11 +4,17 @@ All notable changes to li are documented in this file. Versions follow semantic 
 
 ## [Unreleased]
 
+### Added
+
+- Rust reference implementations for the four implemented runtime benchmarks (`int_loop_sum`, `fib_rec`, `arith_mix`, `branch_heavy`) plus C `-O3 -march=native` comparison runs.
+- Benchmark timing reports min/P50/P95/P99/mean with Tukey IQR outlier removal; the runtime runner records C, Rust, and li ratios and geometric means.
+- Archived benchmark evidence for 2027-01-02 on a 4-CPU-affinity / ~8.2 GiB x86_64 host under `benchmarks/results/2027-01-02-x86_64/`.
+
 ### Changed
 
 - Documentation rebuilt into a single `docs/` tree grouped as `specification/`, `architecture/`, `development/`, `benchmarks/`, `adr/`, and `glossary/`.
 - Milestone progress records removed from the documentation; durable technical facts moved into the owning specification or architecture document.
-- Unmeasured performance thresholds marked `TBD（缺少测量依据）` in the benchmark and gate specifications.
+- Cold-compile and incremental-compile thresholds are grounded in recorded measurements: 1M-line `li build --no-cache` P50 1.834 s / P95 1.901 s with 472,180 KB peak RSS; 60k-line incremental P50 86.91 ms / P95 88.90 ms with 7,499/7,501 functions reused. The runtime gate criteria are evaluated on the four implemented kernels (geometric mean 1.134× vs C `-O3`, 1.420× vs Rust); the full runtime suite remains blocked by the six unimplemented kernels.
 
 ## [1.0.0] - 2027-01-02
 

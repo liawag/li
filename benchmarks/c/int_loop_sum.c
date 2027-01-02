@@ -1,5 +1,5 @@
-/* 中文：M5 基准内核的 C 参考实现：整数循环求和，累加 i % 97（n=500000）。 */
-/* English: C reference for the M5 benchmark kernel: integer loop sum accumulating i % 97 (n=500000). */
+/* 中文：基准内核的 C 参考实现：整数循环求和，累加 i % 97（n=500000）。 */
+/* English: C reference for the benchmark kernel: integer loop sum accumulating i % 97 (n=500000). */
 #include <stdint.h>
 
 static int32_t loop_sum(int32_t n)

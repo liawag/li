@@ -1,0 +1,17 @@
+kernel	impl	expected	samples	kept_samples	outliers	min_s	p50_s	p95_s	p99_s	mean_s	runner	raw_data
+int_loop_sum	li	114	30	25	5	0.000449613	0.000460124	0.000488467	0.000500330	0.000464263	direct	/workspace/li/benchmarks/results/2027-01-02-x86_64/runtime/raw/int_loop_sum_li.tsv
+int_loop_sum	c	114	30	30	0	0.000512453	0.000537663	0.000595855	0.000604663	0.000545815	direct	/workspace/li/benchmarks/results/2027-01-02-x86_64/runtime/raw/int_loop_sum_c.tsv
+int_loop_sum	c_native	114	30	28	2	0.000275627	0.000292901	0.000319411	0.000325850	0.000295835	direct	/workspace/li/benchmarks/results/2027-01-02-x86_64/runtime/raw/int_loop_sum_c_native.tsv
+int_loop_sum	rust	114	30	30	0	0.000585303	0.000615867	0.000644656	0.000657491	0.000615388	direct	/workspace/li/benchmarks/results/2027-01-02-x86_64/runtime/raw/int_loop_sum_rust.tsv
+fib_rec	li	184	30	29	1	0.000282857	0.000292686	0.000318554	0.000321387	0.000295576	direct	/workspace/li/benchmarks/results/2027-01-02-x86_64/runtime/raw/fib_rec_li.tsv
+fib_rec	c	184	30	29	1	0.000312087	0.000343095	0.000385355	0.000394905	0.000347564	direct	/workspace/li/benchmarks/results/2027-01-02-x86_64/runtime/raw/fib_rec_c.tsv
+fib_rec	c_native	184	30	27	3	0.000312946	0.000339436	0.000370436	0.000383006	0.000338916	direct	/workspace/li/benchmarks/results/2027-01-02-x86_64/runtime/raw/fib_rec_c_native.tsv
+fib_rec	rust	184	30	28	2	0.000458253	0.000482649	0.000525997	0.000532402	0.000487641	direct	/workspace/li/benchmarks/results/2027-01-02-x86_64/runtime/raw/fib_rec_rust.tsv
+arith_mix	li	232	30	29	1	0.000986997	0.001004017	0.001038896	0.001049446	0.001009148	direct	/workspace/li/benchmarks/results/2027-01-02-x86_64/runtime/raw/arith_mix_li.tsv
+arith_mix	c	232	30	29	1	0.001078516	0.001115605	0.001161247	0.001176888	0.001116544	direct	/workspace/li/benchmarks/results/2027-01-02-x86_64/runtime/raw/arith_mix_c.tsv
+arith_mix	c_native	232	30	28	2	0.001080266	0.001100395	0.001134341	0.001136578	0.001103848	direct	/workspace/li/benchmarks/results/2027-01-02-x86_64/runtime/raw/arith_mix_c_native.tsv
+arith_mix	rust	232	30	30	0	0.001221294	0.001275089	0.001355010	0.001381583	0.001282625	direct	/workspace/li/benchmarks/results/2027-01-02-x86_64/runtime/raw/arith_mix_rust.tsv
+branch_heavy	li	111	30	29	1	0.000539163	0.000553613	0.000604673	0.000612750	0.000563283	direct	/workspace/li/benchmarks/results/2027-01-02-x86_64/runtime/raw/branch_heavy_li.tsv
+branch_heavy	c	111	30	28	2	0.000538894	0.000602262	0.000648169	0.000649930	0.000600928	direct	/workspace/li/benchmarks/results/2027-01-02-x86_64/runtime/raw/branch_heavy_c.tsv
+branch_heavy	c_native	111	30	30	0	0.000539373	0.000578497	0.000625850	0.000640728	0.000581545	direct	/workspace/li/benchmarks/results/2027-01-02-x86_64/runtime/raw/branch_heavy_c_native.tsv
+branch_heavy	rust	111	30	30	0	0.000729271	0.000802619	0.000867459	0.000871659	0.000803624	direct	/workspace/li/benchmarks/results/2027-01-02-x86_64/runtime/raw/branch_heavy_rust.tsv

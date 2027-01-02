@@ -1,0 +1,25 @@
+project: 60000 lines, 7501 functions, cold build 0.097 s
+cache warm-up (unmeasured): 108.47 ms, cache: 0/7501 reused
+samples: 20 modifications, same output path, fresh process each
+     83.73 ms  cache: 7499/7501 reused
+     84.90 ms  cache: 7499/7501 reused
+     85.06 ms  cache: 7499/7501 reused
+     87.00 ms  cache: 7499/7501 reused
+     88.55 ms  cache: 7499/7501 reused
+     87.49 ms  cache: 7499/7501 reused
+     88.83 ms  cache: 7499/7501 reused
+     87.81 ms  cache: 7499/7501 reused
+     84.38 ms  cache: 7499/7501 reused
+     85.18 ms  cache: 7499/7501 reused
+     84.86 ms  cache: 7499/7501 reused
+     86.28 ms  cache: 7499/7501 reused
+     86.82 ms  cache: 7499/7501 reused
+     86.99 ms  cache: 7499/7501 reused
+     88.66 ms  cache: 7499/7501 reused
+     87.43 ms  cache: 7499/7501 reused
+     90.33 ms  cache: 7499/7501 reused
+     87.38 ms  cache: 7499/7501 reused
+     86.21 ms  cache: 7499/7501 reused
+     85.33 ms  cache: 7499/7501 reused
+P50 = 86.91 ms, P95 = 88.90 ms, P99 = 90.04 ms, min = 83.73 ms, max = 90.33 ms, reused range 7499-7499/7501
+thresholds: see docs/benchmarks/README.md (this script does not decide gate verdicts)

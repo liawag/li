@@ -1,5 +1,5 @@
-// 中文：M5 基准内核：递归斐波那契 fib(24)，入口返回 fib(24) % 251。
-// English: M5 benchmark kernel: recursive Fibonacci fib(24); entry returns fib(24) % 251.
+// 中文：基准内核：递归斐波那契 fib(24)，入口返回 fib(24) % 251。
+// English: benchmark kernel: recursive Fibonacci fib(24); entry returns fib(24) % 251.
 @entry(main)
 pub fn main() -> i32 {
     return fib(24) % 251;

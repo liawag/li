@@ -1,0 +1,14 @@
+source: 1000004 lines, 25680631 bytes
+  check sample 1: 1.044s peak=417820KB exit=0
+  check sample 2: 0.872s peak=417852KB exit=0
+  check sample 3: 0.870s peak=417860KB exit=0
+  check sample 4: 1.007s peak=417708KB exit=0
+  check sample 5: 0.875s peak=417808KB exit=0
+check: min=0.870s p50=0.875s p95=1.036s p99=1.042s max=1.044s mean=0.933s peak_rss=417860KB
+  build sample 1: 1.917s peak=472048KB exit=0
+  build sample 2: 1.834s peak=472048KB exit=0
+  build sample 3: 1.835s peak=472056KB exit=0
+  build sample 4: 1.816s peak=472180KB exit=0
+  build sample 5: 1.806s peak=472052KB exit=0
+build: min=1.806s p50=1.834s p95=1.901s p99=1.914s max=1.917s mean=1.842s peak_rss=472180KB
+thresholds: see docs/benchmarks/README.md (this script does not decide gate verdicts)

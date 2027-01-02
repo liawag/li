@@ -1,5 +1,5 @@
-/* 中文：M5 基准内核的 C 参考实现：算术混合循环（n=200000）。 */
-/* English: C reference for the M5 benchmark kernel: arithmetic-mix loop (n=200000). */
+/* 中文：基准内核的 C 参考实现：算术混合循环（n=200000）。 */
+/* English: C reference for the benchmark kernel: arithmetic-mix loop (n=200000). */
 #include <stdint.h>
 
 static int32_t arith(int32_t n)

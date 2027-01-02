@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
-# 中文：M5 基准计时与报告辅助脚本；仅使用 Python 标准库，支持 time 与 report 两个子命令。
-# English: M5 benchmark timing and reporting helper; uses only the Python standard library and provides time and report subcommands.
+# 中文：基准计时与报告辅助脚本；仅使用 Python 标准库，提供 time 与 report 两个子命令。
+# English: Benchmark timing and reporting helper; uses only the Python standard library and provides time and report subcommands.
 import argparse
 import csv
 import math
@@ -70,8 +70,8 @@ def kept_indices(samples):
 
 
 def cmd_time(args):
-    # 中文：先执行预热，再采样并保留全部原始数据（含是否保留标记），按 Tukey IQR 规则剔除离群样本后输出 min/median/mean、保留数与剔除数；每次执行都核对期望退出码。
-    # English: Run warmups, collect samples while retaining all raw data with keep flags, then remove outliers per Tukey IQR and print min/median/mean plus kept and outlier counts; every run verifies the expected exit code.
+    # 中文：先执行预热，再采样并保留全部原始数据（含是否保留标记），按 Tukey IQR 规则剔除离群样本后输出 min/p50/p95/p99/mean、保留数与剔除数；每次执行都核对期望退出码。
+    # English: Run warmups, collect samples while retaining all raw data with keep flags, then remove outliers per Tukey IQR and print min/p50/p95/p99/mean plus kept and outlier counts; every run verifies the expected exit code.
     if args.samples < 1:
         print("error: --samples must be >= 1", file=sys.stderr)
         return 2
@@ -91,7 +91,7 @@ def cmd_time(args):
 
     kept = kept_indices(raw_samples)
     kept_set = set(kept)
-    kept_samples = [raw_samples[index] for index in kept]
+    kept_samples = sorted(raw_samples[index] for index in kept)
     outlier_count = len(raw_samples) - len(kept_samples)
 
     raw_path = os.path.abspath(args.raw)
@@ -104,80 +104,99 @@ def cmd_time(args):
                 % (index, seconds, 1 if index in kept_set else 0)
             )
 
-    minimum = min(kept_samples)
-    median = statistics.median(kept_samples)
+    minimum = kept_samples[0]
+    p50 = quantile(kept_samples, 0.50)
+    p95 = quantile(kept_samples, 0.95)
+    p99 = quantile(kept_samples, 0.99)
     mean = sum(kept_samples) / len(kept_samples)
     print(
-        "%.9f %.9f %.9f %d %d"
-        % (minimum, median, mean, len(kept_samples), outlier_count)
+        "%.9f %.9f %.9f %.9f %.9f %d %d"
+        % (minimum, p50, p95, p99, mean, len(kept_samples), outlier_count)
     )
     return 0
 
 
-def cmd_report(args):
-    # 中文：读取 results.tsv，校验期望退出码与重复行，按内核配对 li 与 C 的中位数，计算比值（C/li，>1 表示 li 更快）、几何平均，并在执行器不同时提示不可做性能比较。
-    # English: Read results.tsv, validate expected exit codes and duplicate rows, pair li and C medians per kernel, compute ratios (C/li, >1 means li is faster) and the geometric mean, and warn when runners differ so ratios are not performance-comparable.
+def read_results(path):
+    # 中文：读取 results.tsv 并校验必需列、内核/实现名称、退出码范围与重复行。
+    # English: Read results.tsv and validate required columns, kernel/impl names, exit-code range, and duplicate rows.
     order = []
     by_kernel = {}
+    allowed = ("li", "c", "c_native", "rust")
+    required = [
+        "kernel",
+        "impl",
+        "expected",
+        "samples",
+        "p50_s",
+        "p95_s",
+        "p99_s",
+        "raw_data",
+    ]
+    with open(path, "r", encoding="utf-8", newline="") as f:
+        reader = csv.DictReader(f, delimiter="\t")
+        if reader.fieldnames is None or any(
+            name not in reader.fieldnames for name in required
+        ):
+            raise ValueError("malformed results header")
+        for row in reader:
+            kernel = row["kernel"]
+            impl = row["impl"]
+            if not kernel or not impl:
+                raise ValueError("empty kernel or impl name")
+            if impl not in allowed:
+                raise ValueError("unexpected impl %r for kernel %s" % (impl, kernel))
+            try:
+                expected_value = int(row["expected"])
+                sample_count = int(row["samples"])
+            except (TypeError, ValueError):
+                raise ValueError("invalid expected/samples for kernel %s" % kernel)
+            if expected_value < 0 or expected_value > 255:
+                raise ValueError(
+                    "expected exit status out of range for kernel %s: %d"
+                    % (kernel, expected_value)
+                )
+            if sample_count < 1:
+                raise ValueError(
+                    "invalid samples for kernel %s: %s" % (kernel, row["samples"])
+                )
+            if kernel not in by_kernel:
+                order.append(kernel)
+                by_kernel[kernel] = {}
+            if impl in by_kernel[kernel]:
+                raise ValueError("duplicate %s row for kernel %s" % (impl, kernel))
+            by_kernel[kernel][impl] = row
+    return order, by_kernel
+
+
+def positive_float(row, key, kernel):
+    # 中文：解析并校验结果行中的正浮点耗时字段。
+    # English: Parse and validate a positive floating-point timing field in a result row.
     try:
-        with open(args.results, "r", encoding="utf-8", newline="") as f:
-            reader = csv.DictReader(f, delimiter="\t")
-            required = ["kernel", "impl", "expected", "samples", "median_s", "raw_data"]
-            if reader.fieldnames is None or any(name not in reader.fieldnames for name in required):
-                print("error: malformed results header", file=sys.stderr)
-                return 2
-            for row in reader:
-                kernel = row["kernel"]
-                impl = row["impl"]
-                if not kernel or not impl:
-                    print("error: empty kernel or impl name", file=sys.stderr)
-                    return 2
-                if impl not in ("li", "c"):
-                    print(
-                        "error: unexpected impl %r for kernel %s" % (impl, kernel),
-                        file=sys.stderr,
-                    )
-                    return 2
-                try:
-                    expected_value = int(row["expected"])
-                    sample_count = int(row["samples"])
-                except (TypeError, ValueError):
-                    print(
-                        "error: invalid expected/samples for kernel %s" % kernel,
-                        file=sys.stderr,
-                    )
-                    return 2
-                if expected_value < 0 or expected_value > 255:
-                    print(
-                        "error: expected exit status out of range for kernel %s: %d"
-                        % (kernel, expected_value),
-                        file=sys.stderr,
-                    )
-                    return 2
-                if sample_count < 1:
-                    print(
-                        "error: invalid samples for kernel %s: %s"
-                        % (kernel, row["samples"]),
-                        file=sys.stderr,
-                    )
-                    return 2
-                if kernel not in by_kernel:
-                    order.append(kernel)
-                    by_kernel[kernel] = {}
-                if impl in by_kernel[kernel]:
-                    print(
-                        "error: duplicate %s row for kernel %s" % (impl, kernel),
-                        file=sys.stderr,
-                    )
-                    return 2
-                by_kernel[kernel][impl] = row
-    except OSError as exc:
-        print("error: cannot read results: %s" % exc, file=sys.stderr)
+        value = float(row[key])
+    except (KeyError, TypeError, ValueError):
+        raise ValueError("invalid %s for kernel %s" % (key, kernel))
+    if not math.isfinite(value) or value <= 0.0:
+        raise ValueError("non-positive %s for kernel %s" % (key, kernel))
+    return value
+
+
+def cmd_report(args):
+    # 中文：读取 results.tsv，按内核配对 li 与 C/Rust/C -march=native 的 P50，计算比值（对方/li，>1 表示 li 更快）与几何平均，并在执行器不同时提示不可做性能比较。
+    # English: Read results.tsv, pair li with C/Rust/C -march=native P50 per kernel, compute ratios (reference/li, >1 means li faster) and geometric means, and warn when runners differ so ratios are not performance-comparable.
+    try:
+        order, by_kernel = read_results(args.results)
+    except (OSError, ValueError) as exc:
+        print("error: %s" % exc, file=sys.stderr)
+        return 2
+    if not order:
+        print("error: no result rows", file=sys.stderr)
         return 2
 
     comparisons = []
-    ratios = []
-    any_runner_mismatch = False
+    c_ratios = []
+    rust_ratios = []
+    runner_mismatch = False
+    missing_rust = []
     for kernel in order:
         pair = by_kernel[kernel]
         if "li" not in pair or "c" not in pair:
@@ -188,51 +207,83 @@ def cmd_report(args):
             return 1
         li_row = pair["li"]
         c_row = pair["c"]
-        if int(li_row["expected"]) != int(c_row["expected"]):
-            print(
-                "error: expected exit status mismatch for kernel %s" % kernel,
-                file=sys.stderr,
-            )
-            return 2
+        expected = int(li_row["expected"])
+        for impl in ("c", "rust", "c_native"):
+            if impl in pair and int(pair[impl]["expected"]) != expected:
+                print(
+                    "error: expected exit status mismatch for kernel %s (%s)"
+                    % (kernel, impl),
+                    file=sys.stderr,
+                )
+                return 2
         try:
-            li_median = float(li_row["median_s"])
-            c_median = float(c_row["median_s"])
-        except ValueError:
-            print("error: invalid median for kernel %s" % kernel, file=sys.stderr)
-            return 2
-        if (
-            not math.isfinite(li_median)
-            or not math.isfinite(c_median)
-            or li_median <= 0.0
-            or c_median <= 0.0
-        ):
-            print("error: non-positive median for kernel %s" % kernel, file=sys.stderr)
+            li_p50 = positive_float(li_row, "p50_s", kernel)
+            li_p95 = positive_float(li_row, "p95_s", kernel)
+            c_p50 = positive_float(c_row, "p50_s", kernel)
+            rust_p50 = None
+            if "rust" in pair:
+                rust_p50 = positive_float(pair["rust"], "p50_s", kernel)
+            else:
+                missing_rust.append(kernel)
+            c_native_p50 = None
+            if "c_native" in pair:
+                c_native_p50 = positive_float(pair["c_native"], "p50_s", kernel)
+        except ValueError as exc:
+            print("error: %s" % exc, file=sys.stderr)
             return 2
         li_runner = li_row.get("runner", "unknown")
         c_runner = c_row.get("runner", "unknown")
         if li_runner != c_runner:
-            any_runner_mismatch = True
-        ratio = c_median / li_median
-        ratios.append(ratio)
+            runner_mismatch = True
+        ratio_c = c_p50 / li_p50
+        c_ratios.append(ratio_c)
+        ratio_rust = None
+        if rust_p50 is not None:
+            rust_runner = pair["rust"].get("runner", "unknown")
+            if li_runner != rust_runner:
+                runner_mismatch = True
+            ratio_rust = rust_p50 / li_p50
+            rust_ratios.append(ratio_rust)
+        ratio_c_native = None
+        if c_native_p50 is not None:
+            ratio_c_native = c_native_p50 / c_p50
         comparisons.append(
             {
                 "kernel": kernel,
-                "li_median_s": li_median,
-                "c_median_s": c_median,
-                "ratio_c_over_li": ratio,
+                "li_p50_s": li_p50,
+                "li_p95_s": li_p95,
+                "c_p50_s": c_p50,
+                "rust_p50_s": rust_p50,
+                "c_native_p50_s": c_native_p50,
+                "ratio_c_over_li": ratio_c,
+                "ratio_rust_over_li": ratio_rust,
+                "ratio_c_native_over_c": ratio_c_native,
                 "samples": li_row["samples"],
-                "li_outliers": li_row.get("outliers", ""),
-                "c_outliers": c_row.get("outliers", ""),
+                "outliers_li": li_row.get("outliers", ""),
+                "outliers_c": c_row.get("outliers", ""),
+                "outliers_rust": pair["rust"].get("outliers", "")
+                if "rust" in pair
+                else "",
                 "li_runner": li_runner,
                 "c_runner": c_runner,
+                "rust_runner": pair["rust"].get("runner", "")
+                if "rust" in pair
+                else "",
                 "li_raw": li_row["raw_data"],
                 "c_raw": c_row["raw_data"],
+                "rust_raw": pair["rust"]["raw_data"] if "rust" in pair else "",
             }
         )
 
-    if not comparisons:
-        print("error: no comparison rows", file=sys.stderr)
-        return 1
+    def geom(values):
+        # 中文：计算比值的几何平均；空列表返回 None。
+        # English: Compute the geometric mean of ratios; return None for an empty list.
+        if not values:
+            return None
+        return math.exp(sum(math.log(v) for v in values) / len(values))
+
+    geom_c = geom(c_ratios)
+    geom_rust = geom(rust_ratios)
 
     out_path = os.path.abspath(args.out)
     os.makedirs(os.path.dirname(out_path), exist_ok=True)
@@ -241,59 +292,117 @@ def cmd_report(args):
         writer.writerow(
             [
                 "kernel",
-                "li_median_s",
-                "c_median_s",
+                "li_p50_s",
+                "li_p95_s",
+                "c_p50_s",
+                "rust_p50_s",
+                "c_native_p50_s",
                 "ratio_c_over_li",
+                "ratio_rust_over_li",
+                "ratio_c_native_over_c",
                 "samples",
-                "li_outliers",
-                "c_outliers",
+                "outliers_li",
+                "outliers_c",
+                "outliers_rust",
                 "li_runner",
                 "c_runner",
+                "rust_runner",
                 "li_raw",
                 "c_raw",
+                "rust_raw",
             ]
         )
         for row in comparisons:
             writer.writerow(
                 [
                     row["kernel"],
-                    "%.9f" % row["li_median_s"],
-                    "%.9f" % row["c_median_s"],
+                    "%.9f" % row["li_p50_s"],
+                    "%.9f" % row["li_p95_s"],
+                    "%.9f" % row["c_p50_s"],
+                    "%.9f" % row["rust_p50_s"]
+                    if row["rust_p50_s"] is not None
+                    else "",
+                    "%.9f" % row["c_native_p50_s"]
+                    if row["c_native_p50_s"] is not None
+                    else "",
                     "%.6f" % row["ratio_c_over_li"],
+                    "%.6f" % row["ratio_rust_over_li"]
+                    if row["ratio_rust_over_li"] is not None
+                    else "",
+                    "%.6f" % row["ratio_c_native_over_c"]
+                    if row["ratio_c_native_over_c"] is not None
+                    else "",
                     row["samples"],
-                    row["li_outliers"],
-                    row["c_outliers"],
+                    row["outliers_li"],
+                    row["outliers_c"],
+                    row["outliers_rust"],
                     row["li_runner"],
                     row["c_runner"],
+                    row["rust_runner"],
                     row["li_raw"],
                     row["c_raw"],
+                    row["rust_raw"],
                 ]
             )
 
-    geometric_mean = math.exp(sum(math.log(r) for r in ratios) / len(ratios))
     summary_lines = [
-        "comparison (ratio = C median / li median; >1.00 means li faster; local non-formal measurement only)",
+        "comparison (ratio = reference P50 / li P50; >1.00 means li faster; measurement record, not by itself a gate verdict)"
     ]
-    if any_runner_mismatch:
+    if runner_mismatch:
         summary_lines.append(
-            "WARNING: li and C used different execution runners (for example qemu user-mode vs direct); ratios are not performance-comparable and are smoke-only"
+            "WARNING: implementations used different execution runners (for example qemu user-mode vs direct); ratios are not performance-comparable and are smoke-only"
         )
     for row in comparisons:
-        summary_lines.append(
-            "kernel=%s li_median_s=%.9f c_median_s=%.9f ratio_c_over_li=%.6f samples=%s outliers_li=%s outliers_c=%s runners=%s/%s"
-            % (
-                row["kernel"],
-                row["li_median_s"],
-                row["c_median_s"],
+        parts = [
+            "kernel=%s",
+            "li_p50_s=%.9f",
+            "li_p95_s=%.9f",
+            "c_p50_s=%.9f",
+        ]
+        values = [
+            row["kernel"],
+            row["li_p50_s"],
+            row["li_p95_s"],
+            row["c_p50_s"],
+        ]
+        if row["rust_p50_s"] is not None:
+            parts.append("rust_p50_s=%.9f")
+            values.append(row["rust_p50_s"])
+        if row["c_native_p50_s"] is not None:
+            parts.append("c_native_p50_s=%.9f")
+            values.append(row["c_native_p50_s"])
+        parts.extend(
+            [
+                "ratio_c_over_li=%.6f",
+                "samples=%s",
+                "outliers_li=%s",
+                "outliers_c=%s",
+                "outliers_rust=%s",
+            ]
+        )
+        values.extend(
+            [
                 row["ratio_c_over_li"],
                 row["samples"],
-                row["li_outliers"] or "unknown",
-                row["c_outliers"] or "unknown",
-                row["li_runner"],
-                row["c_runner"],
-            )
+                row["outliers_li"] or "unknown",
+                row["outliers_c"] or "unknown",
+                row["outliers_rust"] or "unknown",
+            ]
         )
-    summary_lines.append("geometric_mean_ratio_c_over_li=%.6f" % geometric_mean)
+        if row["ratio_rust_over_li"] is not None:
+            parts.append("ratio_rust_over_li=%.6f")
+            values.append(row["ratio_rust_over_li"])
+        if row["ratio_c_native_over_c"] is not None:
+            parts.append("ratio_c_native_over_c=%.6f")
+            values.append(row["ratio_c_native_over_c"])
+        summary_lines.append((" ".join(parts)) % tuple(values))
+    if geom_c is not None:
+        summary_lines.append("geometric_mean_ratio_c_over_li=%.6f" % geom_c)
+    if geom_rust is not None:
+        summary_lines.append("geometric_mean_ratio_rust_over_li=%.6f" % geom_rust)
+        summary_lines.append("kernels_with_rust=%d" % len(rust_ratios))
+    if missing_rust:
+        summary_lines.append("kernels_missing_rust=%s" % ",".join(missing_rust))
     summary_text = "\n".join(summary_lines) + "\n"
     sys.stdout.write(summary_text)
     if args.summary_out:
@@ -308,7 +417,7 @@ def main():
     # 中文：解析子命令与参数并返回进程退出码。
     # English: Parse subcommands and arguments and return the process exit status.
     parser = argparse.ArgumentParser(
-        description="M5 benchmark timer and reporter / M5 基准计时与报告工具"
+        description="Benchmark timer and reporter / 基准计时与报告工具"
     )
     sub = parser.add_subparsers(dest="mode", required=True)
 

@@ -1,0 +1,49 @@
+BUILD int_loop_sum input=n=500000 li=li/int_loop_sum.li c=c/int_loop_sum.c rust=rust/int_loop_sum.rs
+VERIFY int_loop_sum/li exit=114 expected=114
+VERIFY int_loop_sum/c exit=114 expected=114
+VERIFY int_loop_sum/c_native exit=114 expected=114
+VERIFY int_loop_sum/rust exit=114 expected=114
+TIMING int_loop_sum li p50_s=0.000460124 p95_s=0.000488467 p99_s=0.000500330 min_s=0.000449613 mean_s=0.000464263 samples=30 kept=25 outliers=5 runner=direct
+TIMING int_loop_sum c p50_s=0.000537663 p95_s=0.000595855 p99_s=0.000604663 min_s=0.000512453 mean_s=0.000545815 samples=30 kept=30 outliers=0 runner=direct
+TIMING int_loop_sum c_native p50_s=0.000292901 p95_s=0.000319411 p99_s=0.000325850 min_s=0.000275627 mean_s=0.000295835 samples=30 kept=28 outliers=2 runner=direct
+TIMING int_loop_sum rust p50_s=0.000615867 p95_s=0.000644656 p99_s=0.000657491 min_s=0.000585303 mean_s=0.000615388 samples=30 kept=30 outliers=0 runner=direct
+BUILD fib_rec input=n=24 li=li/fib_rec.li c=c/fib_rec.c rust=rust/fib_rec.rs
+VERIFY fib_rec/li exit=184 expected=184
+VERIFY fib_rec/c exit=184 expected=184
+VERIFY fib_rec/c_native exit=184 expected=184
+VERIFY fib_rec/rust exit=184 expected=184
+TIMING fib_rec li p50_s=0.000292686 p95_s=0.000318554 p99_s=0.000321387 min_s=0.000282857 mean_s=0.000295576 samples=30 kept=29 outliers=1 runner=direct
+TIMING fib_rec c p50_s=0.000343095 p95_s=0.000385355 p99_s=0.000394905 min_s=0.000312087 mean_s=0.000347564 samples=30 kept=29 outliers=1 runner=direct
+TIMING fib_rec c_native p50_s=0.000339436 p95_s=0.000370436 p99_s=0.000383006 min_s=0.000312946 mean_s=0.000338916 samples=30 kept=27 outliers=3 runner=direct
+TIMING fib_rec rust p50_s=0.000482649 p95_s=0.000525997 p99_s=0.000532402 min_s=0.000458253 mean_s=0.000487641 samples=30 kept=28 outliers=2 runner=direct
+BUILD arith_mix input=n=200000 li=li/arith_mix.li c=c/arith_mix.c rust=rust/arith_mix.rs
+VERIFY arith_mix/li exit=232 expected=232
+VERIFY arith_mix/c exit=232 expected=232
+VERIFY arith_mix/c_native exit=232 expected=232
+VERIFY arith_mix/rust exit=232 expected=232
+TIMING arith_mix li p50_s=0.001004017 p95_s=0.001038896 p99_s=0.001049446 min_s=0.000986997 mean_s=0.001009148 samples=30 kept=29 outliers=1 runner=direct
+TIMING arith_mix c p50_s=0.001115605 p95_s=0.001161247 p99_s=0.001176888 min_s=0.001078516 mean_s=0.001116544 samples=30 kept=29 outliers=1 runner=direct
+TIMING arith_mix c_native p50_s=0.001100395 p95_s=0.001134341 p99_s=0.001136578 min_s=0.001080266 mean_s=0.001103848 samples=30 kept=28 outliers=2 runner=direct
+TIMING arith_mix rust p50_s=0.001275089 p95_s=0.001355010 p99_s=0.001381583 min_s=0.001221294 mean_s=0.001282625 samples=30 kept=30 outliers=0 runner=direct
+BUILD branch_heavy input=n=250000 li=li/branch_heavy.li c=c/branch_heavy.c rust=rust/branch_heavy.rs
+VERIFY branch_heavy/li exit=111 expected=111
+VERIFY branch_heavy/c exit=111 expected=111
+VERIFY branch_heavy/c_native exit=111 expected=111
+VERIFY branch_heavy/rust exit=111 expected=111
+TIMING branch_heavy li p50_s=0.000553613 p95_s=0.000604673 p99_s=0.000612750 min_s=0.000539163 mean_s=0.000563283 samples=30 kept=29 outliers=1 runner=direct
+TIMING branch_heavy c p50_s=0.000602262 p95_s=0.000648169 p99_s=0.000649930 min_s=0.000538894 mean_s=0.000600928 samples=30 kept=28 outliers=2 runner=direct
+TIMING branch_heavy c_native p50_s=0.000578497 p95_s=0.000625850 p99_s=0.000640728 min_s=0.000539373 mean_s=0.000581545 samples=30 kept=30 outliers=0 runner=direct
+TIMING branch_heavy rust p50_s=0.000802619 p95_s=0.000867459 p99_s=0.000871659 min_s=0.000729271 mean_s=0.000803624 samples=30 kept=30 outliers=0 runner=direct
+comparison (ratio = reference P50 / li P50; >1.00 means li faster; measurement record, not by itself a gate verdict)
+kernel=int_loop_sum li_p50_s=0.000460124 li_p95_s=0.000488467 c_p50_s=0.000537663 rust_p50_s=0.000615867 c_native_p50_s=0.000292901 ratio_c_over_li=1.168518 samples=30 outliers_li=5 outliers_c=0 outliers_rust=0 ratio_rust_over_li=1.338480 ratio_c_native_over_c=0.544767
+kernel=fib_rec li_p50_s=0.000292686 li_p95_s=0.000318554 c_p50_s=0.000343095 rust_p50_s=0.000482649 c_native_p50_s=0.000339436 ratio_c_over_li=1.172229 samples=30 outliers_li=1 outliers_c=1 outliers_rust=2 ratio_rust_over_li=1.649033 ratio_c_native_over_c=0.989335
+kernel=arith_mix li_p50_s=0.001004017 li_p95_s=0.001038896 c_p50_s=0.001115605 rust_p50_s=0.001275089 c_native_p50_s=0.001100395 ratio_c_over_li=1.111142 samples=30 outliers_li=1 outliers_c=1 outliers_rust=0 ratio_rust_over_li=1.269987 ratio_c_native_over_c=0.986366
+kernel=branch_heavy li_p50_s=0.000553613 li_p95_s=0.000604673 c_p50_s=0.000602262 rust_p50_s=0.000802619 c_native_p50_s=0.000578497 ratio_c_over_li=1.087875 samples=30 outliers_li=1 outliers_c=2 outliers_rust=0 ratio_rust_over_li=1.449784 ratio_c_native_over_c=0.960540
+geometric_mean_ratio_c_over_li=1.134355
+geometric_mean_ratio_rust_over_li=1.419829
+kernels_with_rust=4
+METADATA /workspace/li/benchmarks/results/2027-01-02-x86_64/runtime/metadata.txt
+RESULTS /workspace/li/benchmarks/results/2027-01-02-x86_64/runtime/results.tsv
+RAW /workspace/li/benchmarks/results/2027-01-02-x86_64/runtime/raw
+COMPARISON /workspace/li/benchmarks/results/2027-01-02-x86_64/runtime/comparison.tsv
+SUMMARY /workspace/li/benchmarks/results/2027-01-02-x86_64/runtime/summary.txt

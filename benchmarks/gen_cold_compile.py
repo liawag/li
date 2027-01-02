@@ -1,11 +1,11 @@
 #!/usr/bin/env python3
-"""Deterministic million-line li source generator for M5 cold-compile gates.
+"""Deterministic million-line li source generator for the cold-compile benchmark.
 
 Usage: python3 benchmarks/gen_cold_compile.py [line_count] [output_path]
 
 The output is a single translation unit of small `i32` functions (one entry
-`main` plus private helpers), semantically valid under the M1/M5 language
-subset, and depends only on the requested line count so runs are reproducible.
+`main` plus private helpers), semantically valid under the currently implemented
+language subset, and depends only on the requested line count so runs are reproducible.
 """
 
 import sys

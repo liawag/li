@@ -27,7 +27,7 @@ Machine roles follow `AGENTS.md` R6:
 
 | Role | Spec | Purpose |
 |---|---|---|
-| Local development / functional acceptance host (benchmark host) | 4 cores / 8GB | Daily development and functional acceptance; directly executes formal performance, compile-speed (1M-line cold compile, incremental compile), and compile-memory gates when their TBD thresholds are set (see [benchmarks](../benchmarks/README.md)) |
+| Local development / functional acceptance host (benchmark host) | 4 cores / 8GB | Daily development and functional acceptance; directly executes formal performance, compile-speed (1M-line cold compile, incremental compile), and compile-memory gates with the thresholds and recorded evidence in [benchmarks](../benchmarks/README.md) |
 | GitHub Actions standard runner | 4 vCPU / 16GB | PR CI, differential/fuzz/diagnostic/crash tests, Tier sharding, and performance regression records |
 | Minimum device line | 1 core / 512MB | Verifies no OOM and recoverable allocation failure |
 
@@ -97,8 +97,8 @@ All of the following MUST hold:
 
 1. The optimizer (SSA, constant propagation, inlining, dead-code elimination, register allocation, etc., covering at least benchmark hot spots) is implemented and enabled in the default release profile.
 2. Formal performance and compile-speed acceptance runs **directly on the benchmark host (4 cores / 8GB, exact configuration recorded)** without a VM.
-3. Performance gate: runtime thresholds are TBD (缺少测量依据) until the full benchmark set and Rust baseline are measured; method and commands follow `docs/benchmarks/`.
-4. Compile-speed and compile-memory gate: thresholds are **TBD (缺少测量依据)** until a complete 1M-line cold-compile and incremental-compile run is recorded on the 4-core/8GB benchmark host; measurement commands and sampling rules are in the [benchmark specification](../benchmarks/README.md).
+3. Performance gate: runtime thresholds are measured on the four implemented kernels (geometric mean > 1.00× vs C `-O3` and Rust, no case < 0.95×; §4.1 of the [benchmark specification](../benchmarks/README.md)); the full suite gate remains pending until the remaining six kernels exist.
+4. Compile-speed and compile-memory gate: the recorded thresholds are P95 ≤ 5.0 s and peak child RSS ≤ 512,000 KB for the 1M-line cold compile, and P95 < 100 ms for the 60,000-line incremental compile; commands, sampling rules, and the 2027-01-02 evidence are in the [benchmark specification](../benchmarks/README.md).
 5. GitHub Actions records gaps without blocking PRs; formal gates accept only direct execution results on the benchmark host.
 
 ### 3.7 Target Matrix and Cross-Compilation (REQ-GATE-16)
@@ -131,7 +131,7 @@ All of the following MUST hold:
 ### 3.11 Release and Overall Delivery (REQ-GATE-20)
 
 1. All 20 top-level categories reach L3 coverage (`docs/specification/domains/`): each category has at least one official package with bilingual docs, audit statistics, benchmark results, and cross-target records; L3 smoke tests all actually run and pass.
-2. The benchmark host (4 cores/8GB, exact configuration recorded) directly runs the formal performance, 1M-line cold compile, peak memory, and incremental compile gates; thresholds are TBD (缺少测量依据) until measured, and unmeasured gates are not claimed as passed.
+2. The benchmark host (4 cores/8GB, exact configuration recorded) directly runs the formal performance, 1M-line cold compile, peak memory, and incremental compile gates; cold-compile and incremental gates use the measured thresholds in §5.1–§5.2 of the benchmark specification, the runtime gate is evaluated on the four implemented kernels, and the full suite remains pending the remaining six kernels.
 3. The complete standard library, C standard library/POSIX compatibility layer, cross-Tier targets, toolchain, and package management pass their regressions; the minimum device line (1 core/512MB) verifies no OOM and recoverable allocation failure.
 4. Security audit: `unsafe` statistics, FFI boundaries, permission sandbox escape tests, and supply-chain signature verification all pass; test evidence of no UB in safety zones is complete.
 5. All affected specification documents are synchronized bilingually with valid links and no forbidden wording; release tag `v1.0.0` is created.
@@ -171,7 +171,7 @@ This document introduces no dedicated error codes. The codes referenced by §3 a
 | Error-code references | Every code cited in the body is registered | Run `python3 scripts/check_docs.py` | All error codes | Exact counts | Any unregistered code fails the gate |
 | Performance thresholds | This document sets no numeric performance threshold | Given by `BENCH-*` clauses in the [benchmark specification](../benchmarks/README.md) | Per benchmark specification | Per benchmark specification | Unmeasured items MUST NOT be claimed as passing |
 
-Benchmark-type gates use measured results from the [benchmark specification](../benchmarks/README.md); the benchmark set and Rust baseline have not all been measured, so related performance gates are recorded as TBD (see the benchmark specification §7).
+Benchmark-type gates use measured results from the [benchmark specification](../benchmarks/README.md); cold compile and incremental compile meet their recorded thresholds, the runtime gate passes for the four implemented kernels, and the full runtime suite remains blocked by six unimplemented kernels (benchmark §4.2 and §7).
 
 
 ## 8. Compatibility and Versions

@@ -1,5 +1,6 @@
 # 构建产物 / Build outputs
 /build/
+/benchmarks/build/
 /out/
 /target/
 *.o

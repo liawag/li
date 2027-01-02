@@ -1,5 +1,5 @@
-// 中文：M5 基准内核：算术混合循环（n=200000），迭代执行乘加取模与除法取模，入口返回 acc % 251。
-// English: M5 benchmark kernel: arithmetic-mix loop (n=200000) iterating multiply-add-modulo and divide-modulo; entry returns acc % 251.
+// 中文：基准内核：算术混合循环（n=200000），迭代执行乘加取模与除法取模，入口返回 acc % 251。
+// English: benchmark kernel: arithmetic-mix loop (n=200000) iterating multiply-add-modulo and divide-modulo; entry returns acc % 251.
 @entry(main)
 pub fn main() -> i32 {
     return arith(200000) % 251;

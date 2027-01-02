@@ -1,0 +1,8 @@
+comparison (ratio = reference P50 / li P50; >1.00 means li faster; measurement record, not by itself a gate verdict)
+kernel=int_loop_sum li_p50_s=0.000460124 li_p95_s=0.000488467 c_p50_s=0.000537663 rust_p50_s=0.000615867 c_native_p50_s=0.000292901 ratio_c_over_li=1.168518 samples=30 outliers_li=5 outliers_c=0 outliers_rust=0 ratio_rust_over_li=1.338480 ratio_c_native_over_c=0.544767
+kernel=fib_rec li_p50_s=0.000292686 li_p95_s=0.000318554 c_p50_s=0.000343095 rust_p50_s=0.000482649 c_native_p50_s=0.000339436 ratio_c_over_li=1.172229 samples=30 outliers_li=1 outliers_c=1 outliers_rust=2 ratio_rust_over_li=1.649033 ratio_c_native_over_c=0.989335
+kernel=arith_mix li_p50_s=0.001004017 li_p95_s=0.001038896 c_p50_s=0.001115605 rust_p50_s=0.001275089 c_native_p50_s=0.001100395 ratio_c_over_li=1.111142 samples=30 outliers_li=1 outliers_c=1 outliers_rust=0 ratio_rust_over_li=1.269987 ratio_c_native_over_c=0.986366
+kernel=branch_heavy li_p50_s=0.000553613 li_p95_s=0.000604673 c_p50_s=0.000602262 rust_p50_s=0.000802619 c_native_p50_s=0.000578497 ratio_c_over_li=1.087875 samples=30 outliers_li=1 outliers_c=2 outliers_rust=0 ratio_rust_over_li=1.449784 ratio_c_native_over_c=0.960540
+geometric_mean_ratio_c_over_li=1.134355
+geometric_mean_ratio_rust_over_li=1.419829
+kernels_with_rust=4

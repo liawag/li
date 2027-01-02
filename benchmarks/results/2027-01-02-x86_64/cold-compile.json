@@ -1,0 +1,114 @@
+{
+  "schema": "li-cold-compile-bench-v1",
+  "timestamp_utc": "2027-01-02T13:02:24Z",
+  "environment": {
+    "uname": "Linux-6.6.69-cube.guest.3.3.1.2-gb0027f4cd117-x86_64-with-glibc2.39",
+    "kernel": "6.6.69-cube.guest.3.3.1.2-gb0027f4cd117",
+    "machine": "x86_64",
+    "cpu_model": "AMD EPYC 9K65 192-Core Processor",
+    "logical_cpus": 5,
+    "affinity_cpus": 4,
+    "mem_total": "8627816 kB",
+    "li_version": "li 1.0.0",
+    "python": "3.11.1"
+  },
+  "lines": 1000000,
+  "samples_requested": 5,
+  "commands": {
+    "check": "li check <source>",
+    "build": "li build --no-cache <source> -o <output>"
+  },
+  "results": {
+    "check": {
+      "samples": [
+        {
+          "sample": 1,
+          "seconds": 1.0436965280005097,
+          "peak_rss_kb": 417820,
+          "exit_code": 0
+        },
+        {
+          "sample": 2,
+          "seconds": 0.871517577999839,
+          "peak_rss_kb": 417852,
+          "exit_code": 0
+        },
+        {
+          "sample": 3,
+          "seconds": 0.8697990800010302,
+          "peak_rss_kb": 417860,
+          "exit_code": 0
+        },
+        {
+          "sample": 4,
+          "seconds": 1.0071181489984156,
+          "peak_rss_kb": 417708,
+          "exit_code": 0
+        },
+        {
+          "sample": 5,
+          "seconds": 0.8750794709994807,
+          "peak_rss_kb": 417808,
+          "exit_code": 0
+        }
+      ],
+      "stats": {
+        "count": 5,
+        "min_s": 0.8697990800010302,
+        "p50_s": 0.8750794709994807,
+        "p95_s": 1.0363808522000908,
+        "p99_s": 1.042233392840426,
+        "max_s": 1.0436965280005097,
+        "mean_s": 0.933442161199855
+      },
+      "peak_rss_kb": 417860
+    },
+    "build": {
+      "samples": [
+        {
+          "sample": 1,
+          "seconds": 1.9172542579999572,
+          "peak_rss_kb": 472048,
+          "exit_code": 0
+        },
+        {
+          "sample": 2,
+          "seconds": 1.8339597720005258,
+          "peak_rss_kb": 472048,
+          "exit_code": 0
+        },
+        {
+          "sample": 3,
+          "seconds": 1.8349206899983983,
+          "peak_rss_kb": 472056,
+          "exit_code": 0
+        },
+        {
+          "sample": 4,
+          "seconds": 1.8161752310006705,
+          "peak_rss_kb": 472180,
+          "exit_code": 0
+        },
+        {
+          "sample": 5,
+          "seconds": 1.8058110950005357,
+          "peak_rss_kb": 472052,
+          "exit_code": 0
+        }
+      ],
+      "stats": {
+        "count": 5,
+        "min_s": 1.8058110950005357,
+        "p50_s": 1.8339597720005258,
+        "p95_s": 1.9007875443996456,
+        "p99_s": 1.9139609152798949,
+        "max_s": 1.9172542579999572,
+        "mean_s": 1.8416242092000175
+      },
+      "peak_rss_kb": 472180
+    }
+  },
+  "thresholds": "TBD in docs/benchmarks/README.md; this script records measurements only",
+  "source_bytes": 25680631,
+  "source_lines": 1000004
+}

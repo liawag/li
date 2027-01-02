@@ -1,0 +1,203 @@
+{
+  "schema": "li-incremental-compile-bench-v1",
+  "timestamp_utc": "2027-01-02T13:02:40Z",
+  "environment": {
+    "uname": "Linux-6.6.69-cube.guest.3.3.1.2-gb0027f4cd117-x86_64-with-glibc2.39",
+    "kernel": "6.6.69-cube.guest.3.3.1.2-gb0027f4cd117",
+    "machine": "x86_64",
+    "cpu_model": "AMD EPYC 9K65 192-Core Processor",
+    "logical_cpus": 5,
+    "affinity_cpus": 4,
+    "mem_total": "8627816 kB",
+    "li_version": "li 1.0.0",
+    "python": "3.11.1"
+  },
+  "project_lines": 60000,
+  "functions": 7501,
+  "cold_build_s": 0.0966639939997549,
+  "cache_warmup": {
+    "target_function": 21,
+    "elapsed_ms": 108.46999199929996,
+    "reused": 0,
+    "total_functions": 7501
+  },
+  "samples_requested": 20,
+  "samples": [
+    {
+      "sample": 1,
+      "target_function": 0,
+      "elapsed_ms": 83.73226199910278,
+      "reused": 7499,
+      "total_functions": 7501,
+      "cache_hit_fraction": 0.9997333688841488
+    },
+    {
+      "sample": 2,
+      "target_function": 1,
+      "elapsed_ms": 84.89768599974923,
+      "reused": 7499,
+      "total_functions": 7501,
+      "cache_hit_fraction": 0.9997333688841488
+    },
+    {
+      "sample": 3,
+      "target_function": 2,
+      "elapsed_ms": 85.06383299936715,
+      "reused": 7499,
+      "total_functions": 7501,
+      "cache_hit_fraction": 0.9997333688841488
+    },
+    {
+      "sample": 4,
+      "target_function": 3,
+      "elapsed_ms": 87.00497800055018,
+      "reused": 7499,
+      "total_functions": 7501,
+      "cache_hit_fraction": 0.9997333688841488
+    },
+    {
+      "sample": 5,
+      "target_function": 4,
+      "elapsed_ms": 88.54638800039538,
+      "reused": 7499,
+      "total_functions": 7501,
+      "cache_hit_fraction": 0.9997333688841488
+    },
+    {
+      "sample": 6,
+      "target_function": 5,
+      "elapsed_ms": 87.49342299961427,
+      "reused": 7499,
+      "total_functions": 7501,
+      "cache_hit_fraction": 0.9997333688841488
+    },
+    {
+      "sample": 7,
+      "target_function": 6,
+      "elapsed_ms": 88.82616499977303,
+      "reused": 7499,
+      "total_functions": 7501,
+      "cache_hit_fraction": 0.9997333688841488
+    },
+    {
+      "sample": 8,
+      "target_function": 7,
+      "elapsed_ms": 87.81189799992717,
+      "reused": 7499,
+      "total_functions": 7501,
+      "cache_hit_fraction": 0.9997333688841488
+    },
+    {
+      "sample": 9,
+      "target_function": 8,
+      "elapsed_ms": 84.3765829995391,
+      "reused": 7499,
+      "total_functions": 7501,
+      "cache_hit_fraction": 0.9997333688841488
+    },
+    {
+      "sample": 10,
+      "target_function": 9,
+      "elapsed_ms": 85.18200300022727,
+      "reused": 7499,
+      "total_functions": 7501,
+      "cache_hit_fraction": 0.9997333688841488
+    },
+    {
+      "sample": 11,
+      "target_function": 10,
+      "elapsed_ms": 84.86336699934327,
+      "reused": 7499,
+      "total_functions": 7501,
+      "cache_hit_fraction": 0.9997333688841488
+    },
+    {
+      "sample": 12,
+      "target_function": 11,
+      "elapsed_ms": 86.28217699879315,
+      "reused": 7499,
+      "total_functions": 7501,
+      "cache_hit_fraction": 0.9997333688841488
+    },
+    {
+      "sample": 13,
+      "target_function": 12,
+      "elapsed_ms": 86.82183100063412,
+      "reused": 7499,
+      "total_functions": 7501,
+      "cache_hit_fraction": 0.9997333688841488
+    },
+    {
+      "sample": 14,
+      "target_function": 13,
+      "elapsed_ms": 86.98886800084438,
+      "reused": 7499,
+      "total_functions": 7501,
+      "cache_hit_fraction": 0.9997333688841488
+    },
+    {
+      "sample": 15,
+      "target_function": 14,
+      "elapsed_ms": 88.65885700106446,
+      "reused": 7499,
+      "total_functions": 7501,
+      "cache_hit_fraction": 0.9997333688841488
+    },
+    {
+      "sample": 16,
+      "target_function": 15,
+      "elapsed_ms": 87.42992299994512,
+      "reused": 7499,
+      "total_functions": 7501,
+      "cache_hit_fraction": 0.9997333688841488
+    },
+    {
+      "sample": 17,
+      "target_function": 16,
+      "elapsed_ms": 90.32979599942337,
+      "reused": 7499,
+      "total_functions": 7501,
+      "cache_hit_fraction": 0.9997333688841488
+    },
+    {
+      "sample": 18,
+      "target_function": 17,
+      "elapsed_ms": 87.37639399987529,
+      "reused": 7499,
+      "total_functions": 7501,
+      "cache_hit_fraction": 0.9997333688841488
+    },
+    {
+      "sample": 19,
+      "target_function": 18,
+      "elapsed_ms": 86.20983800028625,
+      "reused": 7499,
+      "total_functions": 7501,
+      "cache_hit_fraction": 0.9997333688841488
+    },
+    {
+      "sample": 20,
+      "target_function": 19,
+      "elapsed_ms": 85.3319100006047,
+      "reused": 7499,
+      "total_functions": 7501,
+      "cache_hit_fraction": 0.9997333688841488
+    }
+  ],
+  "stats_ms": {
+    "count": 20,
+    "min": 83.73226199910278,
+    "p50": 86.90534950073925,
+    "p95": 88.90134654975554,
+    "p99": 90.0441061094898,
+    "max": 90.32979599942337,
+    "mean": 86.66140899995298
+  },
+  "reuse_range": {
+    "min": 7499,
+    "max": 7499,
+    "total_functions": 7501
+  },
+  "command": "li build --progress <source> -o <output> (fresh process per sample)",
+  "thresholds": "see docs/benchmarks/README.md; this script records measurements only"
+}

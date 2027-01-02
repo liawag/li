@@ -1,5 +1,5 @@
-/* 中文：M5 基准内核的 C 参考实现：分支密集循环（n=250000）。 */
-/* English: C reference for the M5 benchmark kernel: branch-heavy loop (n=250000). */
+/* 中文：基准内核的 C 参考实现：分支密集循环（n=250000）。 */
+/* English: C reference for the benchmark kernel: branch-heavy loop (n=250000). */
 #include <stdint.h>
 
 static int32_t branch_work(int32_t n)

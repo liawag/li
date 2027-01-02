@@ -51,28 +51,30 @@ English | [简体中文](README.zh-CN.md)
 
 #### §4.1 Formal Gate Criteria
 
-- **Formal gate**: the runtime performance threshold is **TBD (缺少测量依据)**: the complete 10-benchmark set and the Rust baseline are not implemented under `benchmarks/`; once available, compare geometric-mean runtime and per-case ratios against C `-O3` and Rust `--release` on the 4-core/8GB benchmark host.
+- **Formal gate**: li release build (`release` profile, optimizer enabled) compared with C `-O3` and Rust `--release` on the 4-core/8GB benchmark host, using the median (P50) of at least 30 samples per kernel; li **MUST** achieve a geometric-mean ratio > 1.00× against each reference (ratio = reference P50 / li P50) and **MUST NOT** have any single case below 0.95×.
+- **Recorded basis (2027-01-02, x86_64, 4-CPU affinity / ~8.2 GiB)**: the four implemented kernels meet these criteria with geometric mean 1.134355× vs C `-O3` and 1.419829× vs Rust; minimum single-case ratios are 1.087875× (C) and 1.269987× (Rust). The full suite gate is **not evaluated** because six kernels are not implemented (§4.2). Raw data and commands: [measurement record](../../benchmarks/results/2027-01-02-x86_64/README.md).
 
 #### §4.2 Benchmark Suite v1
 
-Benchmark suite v1 (only grows thereafter; replacements require recorded rationale and before/after comparisons). Only `fib_rec`, `int_loop_sum`, `branch_heavy`, and `arith_mix` are implemented in `benchmarks/li/` and `benchmarks/c/`; the other six benchmarks and the Rust baseline are TBD (missing implementations):
+Benchmark suite v1 (only grows thereafter; replacements require recorded rationale and before/after comparisons). Four kernels (`int_loop_sum`, `fib_rec`, `arith_mix`, `branch_heavy`) have semantic-equivalent li, C, and Rust implementations in `benchmarks/li/`, `benchmarks/c/`, and `benchmarks/rust/`, and are measured in the 2027-01-02 record. The other six kernels are not implemented (no li implementation); their three-language comparison and thresholds stay `TBD (缺少测量依据)` until the blocking language features exist:
 
-| Benchmark | Workload | Notes |
-|---|---|---|
-| `nbody` | floating-point numerical simulation | — |
-| `fannkuch` | integer permutations and array access | — |
-| `spectral-norm` | floating-point loops and math functions | — |
-| `binary-trees` | allocation/reclamation and recursion | C/Rust use malloc/free/Box; li measures the default ownership path and optionally arena mode; the main gate uses the default ownership path |
-| `mandelbrot` | mixed bitwise and floating-point | — |
-| `regex-reduce` | string/regex or hand-written reduction | no external libraries |
-| `hashmap` | hash-table insert/lookup/delete | — |
-| `json-parse` | medium-scale JSON parsing | no external libraries; each language uses its standard library/official implementation; li uses the `std` data module |
-| `sort` | integer sorting | no language built-in sort; hand-written quicksort/mergesort |
-| `http-roundtrip` | local loopback HTTP request/response | measuring protocol parsing and allocation |
+| Benchmark | Workload | Notes | Status |
+|---|---|---|---|
+| `nbody` | floating-point numerical simulation | — | Not implemented: requires f64 execution and arrays |
+| `fannkuch` | integer permutations and array access | — | Not implemented: requires arrays and indexing |
+| `spectral-norm` | floating-point loops and math functions | — | Not implemented: requires f64 execution and math functions |
+| `binary-trees` | allocation/reclamation and recursion | C/Rust use malloc/free/Box; li measures the default ownership path and optionally arena mode; the main gate uses the default ownership path | Not implemented: requires structs, heap allocation, and ownership references |
+| `mandelbrot` | mixed bitwise and floating-point | — | Not implemented: requires f64 execution and bitwise ops |
+| `regex-reduce` | string/regex or hand-written reduction | no external libraries | Not implemented: requires string type and string operations |
+| `hashmap` | hash-table insert/lookup/delete | — | Not implemented: requires structs, arrays, heap allocation, and string keys |
+| `json-parse` | medium-scale JSON parsing | no external libraries; each language uses its standard library/official implementation; li uses the `std` data module | Not implemented: requires string/struct/heap support and the li `std` data module |
+| `sort` | integer sorting | no language built-in sort; hand-written quicksort/mergesort | Not implemented: requires arrays |
+| `http-roundtrip` | local loopback HTTP request/response | measuring protocol parsing and allocation | Not implemented: requires strings, structs, and a network/socket layer |
 
 #### §4.3 Reference Implementations and Comparison
 
 - Each benchmark provides semantically equivalent C, Rust, and li implementations; C is recorded with both `-O3 -march=native` and `-O3`; the main gate compares against Rust `--release` and C `-O3` (without `-march=native`). Standard-library differences must be disclosed in the report.
+- For the four measured kernels, C `-O3 -march=native` P50 ranged from 0.545× to 0.989× of C `-O3`. Wall-clock time includes process startup and standard-library/runtime startup (li links a static self-built runtime; C and Rust link their standard runtimes), and the four kernels run in 0.3–1.3 ms, so startup is a visible share of the measured time. Per-kernel values are in the [measurement record](../../benchmarks/results/2027-01-02-x86_64/README.md).
 
 #### §4.4 Parallel/Multithreaded Benchmarks
 
@@ -82,15 +84,15 @@ Benchmark suite v1 (only grows thereafter; replacements require recorded rationa
 
 #### §5.1 Cold Compile
 
-- **Cold compile**: with clean caches (build and query caches cleared), compile 1 million lines of li source (a generated, semantically valid standard test project; single executable target or multiple package targets; exact topology frozen in the benchmark manifest), from process start to artifact write completion (frontend, type checking, IR, optimization, codegen, and self-built linking) threshold and peak compile memory (RSS) threshold are **TBD (缺少测量依据)**: the 1M-line benchmark generator and runner exist (`benchmarks/gen_cold_compile.py`, `benchmarks/cold_compile_bench.py`), but a complete 1M-line run on the 4-core/8GB benchmark host has not been recorded.
+- **Cold compile**: with clean caches (build and query caches cleared), compile 1 million lines of li source (a generated, semantically valid standard test project; exact topology frozen in the benchmark manifest); from process start to artifact write completion (frontend, type checking, IR, optimization, codegen, and self-built linking), `li build --no-cache` **MUST** have P95 wall time ≤ 5.0 s over at least 5 samples and peak child RSS ≤ 512,000 KB (0.5GB). `li check` time and peak memory are recorded as diagnostic metrics. Thresholds are grounded in the 2027-01-02 measurement: build P50 1.834 s, P95 1.901 s, P99 1.914 s, peak RSS 472,180 KB; check P50 0.875 s, P95 1.036 s, peak RSS 417,860 KB ([measurement record](../../benchmarks/results/2027-01-02-x86_64/README.md)). Generator and runner: `benchmarks/gen_cold_compile.py`, `benchmarks/cold_compile_bench.py`.
 
 #### §5.2 Incremental Compile
 
-- **Incremental compile**: after modifying a constant or a few expressions in one function body, recompiling through artifact write takes threshold **TBD (缺少测量依据)**; at least 20 modifications are measured at the 95th percentile with cache hit state recorded (`benchmarks/incremental_compile_bench.py`).
+- **Incremental compile**: after priming (cold build, image-hit rebuild, and one unmeasured modification that populates function-level cache entries), perform at least 20 measured modifications each changing one constant in one function body and rebuilding to the same output path in a fresh process; P95 wall time through artifact write **MUST** be < 100 ms with per-sample cache reuse recorded (`benchmarks/incremental_compile_bench.py`). The threshold is grounded in the 2027-01-02 measurement on a 60,000-line/7,501-function project (cold build 0.097 s): P50 86.91 ms, P95 88.90 ms, P99 90.04 ms; every measured sample reused 7,499/7,501 functions; the unmeasured warm-up took 108.47 ms with 0/7,501 reused ([measurement record](../../benchmarks/results/2027-01-02-x86_64/README.md)).
 
 #### §5.3 Execution Environment and Gate Consequences
 
-- Cold and incremental compiles run directly on the benchmark host (4 cores / 8GB); thread count, parallel strategy, cache state, filesystem, and measurement tools are recorded with results. The numerical thresholds are TBD (缺少测量依据) until a complete benchmark run is recorded; failing a defined target fails the gate; no "fix it later" exemption exists.
+- Cold and incremental compiles run directly on the benchmark host (4 cores / 8GB); thread count, parallel strategy, cache state, filesystem, and measurement tools are recorded with results. The thresholds in §5.1 and §5.2 are grounded in the recorded 2027-01-02 measurement; re-measure when hardware or compiler flags change. Failing a defined target fails the gate; no "fix it later" exemption exists.
 - Additional diagnostic metrics (not standalone hard gates): 1M-line `li check` time, frontend/backend peak memory, cache hit rate, and per-phase time breakdown.
 
 ### 3.4 Memory, Minimum Device Line, and Capability Constraints (BENCH-PERF-13)
@@ -115,10 +117,10 @@ Benchmark suite v1 (only grows thereafter; replacements require recorded rationa
 | Scenario | Failure condition | Normative basis |
 |---|---|---|
 | Formal gate machine | Running outside the benchmark host (4 cores / 8GB), or using a VM/container resource limits, or treating CI results as formal gate evidence | §3 |
-| Runtime performance | Threshold TBD (缺少测量依据): full benchmark set and Rust baseline not yet measured | §4.1 |
+| Runtime performance | Any ratio below the §4.1 criteria on the implemented kernels; full suite not evaluated while six kernels remain unimplemented | §4.1 |
 | Benchmark fairness | Standard-library differences undisclosed, semantically equivalent three-language implementations missing, or parallel benchmarks mixed into the single-thread geometric mean | §4.3, §4.4 |
-| Cold compile | Thresholds TBD (缺少测量依据); failure also when build and query caches are not cleared | §5.1 |
-| Incremental compile | Threshold TBD (缺少测量依据); failure when fewer than 20 modifications or cache hit state not recorded | §5.2 |
+| Cold compile | P95 > 5.0 s or peak RSS > 512,000 KB; failure also when build and query caches are not cleared | §5.1 |
+| Incremental compile | P95 ≥ 100 ms, fewer than 20 measured modifications, or cache reuse not recorded | §5.2 |
 | Safety and checks | Disabling bounds/overflow/divide-by-zero checks for benchmark scores, or replacing the main gate with `unsafe` benchmarks | §6.2 |
 | Minimum device line | OOM on 1 core / 512MB, or crash/undefined behavior under allocation-failure injection | §6.1 |
 | Archival and reporting | Raw data not retained, machine and commands not recorded, or unrun items claimed as passed | §3, §5.3, §6.3 |
@@ -153,8 +155,11 @@ This document introduces no error codes of its own. The codes cited in §3 are a
 | Metric | Target | Measurement method | Sample | Counting rule | Fallback |
 |---|---|---|---|---|---|
 | Error-code citations | Every cited code is registered | Run `python3 scripts/check_docs.py` | All error codes | Exact counts | Any unregistered code fails the gate |
+| Runtime performance (4 implemented kernels) | Geometric mean >1.00× vs C `-O3` and Rust; every case ≥0.95× | `benchmarks/run_benchmarks.sh` | 30 per kernel | P50; reference/li | Any missed target fails that gate; full suite blocked by six missing kernels |
+| Cold compile (1M lines) | P95 ≤ 5.0 s; peak RSS ≤ 512,000 KB | `benchmarks/cold_compile_bench.py --samples 5 --lines 1000000` | 5 | wall time; child `ru_maxrss` | Any missed target fails the gate |
+| Incremental compile (60k lines) | P95 < 100 ms | `benchmarks/incremental_compile_bench.py --samples 20 --lines 60000` | 20 | wall time; cache reuse | Any missed target fails the gate |
 
-The complete 10 benchmarks and Rust reference baseline in §4.2 are not run yet (TBD: the 10 benchmark implementations and Rust baseline data are missing; blockers and unblock conditions are in §4.2 and §7). Thresholds MUST NOT be reported as passing before then.
+Recorded basis (2027-01-02, 4-CPU-affinity / ~8.2 GiB x86_64 host): the four implemented runtime kernels meet the subset criteria; the cold-compile and incremental-compile gates meet their thresholds; the full runtime gate remains blocked by the six unimplemented kernels listed in §4.2. Evidence: [measurement record](../../benchmarks/results/2027-01-02-x86_64/README.md).
 
 
 ## 8. Compatibility and Versions
@@ -167,6 +172,6 @@ The complete 10 benchmarks and Rust reference baseline in §4.2 are not run yet 
 
 | Case | Type | Test | Pass criterion |
 |---|---|---|---|
-| AC-PERF-02 | Explicit test item | The benchmark script repeats runs on the 4-core/8GB host and reports medians with sample counts; the 10 benchmarks and Rust baseline in §4.2 are not fully run yet | All cases pass with no unexpected failure |
+| AC-PERF-02 | Explicit test item | On the 4-core/8GB benchmark host run `benchmarks/run_benchmarks.sh` (30 samples), `cold_compile_bench.py` (5 samples, 1M lines), and `incremental_compile_bench.py` (20 samples, 60k lines); the four implemented kernels pass, six kernels remain unimplemented | Cold and incremental gates pass; runtime gate passes for the implemented subset; full runtime suite pending |
 | AC-PERF-03 | Automated script | Check every error code cited in the body is registered | 0 unregistered codes |
 
